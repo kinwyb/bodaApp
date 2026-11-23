@@ -1,0 +1,190 @@
+/*
+ * 包装 BOM 矩阵表单弹窗（新增 / 编辑 / 复制）的布局。
+ *
+ * 只做版式：分组标题条 + 每行四个字段 + 下半部分的编辑态表格。
+ * 颜色全部取中性灰（#e5e5e5 / #e9e9e9），与系统其它弹窗的分组条保持一致。
+ */
+
+/*
+ * 弹窗整体高度：撑到视口内，剩下的都给表格。
+ *
+ * 不写死表格高度，是因为「表单固定 + 表格吃剩余」比「表格 340px」更耐屏幕差异：
+ * 1080p 下表格能到 500 多，笔记本小屏也不会把弹窗顶出视口（内容区还是可滚）。
+ *
+ * 选择器必须是 **`.ant-modal-container`**：antd v6 的弹窗结构是
+ * `.ant-modal > .ant-modal-container > .ant-modal-header / .ant-modal-body`，
+ * 已经没有 `.ant-modal-content` 了。写成老类名会静默失效 ——
+ * 表现是弹窗高度只由内容决定，小屏上整块顶出视口、底部被裁掉。
+ */
+.bom-matrix-edit .ant-modal-container {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 140px);
+    max-height: 860px;
+}
+
+.bom-matrix-edit .ant-modal-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    padding-top: 4px;
+    /* 屏幕矮到「表单 + 表格最小高度」都放不下时，滚动收在这一层，别顶出弹窗外 */
+    overflow-y: auto;
+}
+
+/*
+ * 顶部工具栏：图标在上、文字在下，与页面命令条同一套观感。
+ *
+ * 两个间距都是**给焦点环留位置**的，不是随手写的美观值：按钮拿到焦点时 antd 会在盒子
+ * 外面再画一圈（4px 浅蓝 + 1px 偏移，见 antd 的 `genFocusOutline`），它不占布局空间。
+ * - 左 6px：不贴弹窗内容区的左边，否则焦点环的左半边被内容区裁掉；
+ * - `gap` 2px → 8px：环宽出 5px，间距太小时右半边会压到「生成」身上，
+ *   看起来就是**右边那一竖条没有了**（用户报的就是这个）。
+ */
+.bom-matrix-edit-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 6px 8px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.bom-matrix-edit-action.ant-btn {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    height: auto;
+    min-width: 56px;
+    padding: 6px 6px 5px;
+    font-size: 12px;
+    line-height: 1.2;
+}
+
+.bom-matrix-edit-action.ant-btn .anticon {
+    font-size: 18px;
+    color: #1677ff;
+}
+
+/*
+ * 工具栏里的竖分割线：「保存」与「生成 / 复制」的分界。
+ *
+ * antd 的竖向分割线默认 `height: 1em`、`margin: 0 8px`：这里高度放到与按钮齐（32px），
+ * 左右间距交给容器的 `gap`（否则 8 + 8 + 8 会挤出很宽一段空）。
+ */
+.ant-divider.bom-matrix-edit-divider {
+    height: 32px;
+    margin: 0;
+    border-color: #e5e5e5;
+}
+
+/* 分组：标题条 + 字段网格 */
+.bom-matrix-group {
+    border: 1px solid #e5e5e5;
+    border-radius: 3px;
+    overflow: hidden;
+    margin-bottom: 8px;
+}
+
+.bom-matrix-group-title {
+    padding: 3px 8px;
+    font-size: 12px;
+    color: rgba(0, 0, 0, 0.72);
+    background: #e9e9e9;
+    border-bottom: 1px solid #e5e5e5;
+}
+
+/*
+ * 每行四个字段；窗口或工作台收窄时按 220px 一列自动折行 ——
+ * 弹窗在工作台里会被 agent 面板挤窄，写死 4 列会让输入框缩成一条缝。
+ */
+.bom-matrix-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0 12px;
+    padding: 8px 8px 0;
+}
+
+.bom-matrix-fields .ant-form-item {
+    margin-bottom: 8px;
+}
+
+.bom-matrix-fields .ant-form-item-label > label {
+    font-size: 12px;
+    color: rgba(0, 0, 0, 0.65);
+}
+
+/* 下半部分：编辑态矩阵表。吃掉表单剩下的高度（`page-tabs-fill` 要确定高度才有参照） */
+.bom-matrix-edit-table {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    /* 表单很高时别把表格压没：低于这个高度就显示这么多，多出来的部分弹窗外层滚 */
+    min-height: 420px;
+    border: 1px solid #e5e5e5;
+    border-radius: 3px;
+    overflow: hidden;
+    padding: 0 4px;
+}
+
+/*
+ * 禁用遮罩：产成品还没选时盖住整块。
+ *
+ * 半透明白（不是纯灰）是为了让下面的表头与列还能看清 —— 用户需要知道
+ * 「这里有一张表等着录」，而不是一片空白。pointer-events 让点击落不到表格上。
+ */
+.bom-matrix-edit-mask {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    color: rgba(0, 0, 0, 0.45);
+    background: rgba(255, 255, 255, 0.72);
+    pointer-events: auto;
+}
+
+/*
+ * 详情加载中的占位。
+ *
+ * 独立一层而不是盖在表格上：编辑 / 复制要先拿到详情（明细、颜色尺码匹配都在里面），
+ * 没拿到就渲染表格的话，等于先给一张空表、请求回来再整块重铺 —— 空行、选中、滚动都会闪。
+ */
+.bom-matrix-edit-loading {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-size: 13px;
+    color: rgba(0, 0, 0, 0.45);
+}
+
+/*
+ * 保存校验没通过时列出来的原因。
+ *
+ * 一条一行、左对齐缩进 16px：`modal.warning` 的内容区是纯 HTML，
+ * 不写样式时多项会挤成一段，用户看不出到底有几处要改。
+ */
+.bom-matrix-edit-errors {
+    margin: 0;
+    padding-left: 16px;
+    font-size: 13px;
+    line-height: 1.8;
+}
+
+/* 列表之外的一句补充（「还有 N 处」「格子已标红」）：小一号、弱一档，别抢列表的注意力 */
+.bom-matrix-edit-errors-more {
+    margin-top: 8px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: rgba(0, 0, 0, 0.45);
+}
+
