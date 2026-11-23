@@ -8,7 +8,7 @@ import type {ColumnsDefine} from "@visactor/vtable";
 import {sqlApi} from "@/api";
 import {type AppColumnDef, buildColumns} from "@/components/grid-table/columnBuilder.ts";
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
 
 const t = createPageTranslator("V0018_V0112");
 
@@ -109,9 +109,9 @@ export const BIQueryParam: React.FC<BIQueryParamProps> = ({open, node, onClose, 
     const panel = (
         <div className="table-filter-panel" style={{width: '100%'}}>
             <div className="table-filter-rows">
-                {queryNode?.Args.map((item) => (
+                {queryNode?.Args?.map((item) => (
                     <div key={item.Field} className="table-filter-row">
-                        <span className="table-filter-label">{item.Name}</span>
+                        <span className="table-filter-label">{t(item.Name)}</span>
                         <div className="table-filter-control">{renderControl(item)}</div>
                     </div>
                 ))}
