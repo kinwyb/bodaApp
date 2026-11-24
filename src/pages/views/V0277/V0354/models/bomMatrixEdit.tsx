@@ -57,8 +57,8 @@ import {
 import "./bomMatrixEdit.css";
 import MatrixPushModal, {type MatrixPushApi} from "@/components/nc/matrixPushModal.tsx";
 
-import { createPageTranslator } from '@/i18n';
-import { useLocale } from '@/i18n/context';
+import {createPageTranslator} from '@/i18n';
+import {useLocale} from '@/i18n/context';
 
 const t = createPageTranslator("V0277_V0354");
 
@@ -138,7 +138,7 @@ const MAX_SHOWN_MESSAGES = 8;
 function toSortNames(items: NCMaterialVFree[] | undefined): string[] {
     const names: string[] = [];
     (items ?? []).forEach((item) => {
-        const name = toStringOrEmpty(item.name).trim();
+        const name = toStringOrEmpty(item.name?.trim()).trim();
         if (!name || names.includes(name)) return;
         names.push(name);
     });
@@ -160,7 +160,7 @@ function toSizeMatch(materialVID: string, rowNo: string, items: NCMaterialVFree[
             [rowKey]: {
                 Nbfixshrinknum: '',
                 VFree7: item.pk_defdoc,
-                VFree7Name: item.name,
+                VFree7Name: item.name.trim(),
                 Nitemnum: '1',
             },
         }
@@ -184,7 +184,7 @@ function toColorMatch(materialVID: string, rowNo: string, items: NCMaterialVFree
         acc[item.name] = {
             [rowKey]: {
                 VFree6: item.pk_defdoc,
-                VFree6Name: item.name,
+                VFree6Name: item.name.trim(),
             },
         }
         return acc;
@@ -1291,65 +1291,65 @@ const BomMatrixEdit: React.FC<BomMatrixEditProps> = ({open, view, mode, record, 
 
     return (
         <>
-        <Modal
-            open={open}
-            /*
-             * 保存成功后这份矩阵已经有身份了，标题跟着改成「编辑」——
-             * 否则用户明明在改一份已落库的记录，标题却还写着「新增」。
-             */
-            title={hasRecord && (mode === 'add' || mode === 'copy') ? EDIT_TITLE : MODE_TITLE[mode]}
-            width={'80%'}
-            onCancel={onClose}
-            // 没有底部按钮：保存 / 生成 / 复制在顶部工具栏（与原界面一致）
-            footer={null}
-            // 关闭即销毁：换一份记录再打开时表单与表格都从干净的实例开始（否则会带着上一次的编辑）
-            destroyOnHidden
-            className="bom-matrix-edit"
-            mask={{
-                closable: false,
-                blur: true,
-            }}
-        >
-            <div className="bom-matrix-edit-toolbar">
-                <Button type="text" className="bom-matrix-edit-action" icon={<SaveOutlined/>}
-                        loading={saving} disabled={saving}
-                        onClick={() => void handleSave()}>{t("保存")}</Button>
-                {/*
+            <Modal
+                open={open}
+                /*
+                 * 保存成功后这份矩阵已经有身份了，标题跟着改成「编辑」——
+                 * 否则用户明明在改一份已落库的记录，标题却还写着「新增」。
+                 */
+                title={hasRecord && (mode === 'add' || mode === 'copy') ? EDIT_TITLE : MODE_TITLE[mode]}
+                width={'80%'}
+                onCancel={onClose}
+                // 没有底部按钮：保存 / 生成 / 复制在顶部工具栏（与原界面一致）
+                footer={null}
+                // 关闭即销毁：换一份记录再打开时表单与表格都从干净的实例开始（否则会带着上一次的编辑）
+                destroyOnHidden
+                className="bom-matrix-edit"
+                mask={{
+                    closable: false,
+                    blur: true,
+                }}
+            >
+                <div className="bom-matrix-edit-toolbar">
+                    <Button type="text" className="bom-matrix-edit-action" icon={<SaveOutlined/>}
+                            loading={saving} disabled={saving}
+                            onClick={() => void handleSave()}>{t("保存")}</Button>
+                    {/*
                  * 分割线：「保存」是对这一份的直接操作；「生成」「复制」要按**已落库**的记录做事，
                  * 线一划，两组的分界就看得出来了（不用靠按钮灰不灰去猜）。
                  */}
-                <Divider orientation="vertical" className="bom-matrix-edit-divider"/>
-                {/*
+                    <Divider orientation="vertical" className="bom-matrix-edit-divider"/>
+                    {/*
                  * 「生成」与「复制」的可用性看**有没有主键**（`recordID`），不看模式：
                  * 生成要按已存在的产成品铺明细，复制是把当前这份内容另存一份 ——
                  * 新增时还没有身份，保存成功拿到 `PackBomMatrixID` 之后才点得动
                  * （编辑 / 查看 / 复制打开时主键来自详情，直接可用）。
                  */}
-                <Button type="text" className="bom-matrix-edit-action" icon={<ThunderboltOutlined/>}
-                        disabled={!hasRecord}
-                        title={hasRecord ? undefined : t('保存成功后（拿到矩阵主键）才可用')}
-                        onClick={handleGenerate}>{t("生成")}</Button>
-                <Button type="text" className="bom-matrix-edit-action" icon={<CopyOutlined/>}
-                        disabled={!hasRecord}
-                        title={hasRecord ? undefined : t('保存成功后（拿到矩阵主键）才可用')}
-                        onClick={handleCopy}>{t("复制")}</Button>
-            </div>
+                    <Button type="text" className="bom-matrix-edit-action" icon={<ThunderboltOutlined/>}
+                            disabled={!hasRecord}
+                            title={hasRecord ? undefined : t('保存成功后（拿到矩阵主键）才可用')}
+                            onClick={handleGenerate}>{t("生成")}</Button>
+                    <Button type="text" className="bom-matrix-edit-action" icon={<CopyOutlined/>}
+                            disabled={!hasRecord}
+                            title={hasRecord ? undefined : t('保存成功后（拿到矩阵主键）才可用')}
+                            onClick={handleCopy}>{t("复制")}</Button>
+                </div>
 
-            <Form
-                form={form}
-                // 新增是空表单；编辑 / 复制把底稿带出来（复制也带，只是保存时不带主键）。
-                // 底稿先给主表摘要那几个字段，详情到达后由 `loadDetail` 补齐（initialValues 只管首帧）
-                initialValues={(baseRecord ?? {}) as Record<string, unknown>}
-                layout="horizontal"
-                labelCol={{flex: locale === 'zh-CN' ? '72px' : '120px'}}
-                colon={false}
-                size="small"
-                className="bom-matrix-edit-form"
-            >
-                <section className="bom-matrix-group">
-                    <div className="bom-matrix-group-title">{t("包装成品")}</div>
-                    <div className="bom-matrix-fields">
-                        {/*
+                <Form
+                    form={form}
+                    // 新增是空表单；编辑 / 复制把底稿带出来（复制也带，只是保存时不带主键）。
+                    // 底稿先给主表摘要那几个字段，详情到达后由 `loadDetail` 补齐（initialValues 只管首帧）
+                    initialValues={(baseRecord ?? {}) as Record<string, unknown>}
+                    layout="horizontal"
+                    labelCol={{flex: locale === 'zh-CN' ? '72px' : '120px'}}
+                    colon={false}
+                    size="small"
+                    className="bom-matrix-edit-form"
+                >
+                    <section className="bom-matrix-group">
+                        <div className="bom-matrix-group-title">{t("包装成品")}</div>
+                        <div className="bom-matrix-fields">
+                            {/*
                          * 隐藏字段：包装物料的关联键 —— 「单位」的可选列表按它取换算单位。
                          *
                          * 必须注册成 Form.Item，不能只靠 `setFieldsValue` 往 store 里塞：
@@ -1357,52 +1357,52 @@ const BomMatrixEdit: React.FC<BomMatrixEditProps> = ({open, view, mode, record, 
                          * 没注册时 watch 永远拿到 undefined，于是编辑打开后点「单位」只会提示
                          * 「先选物料」—— 明明编码那一格是有值的。
                          */}
-                        <Form.Item name="PackMaterialVID" hidden>
-                            <Input/>
-                        </Form.Item>
-                        {/*
+                            <Form.Item name="PackMaterialVID" hidden>
+                                <Input/>
+                            </Form.Item>
+                            {/*
                          * 两个单位主键同样只靠物料带出（界面上没有入口）：
                          * 矩阵头上存的是「单位名 + 单位主键 + 换算率」一组，少一个保存时后端认不出单位。
                          */}
-                        <Form.Item name="CMeasureid" hidden>
-                            <Input/>
-                        </Form.Item>
-                        <Form.Item name="Cassmeasureid" hidden>
-                            <Input/>
-                        </Form.Item>
-                        {/*
+                            <Form.Item name="CMeasureid" hidden>
+                                <Input/>
+                            </Form.Item>
+                            <Form.Item name="Cassmeasureid" hidden>
+                                <Input/>
+                            </Form.Item>
+                            {/*
                          * 项目主键：只由「项目」选择器带出（界面上没有单独的入口）。
                          * 必须注册：`form.getFieldsValue()` 只含已注册字段 —— 不注册的话
                          * `setFieldsValue` 写得进去、保存装配时却读不到，主键会静默丢失。
                          */}
-                        <Form.Item name="ProjectID" hidden>
-                            <Input/>
-                        </Form.Item>
-                        {PACK_FIELDS.map((field) => (
-                            <Form.Item key={field.id} name={field.id} label={field.label}>
-                                {renderControl(field)}
+                            <Form.Item name="ProjectID" hidden>
+                                <Input/>
                             </Form.Item>
-                        ))}
-                    </div>
-                </section>
+                            {PACK_FIELDS.map((field) => (
+                                <Form.Item key={field.id} name={field.id} label={field.label}>
+                                    {renderControl(field)}
+                                </Form.Item>
+                            ))}
+                        </div>
+                    </section>
 
-                <section className="bom-matrix-group">
-                    <div className="bom-matrix-group-title">{t("产成品")}</div>
-                    <div className="bom-matrix-fields">
-                        {/* 隐藏字段：接口里真正的关联键，决定子项明细能不能编 */}
-                        <Form.Item name="SewMaterialVID" hidden>
-                            <Input/>
-                        </Form.Item>
-                        {SEW_FIELDS.map((field) => (
-                            <Form.Item key={field.id} name={field.id} label={field.label}>
-                                {renderControl(field)}
+                    <section className="bom-matrix-group">
+                        <div className="bom-matrix-group-title">{t("产成品")}</div>
+                        <div className="bom-matrix-fields">
+                            {/* 隐藏字段：接口里真正的关联键，决定子项明细能不能编 */}
+                            <Form.Item name="SewMaterialVID" hidden>
+                                <Input/>
                             </Form.Item>
-                        ))}
-                    </div>
-                </section>
-            </Form>
+                            {SEW_FIELDS.map((field) => (
+                                <Form.Item key={field.id} name={field.id} label={field.label}>
+                                    {renderControl(field)}
+                                </Form.Item>
+                            ))}
+                        </div>
+                    </section>
+                </Form>
 
-            {/*
+                {/*
              * 下半部分：编辑态的矩阵表。
              * `matrix` 是「详情 + 本次编辑」派生出来的：三张表按它的 Detail 铺行，
              * 编辑结果留在各自表里。
@@ -1413,38 +1413,38 @@ const BomMatrixEdit: React.FC<BomMatrixEditProps> = ({open, view, mode, record, 
              * 详情没到之前**不渲染表格**：拿主表摘要（没有 Detail）铺出来是一张空表，
              * 详情一到整块重铺 —— 空行、选中、滚动全部闪一遍。占位块与表格同高，弹窗不会跳。
              */}
-            <div className="bom-matrix-edit-table">
-                {loadingDetail ? (
-                    <div className="bom-matrix-edit-loading">
-                        <Spin/>
-                        <span>{t("正在加载矩阵详情…")}</span>
-                    </div>
-                ) : detailFailed ? (
-                    <div className="bom-matrix-edit-loading">
-                        <span>{t("矩阵详情没加载出来，表格暂时不可用")}</span>
-                        <Button size="small" onClick={retryDetail}>{t("重试")}</Button>
-                    </div>
-                ) : (
-                    <>
-                        <BomMatrixView
-                            ref={matrixRef}
-                            bomMatrix={matrix}
-                            isEditMode={canEditMatrix}
-                            activeKey={activeKey}
-                            onActiveKeyChange={setActiveKey}
-                            cellIssues={cellIssues}
-                            onCellChange={handleCellChange}
-                        />
-                        {!canEditMatrix && (
-                            <div className="bom-matrix-edit-mask">
-                                {mode === 'view' ? '只读查看' : '请先选择产成品的物料，再编辑子项明细'}
-                            </div>
-                        )}
-                    </>
-                )}
-            </div>
+                <div className="bom-matrix-edit-table">
+                    {loadingDetail ? (
+                        <div className="bom-matrix-edit-loading">
+                            <Spin/>
+                            <span>{t("正在加载矩阵详情…")}</span>
+                        </div>
+                    ) : detailFailed ? (
+                        <div className="bom-matrix-edit-loading">
+                            <span>{t("矩阵详情没加载出来，表格暂时不可用")}</span>
+                            <Button size="small" onClick={retryDetail}>{t("重试")}</Button>
+                        </div>
+                    ) : (
+                        <>
+                            <BomMatrixView
+                                ref={matrixRef}
+                                bomMatrix={matrix}
+                                isEditMode={canEditMatrix}
+                                activeKey={activeKey}
+                                onActiveKeyChange={setActiveKey}
+                                cellIssues={cellIssues}
+                                onCellChange={handleCellChange}
+                            />
+                            {!canEditMatrix && (
+                                <div className="bom-matrix-edit-mask">
+                                    {mode === 'view' ? '只读查看' : '请先选择产成品的物料，再编辑子项明细'}
+                                </div>
+                            )}
+                        </>
+                    )}
+                </div>
 
-        </Modal>
+            </Modal>
             {/*
              * 生成：打开「包装BOM矩阵明细」发布弹窗（与原系统同一个窗体）。
              * 嵌套在编辑弹窗里由 antd 自己管层级；`destroyOnHidden` 保证每次打开都是新会话。
