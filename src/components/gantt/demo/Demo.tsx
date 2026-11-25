@@ -3,9 +3,9 @@
  * 数据形态仿 V0339「织造生产安排」：资源 = 产线，任务条 = 二级计划，
  * 状态着色与右键菜单（计划插入 / 拆分计划 / 删除）对照旧页面。
  */
-import { useCallback, useMemo, useRef, useState } from 'react';
-import type { DragEvent } from 'react';
-import { Button, Checkbox, message, Table } from 'antd';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { DragEvent, MouseEvent as ReactMouseEvent } from 'react';
+import { Button, Checkbox, message, Modal, Table } from 'antd';
 import { DeleteOutlined, ScissorOutlined, InsertRowAboveOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { GanttChart } from '@/components/gantt';
@@ -123,7 +123,48 @@ export default function Demo() {
     const [ghost, setGhost] = useState<{ left: number; top: number; width: number; label: string } | null>(
         null,
     );
+    const [orderModal, setOrderModal] = useState(false);
+    const [floating, setFloating] = useState<(typeof PENDING)[number] | null>(null);
+    const [floatPos, setFloatPos] = useState({ x: 0, y: 0 });
     const [messageApi, contextHolder] = message.useMessage();
+
+    // 弹窗选单后：计划条跟随鼠标，Esc 取消
+    useEffect(() => {
+        if (!floating) return;
+        const onMove = (e: MouseEvent) => setFloatPos({ x: e.clientX, y: e.clientY });
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setFloating(null);
+        };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('keydown', onKey);
+        return () => {
+            window.removeEventListener('mousemove', onMove);
+            window.removeEventListener('keydown', onKey);
+        };
+    }, [floating]);
+
+    const placeFloating = (event: ReactMouseEvent<HTMLDivElement>) => {
+        if (!floating) return;
+        const point = resolveExternalDrop(ref.current?.getGantt(), event, {
+            groupField: 'WorkLineID',
+            days: floating.Days,
+        });
+        if (!point?.groupKey) return;
+        setRecords((prev) => [
+            ...prev,
+            {
+                ID: `N${Date.now()}`,
+                WorkLineID: point.groupKey,
+                StartDate: dayjs(point.startDate).format('YYYY-MM-DD HH:mm:ss'),
+                EndDate: dayjs(point.endDate).format('YYYY-MM-DD HH:mm:ss'),
+                Description: `${floating.OrderNo} ${floating.Style}`,
+                Status: 2,
+                Progress: 0,
+            },
+        ]);
+        messageApi.success(`已加入 ${String(point.groupKey)} 的计划`);
+        setFloating(null);
+    };
 
     // 逐列隐藏交给回调：小时档藏 20:00~8:00，日档藏周末；需求变了只改这里
     const hideColumn = useCallback(
@@ -178,6 +219,8 @@ export default function Demo() {
     };
 
     const groups = useMemo(() => WORK_LINES, []);
+    // 跟随条宽度按日档列宽估算（仅 demo 视觉，实际落点由 resolveExternalDrop 计算）
+    const floatWidth = Math.max(60, (floating?.Days ?? 3) * 52);
 
     const handleDrop = (event: DragEvent<HTMLDivElement>) => {
         event.preventDefault();
@@ -226,7 +269,14 @@ export default function Demo() {
     };
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+        <div
+            style={{
+                display: 'flex',
+                flexDirection: 'column',
+                height: '100vh',
+                overflow: 'hidden',
+            }}
+        >
             {contextHolder}
             <div
                 style={{
@@ -239,7 +289,16 @@ export default function Demo() {
             >
                 甘特图控件演示 · 织造生产安排（仿 V0339）
             </div>
-            <div style={{ flex: 1, minHeight: 0, padding: 12, display: 'flex', gap: 12 }}>
+            <div
+                style={{
+                    flex: 1,
+                    minHeight: 0,
+                    padding: 12,
+                    display: 'flex',
+                    gap: 12,
+                    overflow: 'hidden',
+                }}
+            >
                 <div
                     style={{
                         flex: '0 0 240px',
@@ -247,6 +306,7 @@ export default function Demo() {
                         border: '1px solid #f0f0f0',
                         borderRadius: 4,
                         padding: 8,
+                        minHeight: 0,
                     }}
                 >
                     <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
@@ -293,10 +353,16 @@ export default function Demo() {
                     />
                 </div>
                 <div
-                    style={{ flex: 1, minHeight: 0, position: 'relative' }}
+                    style={{
+                        flex: 1,
+                        minHeight: 0,
+                        position: 'relative',
+                        cursor: floating ? 'crosshair' : undefined,
+                    }}
                     onDragOver={handleDragOver}
                     onDragLeave={() => setGhost(null)}
                     onDrop={handleDrop}
+                    onClick={placeFloating}
                 >
                     {ghost ? (
                         <div
@@ -363,6 +429,9 @@ export default function Demo() {
                             >
                                 自动整理
                             </Button>
+                            <Button size="small" onClick={() => setOrderModal(true)}>
+                                弹窗选单
+                            </Button>
                         </>
                     }
                     tooltip={(record) => (
@@ -411,6 +480,60 @@ export default function Demo() {
                 />
                 </div>
             </div>
+            {floating ? (
+                <div
+                    style={{
+                        position: 'fixed',
+                        left: floatPos.x,
+                        top: floatPos.y,
+                        width: floatWidth,
+                        height: 24,
+                        zIndex: 1200,
+                        pointerEvents: 'none',
+                        display: 'flex',
+                        alignItems: 'center',
+                        padding: '0 8px',
+                        overflow: 'hidden',
+                        whiteSpace: 'nowrap',
+                        background: '#fa8c16',
+                        color: '#fff',
+                        border: '1px solid rgba(0,0,0,0.45)',
+                        borderRadius: 3,
+                        fontSize: 12,
+                    }}
+                >
+                    {floating.OrderNo} {floating.Style}
+                </div>
+            ) : null}
+            <Modal
+                open={orderModal}
+                title="待排订单"
+                footer={null}
+                onCancel={() => setOrderModal(false)}
+                width={420}
+            >
+                <Table
+                    size="small"
+                    pagination={false}
+                    rowKey="ID"
+                    dataSource={PENDING}
+                    columns={[
+                        { title: '单号', dataIndex: 'OrderNo' },
+                        { title: '款式', dataIndex: 'Style' },
+                        { title: '天数', dataIndex: 'Days', width: 56 },
+                    ]}
+                    onRow={(record) => ({
+                        onDoubleClick: () => {
+                            setFloating(record);
+                            setOrderModal(false);
+                        },
+                        style: { cursor: 'pointer' },
+                    })}
+                />
+                <div style={{ marginTop: 8, fontSize: 12, color: '#8c8c8c' }}>
+                    双击一行，弹窗关闭后移动鼠标到甘特图点击放置（Esc 取消）
+                </div>
+            </Modal>
         </div>
     );
 }
