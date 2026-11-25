@@ -105,7 +105,9 @@ function makePlans(): Record<string, unknown>[] {
 }
 
 export default function Demo() {
-    const [records, setRecords] = useState<Record<string, unknown>[]>(makePlans);
+    const [records, setRecords] = useState<Record<string, unknown>[]>(() =>
+        makePlans().map((r) => (r.ID === "P0002" ? { ...r, Locked: 1 } : r)),
+    );
     const [hideOffHours, setHideOffHours] = useState(false);
     const ref = useRef<GanttChartApi>(null);
     const [messageApi, contextHolder] = message.useMessage();
@@ -188,9 +190,15 @@ export default function Demo() {
                     progressField="Progress"
                     barText={(r) => `${String(r.Description)}（${String(r.Progress)}%）`}
                     hideColumn={hideColumn}
+                    onLockChange={(record, locked) => {
+                        setRecords((prev) =>
+                            prev.map((r) =>
+                                r.ID === record.ID ? { ...r, Locked: locked ? 1 : 0 } : r,
+                            ),
+                        );
+                    }}
                     ref={ref}
                     moveable
-                    resizable
                     insertShift
                     barColor={(record) => STATUS_COLORS[Number(record.Status)] ?? '#1677ff'}
                     columns={[{ field: 'NameDesc', title: '计划产线', width: 140 }]}

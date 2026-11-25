@@ -32,6 +32,33 @@ export function recordTimeRange(
     };
 }
 
+/** 结束时刻的排他后继：整日条 23:59:59 → 次日 00:00，其余 +1ms */
+export function exclusiveAfter(end: number): number {
+    const d = dayjs(end);
+    return d.format('HH:mm:ss') === '23:59:59'
+        ? d.add(1, 'day').startOf('day').valueOf()
+        : end + 1;
+}
+
+/**
+ * 统一落点：把 [start, start+dur) 放在不和锁定条重叠的位置。
+ * 锁定条固定不动，压到哪条锁定条就整体推到它之后。
+ */
+export function placeAvoidingLocked(
+    start: number,
+    dur: number,
+    locked: { start: number; end: number }[],
+): { start: number; end: number } {
+    let s = start;
+    for (let guard = 0; guard < 2000; guard++) {
+        const e = s + dur;
+        const hit = locked.find((r) => s < r.end && r.start < e);
+        if (!hit) return { start: s, end: e };
+        s = exclusiveAfter(hit.end);
+    }
+    return { start: s, end: s + dur };
+}
+
 /** 任务起止统一成时间字符串；只有日期的起点 00:00、终点次日 00:00 */
 function normalizeDateTime(
     record: Record<string, unknown>,
@@ -97,6 +124,7 @@ function reflowChildren(
     unit: string,
     hide: ((c: { startDate: Date; endDate: Date; unit: string; dateIndex: number }) => boolean) | undefined,
     compact: boolean,
+    lockField: string,
 ): Record<string, unknown>[] {
     const hideFn = hide ?? (() => false);
     const startOfUnit = (t: number) => {
@@ -140,24 +168,28 @@ function reflowChildren(
                 recordTimeRange(a, startField, endField).start -
                 recordTimeRange(b, startField, endField).start,
         );
+    // 锁定条固定不动，作为障碍物参与统一落点计算
+    const lockedRanges = sorted
+        .filter((c) => c[lockField])
+        .map((c) => recordTimeRange(c, startField, endField));
     let cursor: number | null = null;
     return sorted.map((child) => {
-        const origStart = dayjs(child[startField] as string);
-        const origEnd = dayjs(child[endField] as string);
-        const durMs = origEnd.valueOf() - origStart.valueOf();
-        let nextStart = origStart.valueOf();
-        if (cursor !== null) {
-            nextStart = compact ? cursor : Math.max(cursor, nextStart);
+        const origStart = dayjs(child[startField] as string).valueOf();
+        const origEnd = dayjs(child[endField] as string).valueOf();
+        if (child[lockField]) {
+            cursor = Math.max(cursor ?? 0, exclusiveAfter(origEnd));
+            return child;
         }
-        nextStart = nextVisible(nextStart);
+        let desired =
+            cursor !== null ? (compact ? cursor : Math.max(cursor, origStart)) : origStart;
+        desired = nextVisible(desired);
+        const placed = placeAvoidingLocked(desired, origEnd - origStart, lockedRanges);
+        const s = dayjs(placed.start);
+        const end = dayjs(placed.end);
         const next = { ...child };
-        // 统一时间语义：起点到秒，终点 = 起点 + 时长（结束日 23:59:59 含当天）
-        const s = dayjs(nextStart);
-        const end = s.add(durMs, 'ms');
         next[startField] = s.format('YYYY-MM-DD HH:mm:ss');
         next[endField] = end.format('YYYY-MM-DD HH:mm:ss');
-        // 下一条从「结束 + 1ms」开始：整天条结束 23:59:59 → 次日 00:00，不会出现 23:59 起头
-        cursor = end.add(1, 'ms').valueOf();
+        cursor = exclusiveAfter(end.valueOf());
         return next;
     });
 }
@@ -180,6 +212,7 @@ export type BuildGanttRecordsOptions = {
     }) => boolean;
     singleRow?: boolean;
     autoArrange?: boolean;
+    lockField?: string;
 };
 
 export type BuiltGanttRecords = {
@@ -268,6 +301,7 @@ export function buildGanttRecords(opts: BuildGanttRecordsOptions): BuiltGanttRec
                 unit,
                 opts.hideColumn,
                 !!opts.autoArrange,
+                opts.lockField ?? 'Locked',
             );
             // 回写重排后的日期给后续泳道分配（必然 1 条）
             childrenByKey.set(key, children);

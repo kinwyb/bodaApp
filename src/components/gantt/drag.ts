@@ -6,7 +6,7 @@
 import type { Gantt } from '@visactor/vtable-gantt';
 import type { RefObject } from 'react';
 import type { GanttChartProps } from './types';
-import { recordTimeRange } from './records';
+import { exclusiveAfter, placeAvoidingLocked, recordTimeRange } from './records';
 
 type BarNode = {
     attribute: { x?: number; width?: number };
@@ -78,13 +78,36 @@ export function installDragGuards(gantt: Gantt, propsRef: RefObject<GanttChartPr
     };
 }
 
+const ARROW_LEFT =
+    "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='20' viewBox='0 0 10 20'><path d='M7 4 L3 10 L7 16' fill='none' stroke='%23ffffff' stroke-opacity='0.9' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/><path d='M7 4 L3 10 L7 16' fill='none' stroke='%23595959' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>";
+const ARROW_RIGHT =
+    "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='20' viewBox='0 0 10 20'><path d='M3 4 L7 10 L3 16' fill='none' stroke='%23ffffff' stroke-opacity='0.9' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/><path d='M3 4 L7 10 L3 16' fill='none' stroke='%23595959' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>";
+
+/** 把左右拖拽手柄从竖条换成箭头（底层是固定图片，只能在实例上覆盖） */
+export function applyResizeArrows(gantt: Gantt): void {
+    const bar = gantt.scenegraph?.taskBar as unknown as {
+        hoverBarLeftIcon?: { setAttribute: (k: string, v: unknown) => void };
+        hoverBarRightIcon?: { setAttribute: (k: string, v: unknown) => void };
+    };
+    bar?.hoverBarLeftIcon?.setAttribute('image', ARROW_LEFT);
+    bar?.hoverBarRightIcon?.setAttribute('image', ARROW_RIGHT);
+}
+
 export type InsertPreview = {
     hoveredStart: number;
     durMs: number;
     /** 后续条实际需要后移的时长（已扣掉插入点前已有的空档） */
     shiftMs: number;
     groupKey?: string | number;
-    shifted: { node: BarNode; origX: number; record: Record<string, unknown> }[];
+    shifted: {
+        node: BarNode;
+        origX: number;
+        record: Record<string, unknown>;
+        oldStart: number;
+        oldEnd: number;
+        newStart: number;
+        newEnd: number;
+    }[];
 };
 
 export type Insertion = {
@@ -137,6 +160,7 @@ export function createInsertion(gantt: Gantt, propsRef: RefObject<GanttChartProp
     const onMove = (event: PointerEvent) => {
         lastPointer = { x: event.clientX, y: event.clientY };
         const p = propsRef.current;
+        const lockField = p.lockField ?? 'Locked';
         const move = gantt.stateManager.moveTaskBar;
         if (!p.insertShift || !move.moving || !move.target) {
             clear();
@@ -157,6 +181,8 @@ export function createInsertion(gantt: Gantt, propsRef: RefObject<GanttChartProp
         let hovered: { record: Record<string, unknown>; node: BarNode } | null = null;
         for (const record of children) {
             if (record === dragged) continue;
+            // 锁定条不能作为让位目标
+            if (record[lockField]) continue;
             const node = gantt.scenegraph.taskBar.getTaskBarNodeByIndex(
                 row,
                 children.indexOf(record),
@@ -195,28 +221,42 @@ export function createInsertion(gantt: Gantt, propsRef: RefObject<GanttChartProp
                 prevEnd = r.end;
             }
         });
-        // 插入到前一条之后；需要顶开的距离 = 被拖条时长 - 已有空档（空档够大则不移动）
+        // 插入到前一条之后
         const insertionStart = prevEnd != null ? prevEnd + 1 : targetRange.start;
-        const gapMs = Math.max(0, targetRange.start - insertionStart);
-        const shiftMs = Math.max(0, durMs - gapMs);
         if (preview && preview.hoveredStart === insertionStart) return;
         revert();
-        const shiftPx =
-            gantt.getXByTime(insertionStart + shiftMs) - gantt.getXByTime(insertionStart);
+        const lockedRanges = children
+            .filter((c) => c !== dragged && c[lockField])
+            .map((c) => recordTimeRange(c, sf, ef));
+        // 链条式：被拖条之后依次紧接（不保留原有空档），并绕开锁定条
+        let cursorMs = insertionStart + durMs;
         const shifted: InsertPreview['shifted'] = [];
         children.forEach((record, j) => {
             if (record === dragged) return;
+            // 锁定条不参与让位
+            if (record[lockField]) return;
             if (recordTimeRange(record, sf, ef).start < targetRange.start) return;
+            const r = recordTimeRange(record, sf, ef);
             const node = gantt.scenegraph.taskBar.getTaskBarNodeByIndex(row, j) as BarNode | null;
             if (!node) return;
             const origX = node.attribute.x ?? 0;
-            node.setAttribute('x', origX + shiftPx);
-            shifted.push({ node, origX, record });
+            const slot = placeAvoidingLocked(cursorMs, r.end - r.start, lockedRanges);
+            node.setAttribute('x', gantt.getXByTime(slot.start));
+            shifted.push({
+                node,
+                origX,
+                record,
+                oldStart: r.start,
+                oldEnd: r.end,
+                newStart: slot.start,
+                newEnd: slot.end,
+            });
+            cursorMs = exclusiveAfter(slot.end);
         });
         preview = {
             hoveredStart: insertionStart,
             durMs,
-            shiftMs,
+            shiftMs: 0,
             groupKey: p.groupField
                 ? (parent?.[p.groupField] as string | number | undefined)
                 : undefined,

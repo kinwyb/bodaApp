@@ -182,6 +182,10 @@ export type GanttChartProps = {
      * 被拖条跟手不吸附；松手才通过 onBarMove.shifted 回传真实改期。
      */
     insertShift?: boolean;
+    /** 锁定字段：记录该字段为真时禁止移动/拉伸/进度调整，右上角显示锁标识。默认 'Locked' */
+    lockField?: string;
+    /** 点击锁标识（解锁）时回调，页面更新记录字段并重新传入 */
+    onLockChange?: (record: Record<string, unknown>, locked: boolean) => void;
     /** 只允许单行：资源内按开始时间排序，重叠顺延到前一条结束后（保留空档；隐藏时段自动跳过）。 */
     singleRow?: boolean;
     /** 自动整理：单行并压紧，清除中间空白（隐藏时段自动跳过）。优先级高于 singleRow。 */

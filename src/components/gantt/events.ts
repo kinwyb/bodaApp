@@ -12,7 +12,7 @@ import type { RefObject } from 'react';
 import type { GanttBarInfo, GanttChartProps, GanttMenuItem } from './types';
 import type { BuiltRef } from './options-shared';
 import type { Insertion } from './drag';
-import { recordTimeRange } from './records';
+import { exclusiveAfter, placeAvoidingLocked, recordTimeRange } from './records';
 
 type TooltipState = { x: number; y: number; record: Record<string, unknown> };
 type MenuState = {
@@ -119,20 +119,17 @@ export function bindGanttEvents(gantt: Gantt, deps: GanttEventsDeps): void {
         if (pv && p.insertShift) {
             insertion.consume();
             if (!p.onBarMove) return;
-            const sf = p.startField ?? 'StartDate';
-            const ef = p.endField ?? 'EndDate';
             const startDate = new Date(pv.hoveredStart);
             const endDate = new Date(pv.hoveredStart + pv.durMs);
             const fromGroupKey = groupKeyOfRow(args.oldRowIndex);
             const toGroupKey = pv.groupKey ?? insertion.groupKeyAtPointer() ?? groupKeyOfRow(args.newRowIndex);
             const shifted = pv.shifted.map((s) => {
-                    const r = recordTimeRange(s.record, sf, ef);
                     return {
                         record: s.record,
-                        oldStartDate: new Date(r.start),
-                        oldEndDate: new Date(r.end),
-                        startDate: new Date(r.start + pv.shiftMs),
-                        endDate: new Date(r.end + pv.shiftMs),
+                        oldStartDate: new Date(s.oldStart),
+                        oldEndDate: new Date(s.oldEnd),
+                        startDate: new Date(s.newStart),
+                        endDate: new Date(s.newEnd),
                     };
                 });
             // 回到原位（组别与起止都没变、也没有让位条）不触发更新
@@ -157,10 +154,10 @@ export function bindGanttEvents(gantt: Gantt, deps: GanttEventsDeps): void {
             return;
         }
         if (!p.onBarMove) return;
-        const startDate = dayjs(args.startDate).toDate();
+        let startDate = dayjs(args.startDate).toDate();
         const durMs =
             dayjs(args.oldEndDate).valueOf() - dayjs(args.oldStartDate).valueOf();
-        const endDate = new Date(startDate.getTime() + durMs);
+        let endDate = new Date(startDate.getTime() + durMs);
         // 空白落点：不做预览，松手时把该行后续条按需顺延（扣掉已有空档，不产生重叠）
         let shifted: NonNullable<import('./types').GanttBarMoveInfo['shifted']> | undefined;
         const rowIndex = insertion.rowIndexAtPointer();
@@ -169,24 +166,34 @@ export function bindGanttEvents(gantt: Gantt, deps: GanttEventsDeps): void {
             const sf = p.startField ?? 'StartDate';
             const ef = p.endField ?? 'EndDate';
             const dragged = toInfo(args).record;
-            let cursor = endDate.getTime() + 1;
+            const lockField = p.lockField ?? 'Locked';
+            const lockedRanges = (parent.children as Record<string, unknown>[])
+                .filter((c) => c !== dragged && c[lockField])
+                .map((c) => recordTimeRange(c, sf, ef));
+            // 统一落点：压到锁定条就整体推到其之后（锁定条本身不动）
+            const placed = placeAvoidingLocked(startDate.getTime(), durMs, lockedRanges);
+            startDate = new Date(placed.start);
+            endDate = new Date(placed.end);
+            let cursor = exclusiveAfter(placed.end);
             shifted = [];
             (parent.children as Record<string, unknown>[])
                 .filter((c) => c !== dragged)
+                .filter((c) => !c[lockField])
                 .map((c) => ({ c, r: recordTimeRange(c, sf, ef) }))
                 .filter(({ r }) => r.start >= startDate.getTime())
                 .sort((a, b) => a.r.start - b.r.start)
                 .forEach(({ c, r }) => {
-                    const nextStart = Math.max(r.start, cursor);
-                    const nextEnd = nextStart + (r.end - r.start);
-                    cursor = nextEnd + 1;
-                    if (nextStart !== r.start) {
+                    // 链条式：后续条紧接前一条，不再保留原有空档
+                    const want = cursor;
+                    const slot = placeAvoidingLocked(want, r.end - r.start, lockedRanges);
+                    cursor = exclusiveAfter(slot.end);
+                    if (slot.start !== r.start) {
                         shifted!.push({
                             record: c,
                             oldStartDate: new Date(r.start),
                             oldEndDate: new Date(r.end),
-                            startDate: new Date(nextStart),
-                            endDate: new Date(nextEnd),
+                            startDate: new Date(slot.start),
+                            endDate: new Date(slot.end),
                         });
                     }
                 });

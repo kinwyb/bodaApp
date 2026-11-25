@@ -46,7 +46,8 @@ import type { BuiltGanttRecords } from './records';
 import { SCALE_PRESETS } from './scales';
 import { GanttToolbar } from './Toolbar';
 import { GanttContextMenu, GanttTooltip } from './Overlays';
-import { createInsertion, installDragGuards } from './drag';
+import { GanttLockBadges } from './LockBadges';
+import { applyResizeArrows, createInsertion, installDragGuards } from './drag';
 import { bindGanttEvents } from './events';
 import { defaultBarColor, FRAME_STYLE, GRID_STYLE, TIMELINE_HEADER_STYLE, todayMarkLine } from './theme';
 import type {
@@ -134,6 +135,7 @@ export const GanttChart = forwardRef<GanttChartApi, GanttChartProps>(function Ga
                 hideColumn: props.hideColumn,
                 singleRow: props.singleRow,
                 autoArrange: props.autoArrange,
+                lockField: props.lockField,
             }),
         [
             records,
@@ -148,6 +150,7 @@ export const GanttChart = forwardRef<GanttChartApi, GanttChartProps>(function Ga
             props.hideColumn,
             props.singleRow,
             props.autoArrange,
+            props.lockField,
         ],
     );
     const range = useMemo(
@@ -275,8 +278,8 @@ export const GanttChart = forwardRef<GanttChartApi, GanttChartProps>(function Ga
                     fontSize: 12,
                     color: '#ffffff',
                     textAlign: 'left',
-                    // 底层按四元盒取 padding[3] 做左内边距，两元数组会取到 undefined → 文字坐标 NaN
-                    padding: [0, 6, 0, 6],
+                    // 底层按四元盒取 padding[3] 做左内边距；左侧留出拖拽箭头宽度，文字不压手柄
+                    padding: [0, 6, 0, 14],
                     // 文字始终留在条内，超出部分裁掉（完整内容靠悬停详情卡看），
                     // 不挪到条外，避免压到相邻任务条
                     textOverflow: 'clip',
@@ -285,7 +288,8 @@ export const GanttChart = forwardRef<GanttChartApi, GanttChartProps>(function Ga
                     barColor: resolveBarColor(args.taskRecord as Record<string, unknown>),
                     completedBarColor: 'rgba(0,0,0,0.18)',
                     cornerRadius: 3,
-                    borderColor: 'rgba(0,0,0,0.12)',
+                    // 边框加深：相邻同色条靠边框区分
+                    borderColor: 'rgba(0,0,0,0.45)',
                     borderLineWidth: 1,
                     // barStyle 为函数时底层直接采用返回值、不合并默认值：
                     // 条高（width）必须显式给，否则画出来的任务条高度是 undefined
@@ -297,23 +301,40 @@ export const GanttChart = forwardRef<GanttChartApi, GanttChartProps>(function Ga
                 selectable: true,
                 // 时间范围由组件按数据自管：不让拖拽到边缘时偷偷扩展 minDate/maxDate 并整幅重画
                 moveToExtendDateRange: false,
-                moveable: (args) => {
-                    const moveable = propsRef.current.moveable;
-                    return typeof moveable === 'function'
-                        ? moveable(args.taskRecord as Record<string, unknown>)
-                        : moveable === true;
+                // 默认不允许拖动/改长短：未显式开启时直接传 false，避免底层因函数恒真而启出手柄
+                moveable:
+                    p.moveable === undefined || p.moveable === false
+                        ? false
+                        : (args) => {
+                              const lockField = propsRef.current.lockField ?? 'Locked';
+                              if ((args.taskRecord as Record<string, unknown>)[lockField])
+                                  return false;
+                              const moveable = propsRef.current.moveable;
+                              return typeof moveable === 'function'
+                                  ? moveable(args.taskRecord as Record<string, unknown>)
+                                  : moveable === true;
+                          },
+                resizable:
+                    p.resizable === undefined || p.resizable === false
+                        ? false
+                        : (args) => {
+                              const lockField = propsRef.current.lockField ?? 'Locked';
+                              if ((args.taskRecord as Record<string, unknown>)[lockField])
+                                  return false;
+                              const resizable = propsRef.current.resizable;
+                              return typeof resizable === 'function'
+                                  ? resizable(args.taskRecord as Record<string, unknown>)
+                                  : resizable === true
+                                    ? true
+                                    : Array.isArray(resizable)
+                                      ? resizable
+                                      : false;
+                          },
+                progressAdjustable: (args) => {
+                    const lockField = propsRef.current.lockField ?? 'Locked';
+                    if ((args.taskRecord as Record<string, unknown>)[lockField]) return false;
+                    return propsRef.current.progressAdjustable === true;
                 },
-                resizable: (args) => {
-                    const resizable = propsRef.current.resizable;
-                    return typeof resizable === 'function'
-                        ? resizable(args.taskRecord as Record<string, unknown>)
-                        : resizable === true
-                          ? true
-                          : Array.isArray(resizable)
-                            ? resizable
-                            : false;
-                },
-                progressAdjustable: () => propsRef.current.progressAdjustable === true,
             },
             taskListTable: {
                 ...extra.taskListTable,
@@ -338,6 +359,7 @@ export const GanttChart = forwardRef<GanttChartApi, GanttChartProps>(function Ga
         const gantt = new Gantt(container, buildOptions());
         ganttRef.current = gantt;
         installDragGuards(gantt, propsRef);
+        applyResizeArrows(gantt);
         const insertion = createInsertion(gantt, propsRef);
         const detachInsertion = insertion.attach();
         bindGanttEvents(gantt, {
@@ -379,6 +401,7 @@ export const GanttChart = forwardRef<GanttChartApi, GanttChartProps>(function Ga
         const top = gantt.scrollTop;
         gantt.updateDateRange(range.minDate, range.maxDate);
         gantt.setRecords(built.records);
+        applyResizeArrows(gantt);
         gantt.scrollLeft = left;
         gantt.scrollTop = top;
     }, [built, range]);
@@ -395,6 +418,7 @@ export const GanttChart = forwardRef<GanttChartApi, GanttChartProps>(function Ga
         const left = gantt.scrollLeft;
         const top = gantt.scrollTop;
         gantt.updateOption(buildOptions());
+        applyResizeArrows(gantt);
         gantt.scrollLeft = left;
         gantt.scrollTop = top;
     }, [
@@ -475,6 +499,7 @@ export const GanttChart = forwardRef<GanttChartApi, GanttChartProps>(function Ga
                     hideColumn: p.hideColumn,
                     singleRow: options?.compact === false,
                     autoArrange: options?.compact !== false,
+                    lockField: p.lockField,
                 });
                 return p.groupField
                     ? built.records.flatMap(
@@ -534,6 +559,11 @@ export const GanttChart = forwardRef<GanttChartApi, GanttChartProps>(function Ga
                         <span>{loadingTip}</span>
                     </div>
                 ) : null}
+                <GanttLockBadges
+                    ganttRef={ganttRef}
+                    lockField={props.lockField}
+                    onToggle={props.onLockChange}
+                />
             </div>
             {toolbar ? (
                 <GanttToolbar
