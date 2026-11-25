@@ -29,6 +29,7 @@
     "@ant-design/x": "^2.9.0",
     "@ant-design/x-markdown": "^2.9.0",
     "@visactor/vtable": "^1.26.8",
+    "@visactor/vtable-gantt": "^1.26.8",
     "@visactor/vtable-plugins": "^1.26.8",
     "@visactor/vtable-search": "^1.26.8",
     "antd": "^6.6.5",
