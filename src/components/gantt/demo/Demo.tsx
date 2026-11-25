@@ -4,10 +4,12 @@
  * 状态着色与右键菜单（计划插入 / 拆分计划 / 删除）对照旧页面。
  */
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Button, Checkbox, message } from 'antd';
+import type { DragEvent } from 'react';
+import { Button, Checkbox, message, Table } from 'antd';
 import { DeleteOutlined, ScissorOutlined, InsertRowAboveOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { GanttChart } from '@/components/gantt';
+import { resolveExternalDrop } from '@/components/gantt/externalDrop';
 import type {
     GanttBarMoveInfo,
     GanttBarResizeInfo,
@@ -36,6 +38,13 @@ const WORK_LINES: GanttGroup[] = [
     { key: 'WL04', title: '织造四号线', record: { ID: 'WL04', NameDesc: '织造四号线' } },
     { key: 'WL05', title: '织造五号线', record: { ID: 'WL05', NameDesc: '织造五号线' } },
     { key: 'WL06', title: '备用产线', record: { ID: 'WL06', NameDesc: '备用产线' } },
+];
+
+/** 待排订单：从左侧表格拖到甘特图，按落点生成计划 */
+const PENDING = [
+    { ID: 'D001', OrderNo: 'PO20262001', Style: '款式B1', Days: 3 },
+    { ID: 'D002', OrderNo: 'PO20262002', Style: '款式B2', Days: 5 },
+    { ID: 'D003', OrderNo: 'PO20262003', Style: '款式B3', Days: 2 },
 ];
 
 function makePlans(): Record<string, unknown>[] {
@@ -110,6 +119,10 @@ export default function Demo() {
     );
     const [hideOffHours, setHideOffHours] = useState(false);
     const ref = useRef<GanttChartApi>(null);
+    const draggingRef = useRef<{ OrderNo: string; Style: string; Days: number } | null>(null);
+    const [ghost, setGhost] = useState<{ left: number; top: number; width: number; label: string } | null>(
+        null,
+    );
     const [messageApi, contextHolder] = message.useMessage();
 
     // 逐列隐藏交给回调：小时档藏 20:00~8:00，日档藏周末；需求变了只改这里
@@ -166,6 +179,52 @@ export default function Demo() {
 
     const groups = useMemo(() => WORK_LINES, []);
 
+    const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+        event.preventDefault();
+        setGhost(null);
+        const raw = event.dataTransfer.getData('text/plain');
+        if (!raw) return;
+        const order = JSON.parse(raw) as { OrderNo: string; Style: string; Days: number };
+        const point = resolveExternalDrop(ref.current?.getGantt(), event, {
+            groupField: 'WorkLineID',
+            days: order.Days,
+        });
+        if (!point || !point.groupKey) return;
+        setRecords((prev) => [
+            ...prev,
+            {
+                ID: `N${Date.now()}`,
+                WorkLineID: point.groupKey,
+                StartDate: dayjs(point.startDate).format('YYYY-MM-DD HH:mm:ss'),
+                EndDate: dayjs(point.endDate).format('YYYY-MM-DD HH:mm:ss'),
+                Description: `${order.OrderNo} ${order.Style}`,
+                Status: 2,
+                Progress: 0,
+            },
+        ]);
+        messageApi.success(`已加入 ${String(point.groupKey)} 的计划`);
+    };
+
+    const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+        event.preventDefault();
+        const order = draggingRef.current;
+        if (!order) return;
+        const point = resolveExternalDrop(ref.current?.getGantt(), event, {
+            groupField: 'WorkLineID',
+            days: order.Days,
+        });
+        setGhost(
+            point?.ghost
+                ? {
+                      left: point.ghost.left,
+                      top: point.ghost.top,
+                      width: point.ghost.width,
+                      label: `${order.OrderNo} ${order.Style}`,
+                  }
+                : null,
+        );
+    };
+
     return (
         <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
             {contextHolder}
@@ -180,7 +239,88 @@ export default function Demo() {
             >
                 甘特图控件演示 · 织造生产安排（仿 V0339）
             </div>
-            <div style={{ flex: 1, minHeight: 0, padding: 12 }}>
+            <div style={{ flex: 1, minHeight: 0, padding: 12, display: 'flex', gap: 12 }}>
+                <div
+                    style={{
+                        flex: '0 0 240px',
+                        overflow: 'auto',
+                        border: '1px solid #f0f0f0',
+                        borderRadius: 4,
+                        padding: 8,
+                    }}
+                >
+                    <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
+                        待排订单（拖到甘特图）
+                    </div>
+                    <Table
+                        size="small"
+                        pagination={false}
+                        rowKey="ID"
+                        dataSource={PENDING}
+                        columns={[
+                            { title: '单号', dataIndex: 'OrderNo' },
+                            { title: '天数', dataIndex: 'Days', width: 56 },
+                        ]}
+                        onRow={(record) => ({
+                            draggable: true,
+                            onDragStart: (e) => {
+                                draggingRef.current = record;
+                                e.dataTransfer.setData('text/plain', JSON.stringify(record));
+                                e.dataTransfer.effectAllowed = 'copy';
+                                // 原生拖拽影像：计划条样式，鼠标在表格上时也能看出来在拖
+                                const dragEl = document.createElement('div');
+                                dragEl.textContent = `${record.OrderNo} ${record.Style}`;
+                                Object.assign(dragEl.style, {
+                                    position: 'fixed',
+                                    top: '-1000px',
+                                    left: '-1000px',
+                                    padding: '2px 8px',
+                                    background: '#fa8c16',
+                                    color: '#fff',
+                                    border: '1px solid rgba(0,0,0,0.45)',
+                                    borderRadius: '3px',
+                                    fontSize: '12px',
+                                });
+                                document.body.appendChild(dragEl);
+                                e.dataTransfer.setDragImage(dragEl, 10, 10);
+                                window.setTimeout(() => dragEl.remove(), 0);
+                            },
+                            onDragEnd: () => {
+                                draggingRef.current = null;
+                                setGhost(null);
+                            },
+                        })}
+                    />
+                </div>
+                <div
+                    style={{ flex: 1, minHeight: 0, position: 'relative' }}
+                    onDragOver={handleDragOver}
+                    onDragLeave={() => setGhost(null)}
+                    onDrop={handleDrop}
+                >
+                    {ghost ? (
+                        <div
+                            style={{
+                                position: 'absolute',
+                                left: ghost.left,
+                                top: ghost.top,
+                                width: ghost.width,
+                                height: 24,
+                                zIndex: 20,
+                                pointerEvents: 'none',
+                                display: 'flex',
+                                alignItems: 'center',
+                                padding: '0 8px',
+                                overflow: 'hidden',
+                                whiteSpace: 'nowrap',
+                                background: 'rgba(250,140,22,0.12)',
+                                color: '#ad4e00',
+                                border: '1px dashed #fa8c16',
+                                borderRadius: 3,
+                                fontSize: 12,
+                            }}
+                        />
+                    ) : null}
                 <GanttChart
                     records={records}
                     groups={groups}
@@ -269,6 +409,7 @@ export default function Demo() {
                         (window as unknown as Record<string, unknown>).__gantt = gantt;
                     }}
                 />
+                </div>
             </div>
         </div>
     );
