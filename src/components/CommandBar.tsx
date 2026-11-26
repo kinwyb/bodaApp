@@ -1,5 +1,7 @@
 import React, { useMemo } from 'react';
-import { Button } from 'antd';
+import { Button, Dropdown } from 'antd';
+import { DownOutlined } from '@ant-design/icons';
+import type { MenuProps } from 'antd';
 import { usePermission } from '@/store/permission-context';
 import { AuthButton } from './Permission';
 
@@ -29,6 +31,13 @@ export interface CommandItem {
   /** 是否在该按钮前插入竖分割线 */
   dividerBefore?: boolean;
   onClick?: () => void;
+  /**
+   * 下拉子项。**有这个字段就渲染成下拉按钮**，点击展开子命令；`onClick` 在这种情况下不生效
+   * （主操作要显式放进 children，避免「点一下按钮」和「点一下菜单项」语义分叉）。
+   *
+   * 纯增量字段：不传的页面行为与原来完全一致。
+   */
+  children?: CommandItem[];
 }
 
 export interface CommandBarProps {
@@ -61,6 +70,50 @@ export const CommandBar: React.FC<CommandBarProps> = ({ view, items, className }
     if (item.dividerBefore) {
       parts.push(<span key={`${item.key}-divider`} className="command-bar-divider" />);
     }
+
+    /*
+     * 下拉命令：按钮只负责展开菜单，真正的动作在子项里。
+     *
+     * 不用 antd 的 Dropdown.Button：它渲染的是横向双按钮，与 `.command-item` 的
+     * 「图标上、文字下」竖排样式冲突（右半边箭头会矮一截）。普通 Button + Dropdown
+     * 的视觉与其它命令完全一致，代价是「点按钮」变成「开菜单」，比 split-button 少一次误触。
+     */
+    if (item.children?.length) {
+      const menuItems: MenuProps['items'] = item.children.map((child) => ({
+        key: child.key,
+        label: child.label,
+        disabled: child.disabled,
+        danger: child.danger,
+      }));
+      parts.push(
+        <Dropdown
+          key={item.key}
+          trigger={['click']}
+          disabled={item.disabled}
+          menu={{
+            items: menuItems,
+            onClick: ({ key }) => {
+              item.children?.find((child) => child.key === key)?.onClick?.();
+            },
+          }}
+        >
+          <Button
+            className="command-item"
+            type="text"
+            icon={item.icon}
+            danger={item.danger}
+            disabled={item.disabled}
+          >
+            <span>
+              {item.label}
+              <DownOutlined style={{ fontSize: 9, marginLeft: 2 }} />
+            </span>
+          </Button>
+        </Dropdown>,
+      );
+      return parts;
+    }
+
     const common = {
       className: 'command-item',
       type: 'text' as const,
