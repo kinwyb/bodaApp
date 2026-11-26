@@ -1,6 +1,6 @@
 import type {DyOrderQuery, DyOrderRow} from '@/api';
 import type {UserInfo} from '@/api/modules/login';
-import {now, formatDate} from '@/utils';
+import {formatDate, isDebugEnv, now} from '@/utils';
 
 /**
  * 打样单的纯业务逻辑（不发请求、不碰 UI）。
@@ -52,8 +52,8 @@ export function isSuperAdminOrHasRole(userInfo: UserInfo | null | undefined, rol
  */
 export function buildDefaultQuery(_userInfo: UserInfo | null | undefined): DyOrderQuery {
     return {
-        StartDate: formatDate(now().add(-7, 'day')),
-        EndDate: formatDate(now().add(1, 'day')),
+        StartDate: isDebugEnv ? formatDate("2026-03-01") : formatDate(now().add(-7, 'day')),
+        EndDate: isDebugEnv ? formatDate("2026-03-31") : formatDate(now().add(1, 'day')),
         StyleCode: '',
         Ywy: '',
         DyUser: '',
@@ -74,9 +74,9 @@ export function buildDefaultQuery(_userInfo: UserInfo | null | undefined): DyOrd
 /** 员工下拉拆分：`SocialNo === 'D'` 的是打样师，其余是 TD 候选 */
 export type EmployeeSplit = {
     /** 打样师：查询按**姓名**传，不是工号 */
-    dyUsers: Array<{employee: string; employeeNo: string}>;
+    dyUsers: Array<{ employee: string; employeeNo: string }>;
     /** TD 候选：查询按**工号**传 */
-    tdCandidates: Array<{employee: string; employeeNo: string}>;
+    tdCandidates: Array<{ employee: string; employeeNo: string }>;
 };
 
 /**

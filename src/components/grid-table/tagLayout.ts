@@ -1,5 +1,10 @@
 import { CustomLayout, type TYPES } from '@visactor/vtable';
-import { resolveTagItems, resolveTagPalette, type ColumnTagItemLike } from './tag';
+import {
+  resolveTagItems,
+  resolveTagPalette,
+  type ColumnTagItemLike,
+  type TagUnmappedMode,
+} from './tag';
 
 const DEFAULT_TEXT_COLOR = '#1f1f1f';
 const TAG_PADDING: [number, number] = [3, 6];
@@ -32,6 +37,7 @@ function justifyContent(textAlign: unknown): 'flex-start' | 'flex-end' | 'center
  */
 export function createTagCustomLayout(
   map: Record<string, ColumnTagItemLike>,
+  unmapped: TagUnmappedMode = 'raw',
 ): TYPES.ICustomLayoutFuc {
   return (args) => {
     const { rect, table, col, row, dataValue, forComputation } = args;
@@ -62,7 +68,7 @@ export function createTagCustomLayout(
     const horizontalMargin = TAG_MARGIN[1] + TAG_MARGIN[3];
     const maxTagWidth = contentWidth > horizontalMargin ? contentWidth - horizontalMargin : undefined;
 
-    for (const item of resolveTagItems(dataValue, map)) {
+    for (const item of resolveTagItems(dataValue, map, unmapped)) {
       const palette = resolveTagPalette(item, fallbackText);
       const tag = new CustomLayout.Tag({
         text: item.label,

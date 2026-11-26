@@ -1,9 +1,6 @@
-import type {DyOrderRow} from '@/api';
 import type {AppColumnDef} from '@/components/grid-table';
-import {CHECK_STATUS_LABELS, YP_LEVEL_LABELS} from './constants';
-
-/** 勾选类布尔列的显示：不管后端给 true/false 还是 1/0，都只认真值 */
-const yesMark = (value: unknown): string => (value ? '√' : '');
+import {YP_LEVEL_LABELS} from './constants';
+import type {DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
 /**
  * 打样单主列表列定义。
@@ -15,8 +12,8 @@ const yesMark = (value: unknown): string => (value ? '√' : '');
  * 这类短列挤出屏幕。
  */
 export const COLUMNS: AppColumnDef[] = [
-    {field: 'CreateTime', title: '创建日期', width: 140, dataType: 'date', sortable: true, filterType: 'date'},
-    {field: 'SubmitTime', title: '发布日期', width: 140, dataType: 'date', sortable: true},
+    {field: 'CreateTime', title: '创建日期', width: 100, dataType: 'date', sortable: true, filterType: 'date'},
+    {field: 'SubmitTime', title: '发布日期', width: 100, dataType: 'date', sortable: true},
     {field: 'DyBillCode', title: '单据编号', width: 90},
     {
         field: 'Status',
@@ -24,9 +21,10 @@ export const COLUMNS: AppColumnDef[] = [
         width: 70,
         dataType: 'tag',
         style: {textAlign: 'center'},
+        tagUnmapped: 'hide',
         tagMap: {
-            '0': {label: '未发布', color: '#1677ff'},
-            '1': {label: '已发布', color: '#cf1322'},
+            '0': {label: '未发布', color: '#cf1322'},
+            '1': {label: '已发布', color: '#389e0d'},
         },
     },
     {field: 'StyleCode', title: '打样单号', width: 100, sortable: true},
@@ -38,7 +36,7 @@ export const COLUMNS: AppColumnDef[] = [
         title: '样品等级',
         width: 70,
         filterType: 'enum',
-        fieldFormat: (record: DyOrderRow) => YP_LEVEL_LABELS[String(record.YPLevel)] ?? String(record.YPLevel ?? ''),
+        fieldFormat: (record: DyOrderList) => YP_LEVEL_LABELS[String(record.YPLevel)] ?? String(record.YPLevel ?? ''),
     },
     {field: 'SimpleTypeName', title: '样品类别', width: 100, filterType: 'enum'},
     {field: 'Customer', title: '客户代号', width: 80},
@@ -47,52 +45,67 @@ export const COLUMNS: AppColumnDef[] = [
     {field: 'ProductType', title: '产品类型', width: 70, filterType: 'enum'},
     {
         field: 'IsAudit',
-        title: '是否审核',
+        title: '审核',
         width: 60,
         style: {textAlign: 'center'},
-        fieldFormat: (record: DyOrderRow) => yesMark(record.IsAudit),
+        dataType: 'boolean',
     },
     {
         field: 'IsSign',
-        title: '是否签字',
+        title: '签字',
         width: 60,
         style: {textAlign: 'center'},
-        fieldFormat: (record: DyOrderRow) => yesMark(record.IsSign),
+        dataType: 'boolean',
     },
     {
         field: 'IsDispatch',
-        title: '是否派工',
+        title: '派工',
         width: 60,
         style: {textAlign: 'center'},
-        fieldFormat: (record: DyOrderRow) => yesMark(record.IsDispatch),
+        dataType: 'boolean',
     },
     {
         field: 'HasPrice',
-        title: '是否维护工价',
+        title: '维护工价',
         width: 80,
         style: {textAlign: 'center'},
-        fieldFormat: (record: DyOrderRow) => yesMark(record.HasPrice),
+        dataType: 'boolean',
     },
     {
         field: 'CheckStatus',
-        title: '核板是否合格',
+        title: '核板',
         width: 90,
+        dataType: 'tag',
         style: {textAlign: 'center'},
-        fieldFormat: (record: DyOrderRow) => CHECK_STATUS_LABELS[String(record.CheckStatus)] ?? '',
+        tagUnmapped: 'hide',
+        tagMap: {
+            '1': {label: '合格', color: '#389e0d'},
+            '2': {label: '不合格', color: '#cf1322'},
+        },
     },
     {
         field: 'TDCheckStatus',
         title: 'TD确认品质',
         width: 90,
+        dataType: 'tag',
         style: {textAlign: 'center'},
-        fieldFormat: (record: DyOrderRow) => CHECK_STATUS_LABELS[String(record.TDCheckStatus)] ?? '',
+        tagUnmapped: 'hide',
+        tagMap: {
+            '1': {label: '合格', color: '#389e0d'},
+            '2': {label: '不合格', color: '#cf1322'},
+        },
     },
     {
         field: 'CustomCheckStatus',
         title: '客户确认品质',
         width: 100,
+        dataType: 'tag',
         style: {textAlign: 'center'},
-        fieldFormat: (record: DyOrderRow) => CHECK_STATUS_LABELS[String(record.CustomCheckStatus)] ?? '',
+        tagUnmapped: 'hide',
+        tagMap: {
+            '1': {label: '合格', color: '#389e0d'},
+            '2': {label: '不合格', color: '#cf1322'},
+        },
     },
     {field: 'EndDate', title: '样品交期', width: 100, dataType: 'date'},
     {field: 'PlanEndDate', title: '研发计划交期', width: 110, dataType: 'date'},
@@ -110,51 +123,10 @@ export const COLUMNS: AppColumnDef[] = [
     {field: 'Ywy', title: '业务员', width: 80, filterType: 'enum'},
     {field: 'YwyDepartment', title: '部门名称', width: 100},
     {field: 'AuditUser', title: '审核人', width: 80},
-    {field: 'AuditTime', title: '审核日期', width: 110, dataType: 'date'},
+    {field: 'AuditTime', title: '审核日期', width: 140, dataType: 'datetime'},
     {field: 'SignUser', title: '签字人', width: 80},
-    {field: 'SignTime', title: '签字日期', width: 110, dataType: 'date'},
+    {field: 'SignTime', title: '签字日期', width: 140, dataType: 'datetime'},
     {field: 'TDUser', title: '指派TD', width: 80},
     {field: 'UpdateUser', title: '更新人', width: 80},
-    {field: 'UpdateTime', title: '更新日期', width: 140, dataType: 'date', sortable: true},
-];
-
-/**
- * 「导出数据」用的列映射：旧系统导出的是 32 列、原值、xlsx。
- *
- * 屏幕上是 36 列（多出「单据状态 / 是否加急 / 款式难度 / 更新人 / 更新日期」），
- * 导出沿用旧口径而不是屏幕列，否则下游对账模板对不上。
- */
-export const EXPORT_HEADERS: Array<[string, string]> = [
-    ['创建日期', 'CreateTime'],
-    ['发布日期', 'SubmitTime'],
-    ['单据编号', 'DyBillCode'],
-    ['订单号', 'OrderCode'],
-    ['打样单号', 'StyleCode'],
-    ['款式名称', 'ProductName'],
-    ['生产基地', 'WorkPlace'],
-    ['打样进度', 'ScanProcess'],
-    ['样品等级', 'YPLevel'],
-    ['样品类别', 'SimpleTypeName'],
-    ['客户代号', 'Customer'],
-    ['产品类型', 'ProductType'],
-    ['是否审核', 'IsAudit'],
-    ['是否签字', 'IsSign'],
-    ['是否派工', 'IsDispatch'],
-    ['是否维护工价', 'HasPrice'],
-    ['核板是否合格', 'CheckStatus'],
-    ['TD确认合格', 'TDCheckStatus'],
-    ['客户确认品质', 'CustomCheckStatus'],
-    ['样品交期', 'EndDate'],
-    ['研发计划交期', 'PlanEndDate'],
-    ['难度系数', 'DiffcultyName'],
-    ['打样师傅', 'DyUser'],
-    ['数量', 'Qty'],
-    ['创建人', 'CreateUser'],
-    ['业务员', 'Ywy'],
-    ['部门名称', 'YwyDepartment'],
-    ['审核人', 'AuditUser'],
-    ['审核时间', 'AuditTime'],
-    ['签字人', 'SignUser'],
-    ['签字时间', 'SignTime'],
-    ['指派TD', 'TDUser'],
+    {field: 'UpdateTime', title: '更新日期', width: 140, dataType: 'datetime', sortable: true},
 ];

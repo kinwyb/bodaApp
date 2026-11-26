@@ -12,8 +12,6 @@ import {revokeDispatchCommand} from './flow/revokeDispatch';
 import {signCommand} from './flow/sign';
 import {urgentCommand} from './flow/urgent';
 import {authCommand} from './misc/auth';
-import {exportDataCommand} from './misc/exportData';
-import {refreshCommand} from './misc/refresh';
 import {assignTdCommand} from './schedule/assignTD';
 import {planDateCommand} from './schedule/planDate';
 import type {DayangCommandContext, DayangCommandFactory} from './types';
@@ -63,8 +61,6 @@ const DAYANG_COMMANDS: DayangCommandFactory[] = [
     assignTdCommand,
     // 角色 125 之外拿不到
     urgentCommand,
-    refreshCommand,
-    exportDataCommand,
 ];
 
 export function useDayangCommands(context: DayangCommandContext): CommandItem[] {

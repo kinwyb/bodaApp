@@ -1,5 +1,6 @@
 import {http} from '../../request';
-import type {DyOrderDetail, DyOrderQuery, DyOrderRow, DyOrderSavePayload} from './types';
+import type {DyOrderQuery, DyOrderSavePayload} from './types';
+import {DyOrderInfoSchema, DyOrderListSchema} from "@/api/schemas/plm/dyOrder.ts";
 
 /**
  * 打样单主数据接口（增删改查 + 发布）。
@@ -11,11 +12,11 @@ import type {DyOrderDetail, DyOrderQuery, DyOrderRow, DyOrderSavePayload} from '
 export const dyOrderApi = {
     /** 列表：一次返回全量，不分页 */
     list: (query: DyOrderQuery) =>
-        http.post<DyOrderRow[]>('/produce/dy/order/list', query),
+        http.postSchema('/produce/dy/order/list', DyOrderListSchema.array(), query),
 
     /** 单据详情 */
     info: (dyOrderID: string) =>
-        http.get<DyOrderDetail>('/produce/dy/order/info', {dyOrderID}),
+        http.getSchema('/produce/dy/order/info', DyOrderInfoSchema, {dyOrderID}),
 
     /** 新增 / 编辑保存（有 DyOrderID 就是编辑） */
     save: (payload: DyOrderSavePayload) =>
@@ -23,9 +24,9 @@ export const dyOrderApi = {
 
     /** 删除 */
     del: (dyOrderID: string) =>
-        http.delete<unknown>('/produce/dy/order/del', {dyOrderID}),
+        http.delete<string>('/produce/dy/order/del', {dyOrderID}),
 
     /** 发布：Status 0 → 1 */
     submit: (dyOrderID: string) =>
-        http.post<unknown>('/produce/dy/order/submit/', undefined, {params: {dyOrderID}}),
+        http.post<string>('/produce/dy/order/submit', undefined, {params: {dyOrderID}}),
 };

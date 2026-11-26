@@ -17,7 +17,7 @@ const Dashboard: React.FC = () => {
                         <Card
                             hoverable
                             style={{cursor: 'pointer'}}
-                            onClick={() => openView('V0253_V0330_V0337')}
+                            onClick={() => openView('V0386_V0387_V0388')}
                         >
                             <Statistic
                                 title={t('总订单数')}

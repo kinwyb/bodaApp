@@ -4,10 +4,10 @@ import type { Translate } from '@/i18n';
 import { translate as defaultTranslate } from '@/i18n';
 import type { GroupAggregate, GroupAggregateType } from './group';
 import type { GridTableSortState } from './sorting';
-import { formatTagValue, type ColumnTagItemLike } from './tag';
+import { formatTagValue, type ColumnTagItemLike, type TagUnmappedMode } from './tag';
 import { createTagCustomLayout } from './tagLayout';
 
-export type { ColumnTagItem, ColumnTagItemLike } from './tag';
+export type { ColumnTagItem, ColumnTagItemLike, TagUnmappedMode } from './tag';
 
 /** 列的数据类型：决定渲染成什么控件以及对齐/格式 */
 export type ColumnDataType =
@@ -94,6 +94,8 @@ export type AppColumnLeafDef = AppColumnCommonDef & {
   precision?: number;
   /** tag：值按逗号拆分后逐项匹配 -> 文案（字符串简写）或 {label, color, bgColor, borderColor} */
   tagMap?: Record<string, ColumnTagItemLike>;
+  /** tag：tagMap 未命中的值怎么处理，`raw` 原样显示（默认），`hide` 不显示 */
+  tagUnmapped?: TagUnmappedMode;
   /** boolean：勾选框右侧的文字（选中 / 未选中），不传则只显示勾选框 */
   booleanText?: [string, string];
   /**
@@ -193,6 +195,7 @@ const APP_COLUMN_KEYS: ReadonlySet<string> = new Set([
   'dataType',
   'precision',
   'tagMap',
+  'tagUnmapped',
   'booleanText',
   'sortable',
   'filterType',
@@ -345,9 +348,10 @@ export function buildColumns(
 
       case 'tag': {
         const map = def.tagMap ?? {};
+        const unmapped = def.tagUnmapped ?? 'raw';
         // 文本口径保留给复制 / 筛选 / 导出；视觉上走 VTable Tag 图元。
-        typeFieldFormat = (record: Record<string, unknown>) => formatTagValue(record[field], map);
-        base.customLayout = createTagCustomLayout(map);
+        typeFieldFormat = (record: Record<string, unknown>) => formatTagValue(record[field], map, unmapped);
+        base.customLayout = createTagCustomLayout(map, unmapped);
         break;
       }
 

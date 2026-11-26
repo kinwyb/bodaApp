@@ -1,14 +1,10 @@
-import type {DyOrderColorSize, DyOrderSewItem} from '@/api';
 import type {UserInfo} from '@/api/modules/login';
 import {hasRole, isSuperAdmin, ROLE_ID} from '@/services/dyOrder';
-import {
-    ATTACHMENT_EXEMPT_TYPE_IDS,
-    REQUIRE_ORDER_CODE_TYPE_IDS,
-    SIMPLE_TYPE_ID,
-} from '../../constants';
+import {ATTACHMENT_EXEMPT_TYPE_IDS, REQUIRE_ORDER_CODE_TYPE_IDS, SIMPLE_TYPE_ID,} from '../../constants';
+import type {DyOrderColorSize, DyOrderSewItem} from "@/api/schemas/plm/dyOrder.ts";
 
 /** 表单里能拿到的值（与 Form.Item 的 name 一一对应） */
-export type DayangFormValues = {
+export type DyOrderFormValues = {
     StyleCode: string;
     ProductName: string;
     SimpleTypeID: string;
@@ -44,8 +40,8 @@ export type DayangFormValues = {
  *
  * @returns 出错时返回提示语，通过返回 null
  */
-export function validateDayangForm(
-    values: DayangFormValues,
+export function validateDyOrderForm(
+    values: DyOrderFormValues,
     userInfo: UserInfo | null | undefined,
 ): string | null {
     const colorSize = values.ColorSize ?? [];

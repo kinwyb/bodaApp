@@ -22,6 +22,9 @@ export interface ColumnTagItem {
  */
 export type ColumnTagItemLike = string | ColumnTagItem;
 
+/** tagMap 未命中的值：`raw` 原样显示成标签（默认），`hide` 直接不显示 */
+export type TagUnmappedMode = 'raw' | 'hide';
+
 const DEFAULT_BACKGROUND = '#fafafa';
 const DEFAULT_BORDER = '#d9d9d9';
 const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
@@ -40,21 +43,35 @@ function normalizeTagItem(raw: ColumnTagItemLike | null | undefined): ColumnTagI
   return typeof raw === 'string' ? { label: raw } : raw;
 }
 
-/** 把原始值拆成多个标签项；未命中 tagMap 的段原样显示，不丢值。 */
+function lookupTagItem(
+  map: Record<string, ColumnTagItemLike>,
+  token: string,
+): ColumnTagItem | undefined {
+  // 只认 tagMap 自己的键，避免 'constructor' 这类原型属性被当成映射项
+  return Object.hasOwn(map, token) ? normalizeTagItem(map[token]) : undefined;
+}
+
+/** 把原始值拆成多个标签项；未命中 tagMap 的段按 unmapped 决定原样显示或丢弃。 */
 export function resolveTagItems(
   value: unknown,
   map: Record<string, ColumnTagItemLike>,
+  unmapped: TagUnmappedMode = 'raw',
 ): ColumnTagItem[] {
-  return splitTagValue(value).map((token) => {
-    const item = normalizeTagItem(map[token]);
-    const label = item?.label.trim() ? item.label : token;
-    return item ? { ...item, label } : { label };
+  return splitTagValue(value).flatMap((token) => {
+    const item = lookupTagItem(map, token);
+    if (!item) return unmapped === 'hide' ? [] : [{ label: token }];
+    const label = item.label.trim() ? item.label : token;
+    return [{ ...item, label }];
   });
 }
 
 /** 展示 / 复制 / 导出用的文本：多个标签用英文逗号连接。 */
-export function formatTagValue(value: unknown, map: Record<string, ColumnTagItemLike>): string {
-  return resolveTagItems(value, map)
+export function formatTagValue(
+  value: unknown,
+  map: Record<string, ColumnTagItemLike>,
+  unmapped: TagUnmappedMode = 'raw',
+): string {
+  return resolveTagItems(value, map, unmapped)
     .map((item) => item.label)
     .join(',');
 }

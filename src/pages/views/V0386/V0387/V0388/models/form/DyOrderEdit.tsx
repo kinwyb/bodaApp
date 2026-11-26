@@ -1,22 +1,9 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
-import {
-    App,
-    Button,
-    Col,
-    DatePicker,
-    Form,
-    Input,
-    Modal,
-    Row,
-    Select,
-    Space,
-    Spin,
-    Upload,
-} from 'antd';
+import {App, Button, Col, DatePicker, Form, Input, Modal, Row, Select, Space, Spin, Upload,} from 'antd';
 import {PlusOutlined, UploadOutlined} from '@ant-design/icons';
 import type {Dayjs} from 'dayjs';
+import type {DyOrderSavePayload} from '@/api';
 import {dyOrderApi, employeeApi} from '@/api';
-import type {DyOrderDetail, DyOrderRow, DyOrderSavePayload} from '@/api';
 import {ErrorMessage, getToken} from '@/api/request';
 import {useAuth} from '@/store/auth-context';
 import {API_BASE_URL} from '@/utils/runtime-config';
@@ -25,15 +12,16 @@ import {WORK_PLACES} from '../../constants';
 import type {FormMode} from '../../types';
 import {ColorSizeMatrix} from './ColorSizeMatrix';
 import {SewItemsTable} from './SewItemsTable';
-import {validateDayangForm, type DayangFormValues} from './dayangEditValidation';
+import {type DyOrderFormValues, validateDyOrderForm} from './dayangEditValidation';
+import type {DyOrderInfo, DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
 type Props = {
     open: boolean;
     mode: FormMode;
     /** 编辑/复制的源单；新增传 null */
-    row: DyOrderRow | null;
+    row: DyOrderList | null;
     /** 样品类别候选（来自 /produce/dy/simpleType/query） */
-    simpleTypes?: Array<{TypeID?: string | null; SampleType?: string | null}>;
+    simpleTypes?: Array<{ TypeID?: string | null; SampleType?: string | null }>;
     /** 产品类型候选：从列表数据派生，避免为一个下拉再造一个字典接口 */
     productTypes?: string[];
     onCancel: () => void;
@@ -55,21 +43,21 @@ const TITLES: Record<FormMode, string> = {
  * 三种模式共用一个表单：复制 = 拉原单、清主键、交期推到 8 天后（旧系统同样是 8 天）。
  * 编辑模式下若单据已审核，入口命令就已经拦住了，这里不重复判断。
  */
-export const DayangEdit: React.FC<Props> = ({
-    open,
-    mode,
-    row,
-    simpleTypes = [],
-    productTypes = [],
-    onCancel,
-    onSaved,
-}) => {
+export const DyOrderEdit: React.FC<Props> = ({
+                                                 open,
+                                                 mode,
+                                                 row,
+                                                 simpleTypes = [],
+                                                 productTypes = [],
+                                                 onCancel,
+                                                 onSaved,
+                                             }) => {
     const {message} = App.useApp();
     const {userInfo} = useAuth();
-    const [form] = Form.useForm<DayangFormValues>();
+    const [form] = Form.useForm<DyOrderFormValues>();
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
-    const [employees, setEmployees] = useState<Array<{Employee: string; EmployeeNo: string}>>([]);
+    const [employees, setEmployees] = useState<Array<{ Employee: string; EmployeeNo: string }>>([]);
     const [attachmentName, setAttachmentName] = useState('');
     const [imageUrl, setImageUrl] = useState('');
 
@@ -100,6 +88,7 @@ export const DayangEdit: React.FC<Props> = ({
 
     /** 打开时按模式装数据 */
     useEffect(() => {
+        console.log("123");
         if (!open) {
             // 关窗就复位：下次打开的首帧不会先闪一个上一次的旧明细
             setDataReady(false);
@@ -130,7 +119,7 @@ export const DayangEdit: React.FC<Props> = ({
         (async () => {
             try {
                 const res = await dyOrderApi.info(row.DyOrderID);
-                const detail: DyOrderDetail | undefined = res.data;
+                const detail: DyOrderInfo | undefined = res.data;
                 if (!detail) return;
 
                 const isCopy = mode === 'copy';
@@ -190,13 +179,13 @@ export const DayangEdit: React.FC<Props> = ({
     );
 
     const handleSave = useCallback(async () => {
-        let values: DayangFormValues;
+        let values: DyOrderFormValues;
         try {
             values = await form.validateFields();
         } catch {
             return;
         }
-        const error = validateDayangForm(values, userInfo);
+        const error = validateDyOrderForm(values, userInfo);
         if (error) {
             void message.error(error);
             return;
@@ -389,7 +378,7 @@ export const DayangEdit: React.FC<Props> = ({
                             showUploadList={false}
                             onChange={(info) => {
                                 if (info.file.status !== 'done') return;
-                                const response = info.file.response as {code?: number; data?: string} | undefined;
+                                const response = info.file.response as { code?: number; data?: string } | undefined;
                                 if (response?.code === 0) {
                                     form.setFieldValue('Image', response.data);
                                     setImageUrl(response.data ?? '');
@@ -455,7 +444,10 @@ export const DayangEdit: React.FC<Props> = ({
                                 onChange={(info) => {
                                     form.setFieldValue('ExtendFileName', info.file.name);
                                     if (info.file.status === 'done') {
-                                        const response = info.file.response as {code?: number; data?: string} | undefined;
+                                        const response = info.file.response as {
+                                            code?: number;
+                                            data?: string
+                                        } | undefined;
                                         if (response?.code === 0) {
                                             form.setFieldValue('ExtendFile', response.data);
                                             setAttachmentName(info.file.name);

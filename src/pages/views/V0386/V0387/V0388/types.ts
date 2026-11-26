@@ -3,7 +3,7 @@ import type {Dayjs} from 'dayjs';
 /** 顶部查询条的取值（与后端入参的对应关系见 index.tsx 的 toQuery） */
 export type SearchValues = {
     /** 日期区间，落到后端是 StartDate / EndDate */
-    dateRange: [Dayjs, Dayjs];
+    dateRange: [Dayjs?, Dayjs?];
     /** 打样单号 */
     styleCode?: string;
     /** 业务员（姓名） */

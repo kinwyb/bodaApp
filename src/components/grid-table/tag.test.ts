@@ -36,6 +36,18 @@ describe('resolveTagItems', () => {
   it('falls back to the raw token when a mapped label is blank', () => {
     assert.deepEqual(resolveTagItems('3', map), [{ label: '3', color: '#389e0d' }]);
   });
+
+  it('hides unmapped tokens when unmapped mode is hide', () => {
+    assert.deepEqual(resolveTagItems('1,未知,3', map, 'hide'), [
+      { label: '苹果' },
+      { label: '3', color: '#389e0d' },
+    ]);
+  });
+
+  it('does not match inherited object properties', () => {
+    assert.deepEqual(resolveTagItems('constructor', map), [{ label: 'constructor' }]);
+    assert.deepEqual(resolveTagItems('constructor', map, 'hide'), []);
+  });
 });
 
 describe('formatTagValue', () => {
@@ -43,6 +55,11 @@ describe('formatTagValue', () => {
     assert.equal(formatTagValue('1', { '1': '苹果' }), '苹果');
     assert.equal(formatTagValue('1,2', { '1': '苹果', '2': '香蕉' }), '苹果,香蕉');
     assert.equal(formatTagValue('', {}), '');
+  });
+
+  it('drops unmapped labels when unmapped mode is hide', () => {
+    assert.equal(formatTagValue('1,未知', { '1': '苹果' }, 'hide'), '苹果');
+    assert.equal(formatTagValue('未知', { '1': '苹果' }, 'hide'), '');
   });
 });
 

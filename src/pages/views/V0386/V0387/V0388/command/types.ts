@@ -1,9 +1,9 @@
 import type {RefObject} from 'react';
-import type {DyOrderRow} from '@/api';
 import type {UserInfo} from '@/api/modules/login';
 import type {CommandContext, CommandFactory} from '@/components/commands';
 import type {FilterTableApi} from '@/components/grid-table';
 import type {DayangDialogKind, FormMode} from '../types';
+import type {DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
 /**
  * 命令能拿到的全部依赖。
@@ -16,18 +16,17 @@ import type {DayangDialogKind, FormMode} from '../types';
  */
 export type DayangCommandDeps = {
     /** 最后点选的那一行：所有单行命令的对象。**不是**勾选集合 */
-    activeRow: DyOrderRow | null;
+    activeRow: DyOrderList | null;
     /** 有无选中行，用来算 disabled */
     hasSelection: boolean;
     /** 勾选的行：唯一消费者是「指派 TD」（旧系统就是这样） */
-    getSelectedRows: () => DyOrderRow[];
+    getSelectedRows: () => DyOrderList[];
     /** 当前列表数据：导出、以及「列表为空时禁用导出」用 */
-    rows: DyOrderRow[];
+    rows: DyOrderList[];
     userInfo: UserInfo | null;
     tableRef: RefObject<FilterTableApi | null>;
-    reload: () => Promise<void>;
     /** 打开新增 / 编辑 / 复制表单 */
-    openForm: (mode: FormMode, row: DyOrderRow | null) => void;
+    openForm: (mode: FormMode, row: DyOrderList | null) => void;
     /** 打开某个单行弹窗（没有选中行时内部会提示并忽略） */
     openDialog: (kind: DayangDialogKind) => void;
 };
