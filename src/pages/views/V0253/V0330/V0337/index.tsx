@@ -1,23 +1,12 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {
-    Alert,
-    App,
-    Button,
-    Checkbox,
-    Input,
-    InputNumber,
-    Progress,
-    Select,
-    Space,
-    Typography,
-} from 'antd';
+import {Alert, App, Button, Checkbox, Input, InputNumber, Progress, Select, Space, Typography,} from 'antd';
 import {DeleteOutlined} from '@ant-design/icons';
 import type {Gantt} from '@visactor/vtable-gantt';
 import dayjs from 'dayjs';
 import type {ViewPageProps} from '@/pages/types';
 import {PageBreadcrumb} from '@/components/PageBreadcrumb';
 import {CommandBar} from '@/components/CommandBar';
-import {GanttChart, type GanttBarInfo, type GanttChartApi, type GanttGroup} from '@/components/gantt';
+import {type GanttBarInfo, GanttChart, type GanttChartApi, type GanttGroup} from '@/components/gantt';
 import type {GridTableApi} from '@/components/grid-table';
 import {ErrorMessage} from '@/api/request';
 import {autoPlanApi, type AutoPlanStartReq} from '@/api/modules/plan/autoPlan';
@@ -26,20 +15,11 @@ import {useUIBridgeHost} from '@/pages/agent/ui-bridge';
 import {useAuth} from '@/store/auth-context';
 import {useServiceOrg} from '@/store/service-org';
 import {toNumberOrZero, toStringOrEmpty} from '@/utils';
-import {createAutoPlanBridge, type AutoPlanBridgeContext, type AutoPlanQuery} from './bridged';
+import {type AutoPlanBridgeContext, type AutoPlanQuery, createAutoPlanBridge} from './bridged';
 import {type AutoPlanCommandContext, useAutoPlanCommands} from './command';
 import {createGanttPlanTableApi} from './ganttTable';
-import {
-    mergePlanRows,
-    sortPlansForLine,
-    toPlanRow,
-    toWorkLineNameDesc,
-} from './planUtils';
-import type {
-    AutoPlanRow,
-    AutoPlanWeightDraft,
-    AutoPlanWorkLine,
-} from './types';
+import {mergePlanRows, sortPlansForLine, toPlanRow, toWorkLineNameDesc,} from './planUtils';
+import type {AutoPlanRow, AutoPlanWeightDraft, AutoPlanWorkLine,} from './types';
 import {PlanListModal} from './models/planList';
 import {PlanChangeWorkLineModal} from './models/planChangeWorkLine';
 import {AutoPlanWeightModal} from './models/autoPlanWeight';
@@ -95,7 +75,7 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
         planServer: DEFAULT_PLAN_SERVER,
         planSize: 150,
         batchInit: false,
-        mergeResult: false,
+        mergeResult: true,
     });
     const [groups, setGroups] = useState<string[]>([]);
     const [workLines, setWorkLines] = useState<AutoPlanWorkLine[]>([]);
@@ -129,7 +109,7 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
     const [scoreAnalysis, setScoreAnalysis] = useState('');
 
     const pendingLoadRef = useRef<(() => void) | null>(null);
-    const resourceListenerRef = useRef<{gantt: Gantt; id: number} | null>(null);
+    const resourceListenerRef = useRef<{ gantt: Gantt; id: number } | null>(null);
 
     const settleLoad = useCallback(() => {
         const settle = pendingLoadRef.current;
@@ -182,6 +162,9 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
     }, [setActive]);
 
     const loadData = useCallback(async () => {
+        if (taskIDRef.current < 1) {
+            return;
+        }
         setLoading(true);
         setError(undefined);
         try {
@@ -197,11 +180,11 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
         }
     }, [applyResult, message, settleLoad]);
 
-    const loadByGroup = useCallback(async (group: string) => {
+    const loadByGroup = useCallback(async (group: string, mergeResult: boolean) => {
         setLoading(true);
         setError(undefined);
         try {
-            const result = await autoPlanApi.groupsWorkLine(1, group);
+            const result = await autoPlanApi.groupsWorkLine(1, group, mergeResult);
             applyResult(result.data);
         } catch (loadError) {
             const text = ErrorMessage(loadError, '机型计划加载失败');
@@ -215,11 +198,11 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
 
     const reload = useCallback(async () => {
         if (query.planGroup) {
-            await loadByGroup(query.planGroup);
+            await loadByGroup(query.planGroup, query.mergeResult);
         } else {
             await loadData();
         }
-    }, [query.planGroup, loadByGroup, loadData]);
+    }, [query.planGroup, query.mergeResult, loadByGroup, loadData]);
 
     const loadGroups = useCallback(async () => {
         try {
@@ -229,7 +212,7 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
             const first = nextGroups[0] ?? '';
             if (first) {
                 setQuery((current) => current.planGroup ? current : {...current, planGroup: first});
-                await loadByGroup(first);
+                await loadByGroup(first, query.mergeResult);
             }
         } catch (loadError) {
             const text = ErrorMessage(loadError, '机型加载失败');
@@ -347,12 +330,12 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
             setQuery(next);
             await new Promise<void>((resolve) => {
                 pendingLoadRef.current = resolve;
-                void loadByGroup(next.planGroup);
+                void loadByGroup(next.planGroup, query.mergeResult);
             });
             return;
         }
         setQuery({...next});
-    }, [loadByGroup, query.planGroup]);
+    }, [loadByGroup, query.planGroup, query.mergeResult]);
 
     const selectLine = useCallback((lineID: string) => {
         setSelectedLineID(lineID);
@@ -579,6 +562,13 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
                         defaultScale="day"
                         loading={loading}
                         style={{flex: '1 1 0', minHeight: 0}}
+                        ganttOptions={{
+                            taskListTable: {
+                                tooltip: {
+                                    isShowOverflowTextTooltip: false,
+                                },
+                            },
+                        }}
                         barColor={(record) => STATUS_COLORS[toNumberOrZero(record.Status)] ?? STATUS_COLORS[0]}
                         tooltip={(record) => <PlanTooltip record={record}/>}
                         contextMenu={() => [{
@@ -647,7 +637,7 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
                                 {calculating ? '停止计算' : taskID > 0 ? '继续优化' : '开始计算'}
                             </Button>
                         </Space.Compact>
-                        <Space size={16}>
+                        <Space size={16} vertical={true}>
                             <Checkbox
                                 checked={query.batchInit}
                                 onChange={(event) => setQuery((current) => ({
@@ -655,7 +645,7 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
                                     batchInit: event.target.checked,
                                 }))}
                             >
-                                分开计划
+                                分批计划
                             </Checkbox>
                             <Checkbox
                                 checked={query.mergeResult}

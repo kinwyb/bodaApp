@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import {Col, Row} from 'antd';
 import {toNumberOrZero, toStringOrEmpty} from '@/utils';
 import type {AutoPlanRow} from '../types';
 
@@ -21,8 +22,34 @@ function formatDateTime(value: unknown): string {
     return date.isValid() ? date.format('YYYY-MM-DD HH:mm:ss') : '';
 }
 
+function InfoItem({
+                      label,
+                      children,
+                      valueColor,
+                  }: {
+    label: string;
+    children: React.ReactNode;
+    valueColor?: string;
+}): React.ReactElement {
+    return (
+        <div style={{display: 'flex', gap: 6, minWidth: 0, whiteSpace: 'nowrap'}}>
+            <span style={{flex: '0 0 auto'}}>{label}：</span>
+            <span
+                style={{
+                    minWidth: 0,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    color: valueColor,
+                }}
+            >
+                {children}
+            </span>
+        </div>
+    );
+}
+
 /** 旧客户端 `PlanRowFlyout` 的悬停详情卡 */
-export function PlanTooltip({record}: {record: Record<string, unknown>}): React.ReactElement | null {
+export function PlanTooltip({record}: { record: Record<string, unknown> }): React.ReactElement | null {
     const plan = record as AutoPlanRow;
     if (toNumberOrZero(plan.IsAdd) === 1) return null;
     const status = toNumberOrZero(plan.Status);
@@ -32,7 +59,7 @@ export function PlanTooltip({record}: {record: Record<string, unknown>}): React.
     const showStore = !start.isValid() || start.diff(dayjs(), 'day') <= 3;
 
     return (
-        <div style={{minWidth: 330}}>
+        <div style={{width: '100%', minWidth: 0}}>
             <div
                 style={{
                     background,
@@ -40,51 +67,49 @@ export function PlanTooltip({record}: {record: Record<string, unknown>}): React.
                     padding: '10px 14px',
                     fontWeight: 700,
                     marginBottom: 10,
+                    boxSizing: 'border-box',
                 }}
             >
                 {toStringOrEmpty(plan.Description)}
             </div>
-            <div style={{display: 'grid', gridTemplateColumns: '72px 1fr 72px 1fr', rowGap: 6}}>
-                <span>项目号：</span>
-                <span>{toStringOrEmpty(plan.ProjectCode)}</span>
-                <span>剩余数量：</span>
-                <span style={{color: '#ff4d4f', fontWeight: 600}}>{toNumberOrZero(plan.AllQty)}</span>
-
-                <span>物料编码：</span>
-                <span>{toStringOrEmpty(plan.ProductCode)}</span>
-                <span/>
-                <span/>
-
-                <span>开始时间：</span>
-                <span>{formatDateTime(plan.StartDate)}</span>
-                <span/>
-                <span/>
-
-                <span>结束时间：</span>
-                <span>{formatDateTime(plan.EndDate)}</span>
-                <span/>
-                <span/>
-
-                <span>缝制结束：</span>
-                <span>{formatDateTime(plan.PlanEndDate).slice(0, 10)}</span>
-                <span>状态：</span>
-                <span>{STATUS_NAMES[status] ?? ''}</span>
-
-                <span>更新：</span>
-                <span style={{gridColumn: '2 / span 3'}}>
-                    {toStringOrEmpty(plan.UpdateUser)}
-                    {plan.UpdateTime ? ` (${formatDateTime(plan.UpdateTime)})` : ''}
-                </span>
-
+            <Row gutter={[8, 6]}>
+                <Col span={14}>
+                    <InfoItem label="项目号">{toStringOrEmpty(plan.ProjectCode)}</InfoItem>
+                </Col>
+                <Col span={10}>
+                    <InfoItem label="剩余数量" valueColor="#ff4d4f">
+                        {toNumberOrZero(plan.Qty)}
+                    </InfoItem>
+                </Col>
+                <Col span={24}>
+                    <InfoItem label="物料编码">{toStringOrEmpty(plan.ProductCode)}</InfoItem>
+                </Col>
+                <Col span={24}>
+                    <InfoItem label="开始时间">{formatDateTime(plan.StartDate)}</InfoItem>
+                </Col>
+                <Col span={24}>
+                    <InfoItem label="结束时间">{formatDateTime(plan.EndDate)}</InfoItem>
+                </Col>
+                <Col span={24}>
+                    <InfoItem label="缝制结束">
+                        {formatDateTime(plan.PlanEndDate).slice(0, 10)}
+                    </InfoItem>
+                </Col>
+                <Col span={12}>
+                    <InfoItem label="状态">{STATUS_NAMES[status] ?? ''}</InfoItem>
+                </Col>
                 {showStore && toNumberOrZero(plan.HasStore) !== 1 ? (
-                    <>
-                        <span>库存数量：</span>
-                        <span>{toNumberOrZero(plan.StoreQty)}</span>
-                        <span/>
-                        <span/>
-                    </>
+                    <Col span={12}>
+                        <InfoItem label="库存数量">{toNumberOrZero(plan.StoreQty)}</InfoItem>
+                    </Col>
                 ) : null}
-            </div>
+                <Col span={24}>
+                    <InfoItem label="更新">
+                        {toStringOrEmpty(plan.UpdateUser)}
+                        {plan.UpdateTime ? ` (${formatDateTime(plan.UpdateTime)})` : ''}
+                    </InfoItem>
+                </Col>
+            </Row>
         </div>
     );
 }

@@ -44,8 +44,8 @@ export const autoPlanApi = {
         http.get<string[]>('/plan/autoPlan/groups', {planType}),
 
     /** 按机型查询产线与计划 */
-    groupsWorkLine: (planType: number, group: string): Promise<ApiResponse<AutoPlanList>> =>
-        http.getSchema('/plan/autoPlan/groups/workline', AutoPlanListSchema, {planType, group}),
+    groupsWorkLine: (planType: number, group: string, mergeResult: boolean): Promise<ApiResponse<AutoPlanList>> =>
+        http.getSchema('/plan/autoPlan/groups/workline', AutoPlanListSchema, {planType, group, mergeResult}),
 
     /** 启动自动排产，返回任务 ID */
     start: (req: AutoPlanStartReq): Promise<ApiResponse<number>> =>
