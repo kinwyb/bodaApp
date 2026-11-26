@@ -125,7 +125,10 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
         if (next?.WorkLineID) setSelectedLineID(String(next.WorkLineID));
     }, []);
 
-    const applyResult = useCallback((data?: AutoPlanList | null) => {
+    const applyResult = useCallback((
+        data?: AutoPlanList | null,
+        options?: {replaceItems?: boolean},
+    ) => {
         if (!data) return;
         const nextTaskID = toNumberOrZero(data.PlanID);
         taskIDRef.current = nextTaskID;
@@ -160,6 +163,10 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
                 ? nextRows.find((row) => toStringOrEmpty(row.ID) === toStringOrEmpty(current.ID)) ?? null
                 : null;
             setActive(nextActive);
+        } else if (options?.replaceItems) {
+            rowsRef.current = [];
+            setRows([]);
+            setActive(null);
         }
     }, [setActive]);
 
@@ -187,7 +194,7 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
         setError(undefined);
         try {
             const result = await autoPlanApi.groupsWorkLine(1, group, mergeResult);
-            applyResult(result.data);
+            applyResult(result.data, {replaceItems: true});
         } catch (loadError) {
             const text = ErrorMessage(loadError, t('机型计划加载失败'));
             setError(text);
@@ -613,37 +620,47 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
                                 }}
                             />
                         </div>
-                        <Input
-                            value={query.planServer}
-                            placeholder={t('计划服务器')}
-                            onChange={(event) => setQuery((current) => ({...current, planServer: event.target.value}))}
-                        />
-                        <Space.Compact style={{width: '100%'}}>
-                            <InputNumber
-                                min={1}
-                                precision={0}
-                                value={query.planSize}
-                                style={{flex: '1 1 72px', minWidth: 64}}
-                                onChange={(value) => setQuery((current) => ({
+                        <div>
+                            <Typography.Text>{t('计划服务器')}：</Typography.Text>
+                            <Input
+                                value={query.planServer}
+                                placeholder={t('计划服务器')}
+                                style={{marginTop: 4}}
+                                onChange={(event) => setQuery((current) => ({
                                     ...current,
-                                    planSize: Math.max(1, Math.floor(toNumberOrZero(value))),
+                                    planServer: event.target.value,
                                 }))}
                             />
-                            <Button
-                                type="primary"
-                                loading={startLoading}
-                                style={{paddingInline: 10, whiteSpace: 'nowrap'}}
-                                onClick={() => {
-                                    void toggleCalculation();
-                                }}
-                            >
-                                {calculating
-                                    ? t('停止计算')
-                                    : taskID > 0
-                                      ? t('继续优化')
-                                      : t('开始计算')}
-                            </Button>
-                        </Space.Compact>
+                        </div>
+                        <div>
+                            <Typography.Text>{t('计划数量')}：</Typography.Text>
+                            <Space.Compact style={{width: '100%', marginTop: 4}}>
+                                <InputNumber
+                                    min={1}
+                                    precision={0}
+                                    value={query.planSize}
+                                    style={{flex: '1 1 72px', minWidth: 64}}
+                                    onChange={(value) => setQuery((current) => ({
+                                        ...current,
+                                        planSize: Math.max(1, Math.floor(toNumberOrZero(value))),
+                                    }))}
+                                />
+                                <Button
+                                    type="primary"
+                                    loading={startLoading}
+                                    style={{paddingInline: 10, whiteSpace: 'nowrap'}}
+                                    onClick={() => {
+                                        void toggleCalculation();
+                                    }}
+                                >
+                                    {calculating
+                                        ? t('停止计算')
+                                        : taskID > 0
+                                          ? t('继续优化')
+                                          : t('开始计算')}
+                                </Button>
+                            </Space.Compact>
+                        </div>
                         <Space size={16} vertical={true}>
                             <Checkbox
                                 checked={query.batchInit}
