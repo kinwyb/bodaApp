@@ -1,0 +1,141 @@
+import React, {useCallback, useEffect, useState} from 'react';
+import {App, InputNumber, Modal, Space, Table} from 'antd';
+import type {DyOrderProduceWorkRow, DyOrderRow} from '@/api';
+import {dyOrderAuxApi} from '@/api';
+import {ErrorMessage} from '@/api/request';
+
+type Props = {
+    open: boolean;
+    row: DyOrderRow | null;
+    onClose: () => void;
+    onSaved: () => void;
+};
+
+/**
+ * 维护工价。
+ *
+ * 逐道工序填「工价 / 倍率 / 工时」，整表提交。工价与倍率的乘积怎么算在后端，
+ * 这里只负责把用户填的值原样送上去 —— 前端不复算金额，避免两边口径不一。
+ */
+export const WorkPriceModal: React.FC<Props> = ({open, row, onClose, onSaved}) => {
+    const {message} = App.useApp();
+    const [rows, setRows] = useState<DyOrderProduceWorkRow[]>([]);
+    const [loading, setLoading] = useState(false);
+    const [saving, setSaving] = useState(false);
+
+    const load = useCallback(async () => {
+        if (!row) return;
+        setLoading(true);
+        try {
+            const res = await dyOrderAuxApi.produceWork(row.DyOrderID);
+            setRows(res.data ?? []);
+        } catch (error) {
+            void message.error(ErrorMessage(error, '加载工序失败'));
+        } finally {
+            setLoading(false);
+        }
+    }, [row, message]);
+
+    useEffect(() => {
+        if (open) void load();
+    }, [open, load]);
+
+    const update = (index: number, patch: Partial<DyOrderProduceWorkRow>) => {
+        setRows((previous) => previous.map((item, i) => (i === index ? {...item, ...patch} : item)));
+    };
+
+    const handleOk = async () => {
+        setSaving(true);
+        try {
+            await dyOrderAuxApi.saveProduceWork(rows);
+            void message.success('保存成功');
+            onSaved();
+        } catch (error) {
+            void message.error(ErrorMessage(error, '保存失败'));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <Modal
+            open={open}
+            title="维护工价"
+            width={820}
+            destroyOnHidden
+            confirmLoading={saving}
+            onOk={() => void handleOk()}
+            onCancel={onClose}
+            okText="保存"
+            cancelText="取消"
+        >
+            <Table<DyOrderProduceWorkRow>
+                size="small"
+                bordered
+                loading={loading}
+                pagination={false}
+                rowKey={(_, index) => String(index)}
+                dataSource={rows}
+                scroll={{y: 420}}
+                locale={{emptyText: '这张单还没有工序'}}
+                columns={[
+                    {title: '序号', dataIndex: 'WorkSerial', width: 60},
+                    {title: '编码', dataIndex: 'WorkCode', width: 80},
+                    {title: '工序名称', dataIndex: 'WorkName', width: 130},
+                    {
+                        title: '工价',
+                        dataIndex: 'WorkMmy',
+                        width: 110,
+                        render: (value, _row, index) => (
+                            <InputNumber
+                                size="small"
+                                min={0}
+                                style={{width: '100%'}}
+                                value={value === null || value === undefined ? undefined : Number(value)}
+                                onChange={(next) => update(index, {WorkMmy: next})}
+                            />
+                        ),
+                    },
+                    {
+                        title: '倍率',
+                        dataIndex: 'Rate',
+                        width: 110,
+                        render: (value, _row, index) => (
+                            <InputNumber
+                                size="small"
+                                min={0}
+                                style={{width: '100%'}}
+                                value={value === null || value === undefined ? undefined : Number(value)}
+                                onChange={(next) => update(index, {Rate: next})}
+                            />
+                        ),
+                    },
+                    {
+                        title: '工时(S)',
+                        dataIndex: 'WorkTime',
+                        width: 110,
+                        render: (value, _row, index) => (
+                            <InputNumber
+                                size="small"
+                                min={0}
+                                style={{width: '100%'}}
+                                value={value === null || value === undefined ? undefined : Number(value)}
+                                onChange={(next) => update(index, {WorkTime: next})}
+                            />
+                        ),
+                    },
+                    {title: '更新人', dataIndex: 'UpdateUser', width: 90},
+                    {
+                        title: '更新时间',
+                        dataIndex: 'UpdateTime',
+                        width: 160,
+                        render: (value) => <span style={{fontSize: 12}}>{String(value ?? '')}</span>,
+                    },
+                ]}
+            />
+            <Space style={{marginTop: 8, color: '#9ca3af', fontSize: 12}}>
+                工价与倍率由后端计算，这里只负责录入
+            </Space>
+        </Modal>
+    );
+};

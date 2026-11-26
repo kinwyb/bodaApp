@@ -78,3 +78,22 @@ export type {
     ProductionMonitorDetail,
     ProductionMonitorQueryRes,
 } from './schemas/mis/productionMonitorQuery';
+export {dyOrderApi} from './modules/produce/dyOrder';
+export {dyDictApi, dyOrderAuxApi, dyOrderFlowApi} from './modules/produce/dyOrderFlow';
+export type {
+    DyOrderCheckRecord,
+    DyOrderColorSize,
+    DyOrderCustomerMemoLog,
+    DyOrderDetail,
+    DyOrderDifficulty,
+    DyOrderDyeCheck,
+    DyOrderErrRecord,
+    DyOrderMlType,
+    DyOrderProduceWork,
+    DyOrderProduceWorkRow,
+    DyOrderQuery,
+    DyOrderRow,
+    DyOrderSavePayload,
+    DyOrderSewItem,
+    DyOrderSimpleType,
+} from './modules/produce/types';

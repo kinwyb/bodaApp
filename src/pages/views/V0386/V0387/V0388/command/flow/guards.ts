@@ -1,0 +1,39 @@
+import type {DyOrderRow} from '@/api';
+import type {DayangCommandContext} from '../types';
+
+/**
+ * 审核 / 签字这类「一对反向操作」共用同一套前置校验。
+ *
+ * 旧系统的提示语逐条照搬 —— 这些话术业务已经用了几年，
+ * 换了措辞反而会被当成需求变更。
+ */
+export function assertFlowable(
+    row: DyOrderRow | null,
+    action: 'audit' | 'sign',
+    message: DayangCommandContext['message'],
+): row is DyOrderRow {
+    if (!row) {
+        void message.warning('没选中数据');
+        return false;
+    }
+    if (action === 'audit') {
+        if (Number(row.Status) === 0) {
+            void message.warning('打样单未发布');
+            return false;
+        }
+        if (row.IsSign) {
+            void message.warning('打样单已签字');
+            return false;
+        }
+        return true;
+    }
+    if (!row.IsAudit) {
+        void message.warning('打样单未审核!');
+        return false;
+    }
+    if (row.IsDispatch) {
+        void message.warning('打样单已派工!');
+        return false;
+    }
+    return true;
+}

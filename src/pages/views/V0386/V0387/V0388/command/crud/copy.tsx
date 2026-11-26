@@ -1,0 +1,22 @@
+import {CopyOutlined} from '@ant-design/icons';
+import type {DayangCommandFactory} from '../types';
+
+/**
+ * 复制打样单。
+ *
+ * 与编辑的区别在表单侧：清主键、清打样师、交期推到 8 天后、颜色数量原样带过来。
+ * 旧系统复制不受「已审核」限制（审核过的单经常要复制成新单），这里保持一致。
+ */
+export const copyCommand: DayangCommandFactory = ({activeRow, openForm, message}) => ({
+    key: 'copy',
+    label: '复制',
+    icon: <CopyOutlined/>,
+    disabled: !activeRow,
+    onClick: () => {
+        if (!activeRow) {
+            void message.warning('没选中数据');
+            return;
+        }
+        openForm('copy', activeRow);
+    },
+});

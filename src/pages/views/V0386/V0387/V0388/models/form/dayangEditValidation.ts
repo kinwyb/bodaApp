@@ -1,0 +1,79 @@
+import type {DyOrderColorSize, DyOrderSewItem} from '@/api';
+import type {UserInfo} from '@/api/modules/login';
+import {hasRole, isSuperAdmin, ROLE_ID} from '@/services/dyOrder';
+import {
+    ATTACHMENT_EXEMPT_TYPE_IDS,
+    REQUIRE_ORDER_CODE_TYPE_IDS,
+    SIMPLE_TYPE_ID,
+} from '../../constants';
+
+/** 表单里能拿到的值（与 Form.Item 的 name 一一对应） */
+export type DayangFormValues = {
+    StyleCode: string;
+    ProductName: string;
+    SimpleTypeID: string;
+    YPLevel?: number;
+    WorkPlace?: string;
+    ProductType?: string;
+    OrderCode?: string;
+    EndDate?: unknown;
+    Ywy: string;
+    YwyNo?: string;
+    DyUser?: string;
+    Customer?: string;
+    CustomerMemo?: string;
+    DyeMemo?: string;
+    Memo?: string;
+    SewMemo?: string;
+    ExtendFile?: string;
+    ExtendFileName?: string;
+    Image?: string;
+    ColorSize?: DyOrderColorSize[];
+    SewItems?: DyOrderSewItem[];
+};
+
+/**
+ * 保存前的业务校验。
+ *
+ * 顺序**照抄旧系统**（见旧 `saveData`）：先颜色数量，再辅料空白行、订单号、
+ * 附件、样品等级、生产基地，最后才是辅料染色样的角色限制。
+ * 顺序有意义 —— 用户一次只看到第一条错误，顺序变了就是另一种体验。
+ *
+ * 8 条必填（款号 / 款名称 / 样品类别 / 日期 / 业务员 / 样品等级 / 生产基地 / 产品类型）
+ * 由 antd Form 的 rules 负责，这里不重复。
+ *
+ * @returns 出错时返回提示语，通过返回 null
+ */
+export function validateDayangForm(
+    values: DayangFormValues,
+    userInfo: UserInfo | null | undefined,
+): string | null {
+    const colorSize = values.ColorSize ?? [];
+    if (colorSize.length === 0) return '颜色,数量不能为空';
+
+    const sewItems = values.SewItems ?? [];
+    if (sewItems.length > 0 && sewItems.some((item) => !String(item.ItemType ?? '').trim())) {
+        return '缝制辅料类别空白行,请删除多余行';
+    }
+
+    const simpleTypeID = String(values.SimpleTypeID ?? '');
+    if (REQUIRE_ORDER_CODE_TYPE_IDS.includes(simpleTypeID) && !String(values.OrderCode ?? '').trim()) {
+        return '请填写订单号';
+    }
+
+    if (!ATTACHMENT_EXEMPT_TYPE_IDS.includes(simpleTypeID) && !values.ExtendFile) {
+        return '您忘记上传附件了！';
+    }
+
+    if (!values.YPLevel) return '选择样品等级';
+    if (!String(values.WorkPlace ?? '').trim()) return '选择生产基地';
+
+    // 辅料染色样只能由研发文员（角色 116）或超管开单
+    if (simpleTypeID === SIMPLE_TYPE_ID.DYE_MATERIAL
+        && !isSuperAdmin(userInfo)
+        && !hasRole(userInfo, ROLE_ID.RND_CLERK)) {
+        return '辅料染色，由研发文员新增';
+    }
+
+    return null;
+}

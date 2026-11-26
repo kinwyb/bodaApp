@@ -1,0 +1,262 @@
+/**
+ * 打样单详情视图样式（布局 + 打印）。
+ *
+ * 打印是本页唯一「破例」的地方：项目约定打印不做，但打样单的打印是业务刚需。
+ * 做法是浏览器原生打印 + id 作用域隔离，不引任何打印库：
+ * `#dy-print-root` 之外的一切在 @media print 下全部隐藏。
+ *
+ * ⚠️ 打印区里**不要放 antd 的 Table**：表头、分页器、固定列都会被一起打出来。
+ * 打印区用普通 table（见 DetailMain.tsx）。
+ */
+
+.dy-detail {
+    display: flex;
+    gap: 16px;
+    height: 100%;
+    min-height: 0;
+    padding: 12px;
+    overflow: auto;
+    background: #fff;
+}
+
+.dy-detail-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.dy-detail-side {
+    width: 320px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+/* —— 单据头 —— */
+.dy-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.dy-head-fields {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px 18px;
+    flex: 1;
+    min-width: 0;
+}
+
+.dy-field {
+    font-size: 13px;
+    color: #1f2329;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.dy-field-label {
+    color: #6b7280;
+}
+
+.dy-head-image {
+    width: 130px;
+    height: 130px;
+    flex: none;
+    border: 1px solid #e5e7eb;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    color: #9ca3af;
+    font-size: 12px;
+}
+
+.dy-head-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+/* —— 区块 —— */
+.dy-block {
+    padding: 12px 0;
+    border-bottom: 1px solid #f0f1f3;
+}
+
+.dy-block-title {
+    font-weight: 600;
+    margin-bottom: 8px;
+    color: #1f2329;
+}
+
+.dy-block-body {
+    padding-left: 12px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: #1f2329;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.dy-empty {
+    color: #9ca3af;
+    font-size: 13px;
+}
+
+/* —— 颜色尺码矩阵 —— */
+.dy-matrix {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.dy-matrix th,
+.dy-matrix td {
+    border: 1px solid #e5e7eb;
+    padding: 4px 8px;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.dy-matrix th {
+    background: #f6f8fa;
+    font-weight: 600;
+}
+
+.dy-matrix td.dy-color-cell {
+    background: #fafbfc;
+    font-weight: 500;
+    text-align: left;
+}
+
+/* —— 缝制辅料 —— */
+.dy-sew-head,
+.dy-sew-row {
+    display: flex;
+    gap: 8px;
+    font-size: 13px;
+    padding: 4px 0;
+}
+
+.dy-sew-head {
+    color: #6b7280;
+    border-bottom: 1px solid #f0f1f3;
+}
+
+.dy-sew-cell {
+    flex: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dy-sew-c1 { width: 180px; }
+.dy-sew-c2 { width: 100px; }
+.dy-sew-c3 { width: 100px; }
+.dy-sew-c4 { flex: 1; min-width: 0; }
+
+/* —— 页脚 —— */
+.dy-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 28px;
+    padding-top: 14px;
+    font-size: 13px;
+    color: #1f2329;
+}
+
+/* —— 右侧记录 —— */
+.dy-side-block {
+    border: 1px solid #e5e7eb;
+    border-radius: 4px;
+    padding: 10px 12px;
+}
+
+.dy-side-title {
+    font-weight: 600;
+    margin-bottom: 8px;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.dy-log-row {
+    font-size: 12px;
+    color: #4b5563;
+    padding: 3px 0;
+    border-bottom: 1px dashed #f0f1f3;
+    word-break: break-word;
+}
+
+.dy-log-row:last-child {
+    border-bottom: none;
+}
+
+/**
+ * 打印：只留下 #dy-print-root。
+ *
+ * 用 visibility 而不是 display:none，是因为 display 会让布局塌陷、分页错乱；
+ * visibility 保留占位再配合绝对定位把打印区提到左上角，是兼容性最稳的一套。
+ */
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 10mm;
+    }
+
+    html,
+    body {
+        height: auto !important;
+        background: #fff !important;
+    }
+
+    body * {
+        visibility: hidden !important;
+    }
+
+    #dy-print-root,
+    #dy-print-root * {
+        visibility: visible !important;
+    }
+
+    #dy-print-root {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        padding: 0;
+    }
+
+    /* 打印时不该出现的东西：按钮、滚动条、右侧记录、条码弹窗 */
+    .dy-no-print,
+    .dy-detail-side {
+        display: none !important;
+    }
+
+    #dy-print-root * {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    #dy-print-root table {
+        border-collapse: collapse;
+        width: 100%;
+    }
+
+    #dy-print-root thead {
+        display: table-header-group;
+    }
+
+    #dy-print-root tr,
+    #dy-print-root .dy-block {
+        break-inside: avoid;
+    }
+
+    .dy-block {
+        border-bottom: 1px solid #ddd;
+    }
+}
