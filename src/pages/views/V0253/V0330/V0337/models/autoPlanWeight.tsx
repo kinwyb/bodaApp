@@ -1,6 +1,7 @@
 import {useEffect, useMemo, useState} from 'react';
 import {Alert, App, Checkbox, Col, InputNumber, Modal, Row, Select, Space, Typography} from 'antd';
 import {useUIBridgeDialog} from '@/pages/agent/ui-bridge';
+import {usePageI18n} from '@/i18n/context';
 import type {AutoPlanWeightDraft, MachineMode} from '../types';
 import {
     createAutoPlanWeightBridge,
@@ -34,6 +35,7 @@ export function AutoPlanWeightModal({
     const [draft, setDraft] = useState<AutoPlanWeightDraft>(() => cloneDraft(initial));
     const [error, setError] = useState<string>();
     const {message} = App.useApp();
+    const {t} = usePageI18n(view);
 
     useEffect(() => {
         if (!open) return;
@@ -51,10 +53,10 @@ export function AutoPlanWeightModal({
 
     const submit = async () => {
         if (draft.OrderMaxOutDay < 0 || draft.MaxMachineCount < 0) {
-            throw new Error('超期天数与机台数不能为负数');
+            throw new Error(t('超期天数与机台数不能为负数'));
         }
         onApply(cloneDraft(draft));
-        void message.success('计划权重已保存');
+        void message.success(t('计划权重已保存'));
         onClose();
     };
 
@@ -71,13 +73,13 @@ export function AutoPlanWeightModal({
     return (
         <Modal
             open={open}
-            title="计划权重"
+            title={t('计划权重')}
             width={560}
-            okText="确认"
-            cancelText="取消"
+            okText={t('确认')}
+            cancelText={t('取消')}
             onOk={() => {
                 void submit().catch((saveError: unknown) => {
-                    setError(saveError instanceof Error ? saveError.message : '权重保存失败');
+                    setError(saveError instanceof Error ? saveError.message : t('权重保存失败'));
                 });
             }}
             onCancel={onClose}
@@ -87,7 +89,7 @@ export function AutoPlanWeightModal({
                 {error ? <Alert type="error" showIcon message={error} style={{marginBottom: 12}}/> : null}
                 <Row gutter={16} style={{marginBottom: 12}}>
                     <Col span={12}>
-                        <Typography.Text>允许超期的最大天数</Typography.Text>
+                        <Typography.Text>{t('允许超期的最大天数')}</Typography.Text>
                         <InputNumber
                             min={0}
                             precision={0}
@@ -97,7 +99,7 @@ export function AutoPlanWeightModal({
                         />
                     </Col>
                     <Col span={12}>
-                        <Typography.Text>同任务允许最多机台数</Typography.Text>
+                        <Typography.Text>{t('同任务允许最多机台数')}</Typography.Text>
                         <InputNumber
                             min={0}
                             precision={0}
@@ -113,13 +115,13 @@ export function AutoPlanWeightModal({
                     <span/>
                     {(['高', '中', '低'] as const).map((label) => (
                         <Typography.Text key={label} type="secondary" style={{textAlign: 'center'}}>
-                            {label}
+                            {t(label)}
                         </Typography.Text>
                     ))}
                     {WEIGHT_ITEMS.map((item, index) => (
                         <WeightRow
                             key={item.title}
-                            title={item.title}
+                            title={t(item.title)}
                             kind={item.kind}
                             kindColor={item.kindColor}
                             values={draft.ScoresWeight[index] ?? [0, 0, 0]}
@@ -136,14 +138,14 @@ export function AutoPlanWeightModal({
                 </div>
 
                 <Space style={{marginTop: 16}} align="center" size={16} wrap>
-                    <Typography.Text>机器模式</Typography.Text>
+                    <Typography.Text>{t('机器模式')}</Typography.Text>
                     <Select<MachineMode>
                         value={draft.UseMaxMachines}
                         style={{width: 120}}
                         options={[
-                            {value: 0, label: '不限'},
-                            {value: -1, label: '尽量少'},
-                            {value: 1, label: '尽量多'},
+                            {value: 0, label: t('不限')},
+                            {value: -1, label: t('尽量少')},
+                            {value: 1, label: t('尽量多')},
                         ]}
                         onChange={(value) => applyPatch({UseMaxMachines: value})}
                     />
@@ -151,7 +153,7 @@ export function AutoPlanWeightModal({
                         checked={draft.SkipSunday}
                         onChange={(event) => applyPatch({SkipSunday: event.target.checked})}
                     >
-                        跳过星期天
+                        {t('跳过星期天')}
                     </Checkbox>
                 </Space>
             </div>
@@ -167,14 +169,15 @@ function WeightRow({
     onChange,
 }: {
     title: string;
-    kind: '惩罚' | '奖励';
+    kind: string;
     kindColor: string;
     values: number[];
     onChange: (levelIndex: number, value: number) => void;
 }): React.ReactElement {
+    const {t} = usePageI18n();
     return (
         <>
-            <Typography.Text style={{color: kindColor}}>{kind}</Typography.Text>
+            <Typography.Text style={{color: kindColor}}>{t(kind)}</Typography.Text>
             <Typography.Text>{title}</Typography.Text>
             {[0, 1, 2].map((levelIndex) => (
                 <InputNumber
@@ -183,7 +186,7 @@ function WeightRow({
                     value={values[levelIndex] ?? 0}
                     onChange={(value) => onChange(levelIndex, Number(value ?? 0))}
                     style={{width: 76}}
-                    aria-label={`${title}-${levelIndex === 0 ? '高' : levelIndex === 1 ? '中' : '低'}`}
+                    aria-label={`${title}-${t(levelIndex === 0 ? '高' : levelIndex === 1 ? '中' : '低')}`}
                 />
             ))}
         </>

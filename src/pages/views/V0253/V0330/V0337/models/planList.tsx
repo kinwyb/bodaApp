@@ -3,6 +3,7 @@ import {App, Button, Modal, Space, Typography} from 'antd';
 import {ArrowDownOutlined, ArrowUpOutlined} from '@ant-design/icons';
 import {GridTable, type GridTableApi} from '@/components/grid-table';
 import {useUIBridgeDialog} from '@/pages/agent/ui-bridge';
+import {usePageI18n} from '@/i18n/context';
 import {calcPlanTimes, sortPlansForLine} from '../planUtils';
 import {PLAN_LIST_COLUMNS} from '../columns';
 import type {AutoPlanRow, AutoPlanWorkLine} from '../types';
@@ -30,6 +31,7 @@ export function PlanListModal({
     onClose,
 }: PlanListModalProps): React.ReactElement {
     const {message} = App.useApp();
+    const {t} = usePageI18n(view);
     const tableRef = useRef<GridTableApi | null>(null);
     const [items, setItems] = useState<AutoPlanRow[]>(() => sortPlansForLine(rows));
     const [selectedRowID, setSelectedRowID] = useState('');
@@ -54,20 +56,20 @@ export function PlanListModal({
     const submit = async () => {
         const next = calcPlanTimes(workLine.StartTime ?? 0, items, skipSunday, beginTime);
         onApply(next);
-        void message.success('计划顺序已应用');
+        void message.success(t('计划顺序已应用'));
         onClose();
     };
 
     const bridgeContext = useMemo<PlanListBridgeContext>(() => ({
         view,
         rows: items,
-        title: `计划列表 - ${workLine.Name ?? ''}`,
+        title: `${t('计划列表')} - ${workLine.Name ?? ''}`,
         selectedRowID,
         readTable: () => tableRef.current,
         moveRow,
         submit,
         close: onClose,
-    }), [view, items, workLine.Name, selectedRowID, skipSunday, beginTime, onClose]);
+    }), [view, items, workLine.Name, selectedRowID, skipSunday, beginTime, onClose, t]);
     const bridge = useMemo(() => createPlanListBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeDialog(view, bridge, open);
 
@@ -76,7 +78,7 @@ export function PlanListModal({
     return (
         <Modal
             open={open}
-            title={`计划列表 - ${workLine.Name ?? ''}`}
+            title={`${t('计划列表')} - ${workLine.Name ?? ''}`}
             width={980}
             footer={null}
             destroyOnHidden
@@ -88,16 +90,16 @@ export function PlanListModal({
                     disabled={selectedIndex <= 0}
                     onClick={() => moveRow(selectedRowID, -1)}
                 >
-                    上移
+                    {t('上移')}
                 </Button>
                 <Button
                     icon={<ArrowDownOutlined/>}
                     disabled={selectedIndex < 0 || selectedIndex >= items.length - 1}
                     onClick={() => moveRow(selectedRowID, 1)}
                 >
-                    下移
+                    {t('下移')}
                 </Button>
-                <Typography.Text type="secondary">选中一行后用上移 / 下移调整计划顺序</Typography.Text>
+                <Typography.Text type="secondary">{t('选中一行后用上移 / 下移调整计划顺序')}</Typography.Text>
             </Space>
             <div style={{height: 430}}>
                 <GridTable
@@ -105,15 +107,15 @@ export function PlanListModal({
                     columns={PLAN_LIST_COLUMNS}
                     records={items as unknown as Array<Record<string, unknown>>}
                     rowKey="ID"
-                    emptyTip="没有任何记录"
+                    emptyTip={t('没有任何记录')}
                     onSelectedChange={(info) => {
                         setSelectedRowID(info.record ? String(info.record.ID ?? '') : '');
                     }}
                 />
             </div>
             <Space style={{display: 'flex', justifyContent: 'flex-end', marginTop: 12}}>
-                <Button onClick={onClose}>取消</Button>
-                <Button type="primary" onClick={() => void submit()}>应用</Button>
+                <Button onClick={onClose}>{t('取消')}</Button>
+                <Button type="primary" onClick={() => void submit()}>{t('应用')}</Button>
             </Space>
         </Modal>
     );

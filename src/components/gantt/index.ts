@@ -6,7 +6,7 @@
  *
  * ```ts
  * import { buildGanttRecords } from '@/components/gantt/records';
- * import { SCALE_PRESETS } from '@/components/gantt/scales';
+ * import { getScalePreset } from '@/components/gantt/scales';
  * ```
  */
 export { GanttChart } from './GanttChart';

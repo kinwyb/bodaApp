@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import type { RefObject } from 'react';
 import type { Gantt } from '@visactor/vtable-gantt';
+import { useI18n } from '@/i18n/context';
 
 type LockItem = {
     key: string;
@@ -19,6 +20,7 @@ export function GanttLockBadges({
     lockField?: string;
     onToggle?: (record: Record<string, unknown>, locked: boolean) => void;
 }) {
+    const { t } = useI18n();
     const [items, setItems] = useState<LockItem[]>([]);
     useEffect(() => {
         let raf = 0;
@@ -54,7 +56,7 @@ export function GanttLockBadges({
             {items.map((item) => (
                 <span
                     key={item.key}
-                    title="已锁定，点击解锁"
+                    title={t('已锁定，点击解锁')}
                     onClick={() => onToggle?.(item.record, false)}
                     style={{
                         position: 'absolute',

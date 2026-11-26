@@ -2,7 +2,8 @@
 import { Button, Segmented, Slider } from 'antd';
 import { AimOutlined } from '@ant-design/icons';
 import type { ReactNode } from 'react';
-import { SCALE_OPTIONS, SCALE_PRESETS } from './scales';
+import { useI18n } from '@/i18n/context';
+import { getScalePreset, SCALE_OPTIONS } from './scales';
 import type { GanttScale } from './types';
 
 export type GanttToolbarProps = {
@@ -24,7 +25,12 @@ export function GanttToolbar({
     onColWidthChange,
     onToday,
 }: GanttToolbarProps) {
-    const zoomRange = SCALE_PRESETS[scale].zoomRange;
+    const { locale, t } = useI18n();
+    const zoomRange = getScalePreset(scale, locale).zoomRange;
+    const scaleOptions = SCALE_OPTIONS.map((option) => ({
+        ...option,
+        label: t(option.label),
+    }));
     return (
         <div
             style={{
@@ -41,7 +47,7 @@ export function GanttToolbar({
             <Segmented
                 size="small"
                 value={scale}
-                options={SCALE_OPTIONS}
+                options={scaleOptions}
                 onChange={(value) => onScaleChange(value as GanttScale)}
             />
             {zoomable ? (
@@ -55,7 +61,7 @@ export function GanttToolbar({
                 />
             ) : null}
             <Button size="small" icon={<AimOutlined />} onClick={onToday}>
-                今天
+                {t('今天')}
             </Button>
             {extra}
         </div>

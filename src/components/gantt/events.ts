@@ -7,6 +7,7 @@
  * - 跨组始终以鼠标所在行的资源键为准（底层 newRowIndex 在空行/跨组时不可靠）。
  */
 import dayjs from 'dayjs';
+import { GANTT_TOOLTIP_MAX_WIDTH } from './theme';
 import type { Gantt } from '@visactor/vtable-gantt';
 import type { RefObject } from 'react';
 import type { GanttBarInfo, GanttChartProps, GanttMenuItem } from './types';
@@ -74,8 +75,9 @@ export function bindGanttEvents(gantt: Gantt, deps: GanttEventsDeps): void {
         // 拖拽过程中不弹详情卡
         if (propsRef.current.tooltip === false || gantt.stateManager.moveTaskBar.moving) return;
         const event = args.event as MouseEvent;
+        const tooltipWidth = Math.min(GANTT_TOOLTIP_MAX_WIDTH, window.innerWidth - 16);
         setTooltip({
-            x: Math.min(event.clientX + 14, window.innerWidth - 340),
+            x: Math.max(8, Math.min(event.clientX + 14, window.innerWidth - tooltipWidth - 8)),
             y: event.clientY + 14,
             record: (args.record ?? {}) as Record<string, unknown>,
         });

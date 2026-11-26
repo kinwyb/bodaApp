@@ -39,11 +39,12 @@ import { Gantt, TYPES } from '@visactor/vtable-gantt';
 import type { GanttConstructorOptions } from '@visactor/vtable-gantt';
 import type { ColumnsDefine } from '@visactor/vtable';
 import dayjs from 'dayjs';
-import { normalizeColumns } from '../grid-table/columnBuilder';
+import { usePageI18n } from '@/i18n/context';
+import { localizeNativeColumns, normalizeColumns } from '../grid-table/columnBuilder';
 import { THEME } from '../grid-table/theme';
 import { buildGanttRecords, computeDateRange, GANTT_BAR_TEXT_FIELD, GANTT_TITLE_FIELD } from './records';
 import type { BuiltGanttRecords } from './records';
-import { SCALE_PRESETS } from './scales';
+import { getScalePreset } from './scales';
 import { GanttToolbar } from './Toolbar';
 import { GanttContextMenu, GanttTooltip } from './Overlays';
 import { GanttLockBadges } from './LockBadges';
@@ -103,14 +104,17 @@ export const GanttChart = forwardRef<GanttChartApi, GanttChartProps>(function Ga
         ganttOptions,
     } = props;
 
+    const { locale, t } = usePageI18n();
     const containerRef = useRef<HTMLDivElement>(null);
     const ganttRef = useRef<Gantt | null>(null);
     const propsRef = useRef(props);
+    const tRef = useRef(t);
+    const localeRef = useRef(locale);
 
     const [innerScale, setInnerScale] = useState<GanttScale>(defaultScale);
     const scale = props.scale ?? innerScale;
     const scaleRef = useRef(scale);
-    const [colWidth, setColWidth] = useState(() => SCALE_PRESETS[defaultScale].colWidth);
+    const [colWidth, setColWidth] = useState(() => getScalePreset(defaultScale, locale).colWidth);
     const colWidthRef = useRef(colWidth);
 
     const [tooltip, setTooltip] = useState<TooltipState | null>(null);
@@ -136,6 +140,7 @@ export const GanttChart = forwardRef<GanttChartApi, GanttChartProps>(function Ga
                 singleRow: props.singleRow,
                 autoArrange: props.autoArrange,
                 lockField: props.lockField,
+                translate: t,
             }),
         [
             records,
@@ -151,6 +156,7 @@ export const GanttChart = forwardRef<GanttChartApi, GanttChartProps>(function Ga
             props.singleRow,
             props.autoArrange,
             props.lockField,
+            t,
         ],
     );
     const range = useMemo(
@@ -163,7 +169,7 @@ export const GanttChart = forwardRef<GanttChartApi, GanttChartProps>(function Ga
     const [prevScale, setPrevScale] = useState(scale);
     if (scale !== prevScale) {
         setPrevScale(scale);
-        setColWidth(SCALE_PRESETS[scale].colWidth);
+        setColWidth(getScalePreset(scale, locale).colWidth);
     }
 
     // ref 同步统一放这里，且声明在建表 / 同步 effect 之前：同一轮 commit 里它们先落地
@@ -171,6 +177,8 @@ export const GanttChart = forwardRef<GanttChartApi, GanttChartProps>(function Ga
         propsRef.current = props;
         scaleRef.current = scale;
         colWidthRef.current = colWidth;
+        tRef.current = t;
+        localeRef.current = locale;
         builtRef.current = { ...built, range };
     });
 
@@ -179,7 +187,8 @@ export const GanttChart = forwardRef<GanttChartApi, GanttChartProps>(function Ga
     const buildOptions = useCallback((): GanttConstructorOptions => {
         const p = propsRef.current;
         const { records: builtRecords, groupIndexOf, range: dateRange } = builtRef.current;
-        const preset = SCALE_PRESETS[scaleRef.current];
+        const translate = tRef.current;
+        const preset = getScalePreset(scaleRef.current, localeRef.current);
         const extra: Partial<Omit<GanttConstructorOptions, 'records'>> = p.ganttOptions ?? {};
         const start = p.startField ?? 'StartDate';
         const end = p.endField ?? 'EndDate';
@@ -189,11 +198,14 @@ export const GanttChart = forwardRef<GanttChartApi, GanttChartProps>(function Ga
         const defaultColumns: ColumnsDefine = [
             {
                 field: p.groupField ? GANTT_TITLE_FIELD : text,
-                title: p.groupTitle ?? '名称',
+                title: translate(p.groupTitle ?? '名称'),
             },
         ];
         // Gantt 内部会改列对象（最后一列禁拖宽、关 tree），必须给克隆，别污染页面的 COLUMNS
-        const freshColumns = normalizeColumns(p.columns ?? defaultColumns).map((column) => ({
+        const freshColumns = localizeNativeColumns(
+            normalizeColumns(p.columns ?? defaultColumns, translate),
+            translate,
+        ).map((column) => ({
             ...column,
         }));
         // 资源名在多条泳道行里重复，首列纵向合并同名行，视觉上回到「一条产线一行」
@@ -249,7 +261,7 @@ export const GanttChart = forwardRef<GanttChartApi, GanttChartProps>(function Ga
                 hideWeekend: p.hideColumn ? false : p.hideWeekend,
             },
             markLine:
-                p.showToday === false ? extra.markLine : [todayMarkLine()],
+                p.showToday === false ? extra.markLine : [todayMarkLine(translate('今天'))],
             dependency: p.links?.length
                 ? {
                       links: p.links.map((link) => ({
@@ -346,7 +358,7 @@ export const GanttChart = forwardRef<GanttChartApi, GanttChartProps>(function Ga
                 defaultColWidth: 100,
                 minTableWidth: 60,
                 maxTableWidth: 480,
-                emptyTip: { text: '暂无数据' },
+                emptyTip: { text: translate('暂无数据') },
             },
         };
     }, []);
@@ -441,6 +453,8 @@ export const GanttChart = forwardRef<GanttChartApi, GanttChartProps>(function Ga
         groupTitle,
         barHeight,
         groupField,
+        t,
+        locale,
     ]);
 
     // 菜单打开期间：点菜单外 / Esc 关闭
@@ -500,6 +514,7 @@ export const GanttChart = forwardRef<GanttChartApi, GanttChartProps>(function Ga
                     singleRow: options?.compact === false,
                     autoArrange: options?.compact !== false,
                     lockField: p.lockField,
+                    translate: tRef.current,
                 });
                 return p.groupField
                     ? built.records.flatMap(
@@ -532,7 +547,7 @@ export const GanttChart = forwardRef<GanttChartApi, GanttChartProps>(function Ga
                 </div>
                 {progressField && tooltip.record[progressField] != null ? (
                     <div style={{ color: 'rgba(0,0,0,0.65)' }}>
-                        进度：{String(tooltip.record[progressField])}%
+                        {t('进度：{value}%', { vars: { value: String(tooltip.record[progressField]) } })}
                     </div>
                 ) : null}
             </>
@@ -556,7 +571,7 @@ export const GanttChart = forwardRef<GanttChartApi, GanttChartProps>(function Ga
                 {loading ? (
                     <div className="grid-table-loading">
                         <Spin size="large" />
-                        <span>{loadingTip}</span>
+                        <span>{t(loadingTip)}</span>
                     </div>
                 ) : null}
                 <GanttLockBadges

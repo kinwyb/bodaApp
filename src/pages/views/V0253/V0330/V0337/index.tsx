@@ -15,6 +15,7 @@ import {useUIBridgeHost} from '@/pages/agent/ui-bridge';
 import {useAuth} from '@/store/auth-context';
 import {useServiceOrg} from '@/store/service-org';
 import {toNumberOrZero, toStringOrEmpty} from '@/utils';
+import {usePageI18n} from '@/i18n/context';
 import {type AutoPlanBridgeContext, type AutoPlanQuery, createAutoPlanBridge} from './bridged';
 import {type AutoPlanCommandContext, useAutoPlanCommands} from './command';
 import {createGanttPlanTableApi} from './ganttTable';
@@ -64,6 +65,7 @@ function formatElapsed(milliseconds: number): string {
 
 const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
     const {message, modal} = App.useApp();
+    const {t} = usePageI18n(view);
     const {userInfo} = useAuth();
     const serviceOrg = useServiceOrg();
     const currentOrg = serviceOrg || userInfo?.OrgID || '';
@@ -171,14 +173,14 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
             const result = await autoPlanApi.status(taskIDRef.current);
             applyResult(result.data);
         } catch (loadError) {
-            const text = ErrorMessage(loadError, '数据加载失败');
+            const text = ErrorMessage(loadError, t('数据加载失败'));
             setError(text);
             void message.error(text);
         } finally {
             setLoading(false);
             settleLoad();
         }
-    }, [applyResult, message, settleLoad]);
+    }, [applyResult, message, settleLoad, t]);
 
     const loadByGroup = useCallback(async (group: string, mergeResult: boolean) => {
         setLoading(true);
@@ -187,14 +189,14 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
             const result = await autoPlanApi.groupsWorkLine(1, group, mergeResult);
             applyResult(result.data);
         } catch (loadError) {
-            const text = ErrorMessage(loadError, '机型计划加载失败');
+            const text = ErrorMessage(loadError, t('机型计划加载失败'));
             setError(text);
             void message.error(text);
         } finally {
             setLoading(false);
             settleLoad();
         }
-    }, [applyResult, message, settleLoad]);
+    }, [applyResult, message, settleLoad, t]);
 
     const reload = useCallback(async () => {
         if (query.planGroup) {
@@ -215,11 +217,11 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
                 await loadByGroup(first, query.mergeResult);
             }
         } catch (loadError) {
-            const text = ErrorMessage(loadError, '机型加载失败');
+            const text = ErrorMessage(loadError, t('机型加载失败'));
             setError(text);
             void message.error(text);
         }
-    }, [loadByGroup, message]);
+    }, [loadByGroup, message, t]);
 
     useEffect(() => {
         void loadData().then(() => loadGroups());
@@ -232,9 +234,9 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
             const result = await autoPlanApi.status(id);
             applyResult(result.data);
         } catch (loadError) {
-            void message.error(ErrorMessage(loadError, '自动排产状态刷新失败'));
+            void message.error(ErrorMessage(loadError, t('自动排产状态刷新失败')));
         }
-    }, [applyResult, message]);
+    }, [applyResult, message, t]);
 
     useEffect(() => {
         if (!calculating) return;
@@ -258,7 +260,7 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
 
     const startCalculation = useCallback(async () => {
         if (!query.planGroup) {
-            void message.warning('请指定机型');
+            void message.warning(t('请指定机型'));
             return;
         }
         setStartLoading(true);
@@ -291,15 +293,15 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
             setStatus('');
             setElapsed('00:00:00');
             startedAtRef.current = Date.now();
-            void message.success('已启动自动排产');
+            void message.success(t('已启动自动排产'));
         } catch (startError) {
-            const text = ErrorMessage(startError, '启动自动排产失败');
+            const text = ErrorMessage(startError, t('启动自动排产失败'));
             setError(text);
             void message.error(text);
         } finally {
             setStartLoading(false);
         }
-    }, [currentOrg, message, query, weightDraft]);
+    }, [currentOrg, message, query, t, weightDraft]);
 
     const stopCalculation = useCallback(async () => {
         const id = taskIDRef.current;
@@ -310,20 +312,20 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
         try {
             const result = await autoPlanApi.stop(id);
             applyResult(result.data);
-            void message.success('已停止自动排产');
+            void message.success(t('已停止自动排产'));
         } catch (stopError) {
-            void message.error(ErrorMessage(stopError, '停止自动排产失败'));
+            void message.error(ErrorMessage(stopError, t('停止自动排产失败')));
         }
-    }, [applyResult, message]);
+    }, [applyResult, message, t]);
 
     const toggleCalculation = useCallback(async (): Promise<string> => {
         if (calculatingRef.current) {
             await stopCalculation();
-            return '已停止自动排产，并刷新最新结果';
+            return t('已停止自动排产，并刷新最新结果');
         }
         await startCalculation();
-        return '已启动自动排产；服务端每 10 秒刷新一次进度';
-    }, [startCalculation, stopCalculation]);
+        return t('已启动自动排产；服务端每 10 秒刷新一次进度');
+    }, [startCalculation, stopCalculation, t]);
 
     const applyQuery = useCallback(async (next: AutoPlanQuery): Promise<void> => {
         if (next.planGroup !== query.planGroup) {
@@ -354,21 +356,21 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
     const openPlanList = useCallback((workLineID: string) => {
         const line = workLinesRef.current.find((item) => toStringOrEmpty(item.ID) === workLineID);
         if (!line) {
-            void message.warning('未找到选中的产线');
+            void message.warning(t('未找到选中的产线'));
             return;
         }
         const plans = sortPlansForLine(
             rowsRef.current.filter((row) => toStringOrEmpty(row.WorkLineID) === workLineID),
         );
         if (plans.length < 1) {
-            void message.warning('选中产线无计划');
+            void message.warning(t('选中产线无计划'));
             return;
         }
         setSelectedLineID(workLineID);
         setPlanListLine(line);
         setPlanListRows(plans);
         setPlanListOpen(true);
-    }, [message]);
+    }, [message, t]);
 
     const openChangeWorkLine = useCallback((plan: AutoPlanRow) => {
         setChangeLinePlan(plan);
@@ -378,7 +380,7 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
     const openScore = useCallback(async () => {
         const id = taskIDRef.current;
         if (id <= 0) {
-            void message.warning('请先启动自动排产');
+            void message.warning(t('请先启动自动排产'));
             return;
         }
         try {
@@ -393,9 +395,9 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
             setScoreAnalysis(toStringOrEmpty(result.data?.scoreAnalysis));
             setScoreOpen(true);
         } catch (scoreError) {
-            void message.error(ErrorMessage(scoreError, '计算得分失败'));
+            void message.error(ErrorMessage(scoreError, t('计算得分失败')));
         }
-    }, [message, score, status]);
+    }, [message, score, status, t]);
 
     const reset = useCallback(() => {
         taskIDRef.current = 0;
@@ -411,25 +413,25 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
 
     const deletePlan = useCallback((rowID: string) => {
         const target = rowsRef.current.find((row) => toStringOrEmpty(row.ID) === rowID);
-        if (!target) return `未找到计划 ${rowID}`;
+        if (!target) return t('未找到计划 {id}', {vars: {id: rowID}});
         modal.confirm({
-            title: '确认删除该计划?',
+            title: t('确认删除该计划?'),
             content: toStringOrEmpty(target.Description),
-            okText: '确认',
-            cancelText: '取消',
+            okText: t('确认'),
+            cancelText: t('取消'),
             onOk: async () => {
                 try {
                     await autoPlanApi.deletePlan(rowID);
-                    void message.success('删除成功');
+                    void message.success(t('删除成功'));
                     await reload();
                 } catch (deleteError) {
-                    void message.error(ErrorMessage(deleteError, '删除失败'));
+                    void message.error(ErrorMessage(deleteError, t('删除失败')));
                     throw deleteError;
                 }
             },
         });
-        return '已弹出删除确认框：需要用户在界面上点「确认」后才会删除';
-    }, [message, modal, reload]);
+        return t('已弹出删除确认框：需要用户在界面上点「确认」后才会删除');
+    }, [message, modal, reload, t]);
 
     const commandContext = useMemo<AutoPlanCommandContext>(() => ({
         message,
@@ -555,7 +557,7 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
                         textField="Description"
                         groupField="WorkLineID"
                         groups={ganttGroups}
-                        groupTitle="计划产线"
+                        groupTitle={t('计划产线')}
                         columns={[{field: 'Name', title: '计划产线', width: 140}]}
                         taskTableWidth={150}
                         rowHeight={48}
@@ -573,7 +575,7 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
                         tooltip={(record) => <PlanTooltip record={record}/>}
                         contextMenu={() => [{
                             key: 'delete',
-                            label: '删除',
+                            label: t('删除'),
                             icon: <DeleteOutlined/>,
                             danger: true,
                             disabled: calculating,
@@ -599,10 +601,10 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
                     <Space orientation="vertical" size={10} style={{width: '100%'}}>
                         {error ? <Alert type="error" showIcon message={error}/> : null}
                         <div>
-                            <Typography.Text>机型：</Typography.Text>
+                            <Typography.Text>{t('机型：')}</Typography.Text>
                             <Select
                                 value={query.planGroup || undefined}
-                                placeholder="请选择机型"
+                                placeholder={t('请选择机型')}
                                 style={{width: '100%', marginTop: 4}}
                                 options={groups.map((group) => ({value: group, label: group}))}
                                 onChange={(value) => {
@@ -613,7 +615,7 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
                         </div>
                         <Input
                             value={query.planServer}
-                            placeholder="计划服务器"
+                            placeholder={t('计划服务器')}
                             onChange={(event) => setQuery((current) => ({...current, planServer: event.target.value}))}
                         />
                         <Space.Compact style={{width: '100%'}}>
@@ -621,7 +623,7 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
                                 min={1}
                                 precision={0}
                                 value={query.planSize}
-                                style={{flex: 1}}
+                                style={{flex: '1 1 72px', minWidth: 64}}
                                 onChange={(value) => setQuery((current) => ({
                                     ...current,
                                     planSize: Math.max(1, Math.floor(toNumberOrZero(value))),
@@ -630,11 +632,16 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
                             <Button
                                 type="primary"
                                 loading={startLoading}
+                                style={{paddingInline: 10, whiteSpace: 'nowrap'}}
                                 onClick={() => {
                                     void toggleCalculation();
                                 }}
                             >
-                                {calculating ? '停止计算' : taskID > 0 ? '继续优化' : '开始计算'}
+                                {calculating
+                                    ? t('停止计算')
+                                    : taskID > 0
+                                      ? t('继续优化')
+                                      : t('开始计算')}
                             </Button>
                         </Space.Compact>
                         <Space size={16} vertical={true}>
@@ -645,7 +652,7 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
                                     batchInit: event.target.checked,
                                 }))}
                             >
-                                分批计划
+                                {t('分批计划')}
                             </Checkbox>
                             <Checkbox
                                 checked={query.mergeResult}
@@ -654,24 +661,31 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
                                     mergeResult: event.target.checked,
                                 }))}
                             >
-                                结果汇总
+                                {t('结果汇总')}
                             </Checkbox>
                         </Space>
                         {calculating ? (
                             <Progress percent={100} status="active" showInfo={false} size="small"/>
                         ) : null}
                         {hasRunInfo ? (
-                            <div style={{display: 'grid', gridTemplateColumns: '44px 1fr', rowGap: 6}}>
-                                <Typography.Text>评分:</Typography.Text>
+                            <div
+                                style={{
+                                    display: 'grid',
+                                    gridTemplateColumns: 'max-content minmax(0, 1fr)',
+                                    columnGap: 8,
+                                    rowGap: 6,
+                                }}
+                            >
+                                <Typography.Text>{t('评分:')}</Typography.Text>
                                 <Typography.Text>{score || '-'}</Typography.Text>
-                                <Typography.Text>状态:</Typography.Text>
+                                <Typography.Text>{t('状态:')}</Typography.Text>
                                 <Typography.Text>{status || '-'}</Typography.Text>
-                                <Typography.Text>耗时:</Typography.Text>
+                                <Typography.Text>{t('耗时:')}</Typography.Text>
                                 <Typography.Text>{elapsed}</Typography.Text>
                             </div>
                         ) : null}
                         <Typography.Text type="secondary">
-                            计算中每 10 秒自动刷新状态
+                            {t('计算中每 10 秒自动刷新状态')}
                         </Typography.Text>
                     </Space>
                 </aside>

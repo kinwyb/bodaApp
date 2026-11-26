@@ -3,6 +3,7 @@ import {App, Button, Modal, Select, Space, Typography} from 'antd';
 import {GridTable, type GridTableApi} from '@/components/grid-table';
 import {useUIBridgeDialog} from '@/pages/agent/ui-bridge';
 import type {UIDialogHost} from '@/pages/agent/ui-bridge';
+import {usePageI18n} from '@/i18n/context';
 import {PLAN_LIST_COLUMNS} from '../columns';
 import {calcPlanTimes, sortPlansForLine} from '../planUtils';
 import type {AutoPlanRow, AutoPlanWorkLine} from '../types';
@@ -37,6 +38,7 @@ export function PlanChangeWorkLineModal({
     onClose,
 }: PlanChangeWorkLineModalProps): React.ReactElement {
     const {message} = App.useApp();
+    const {t} = usePageI18n(view);
     const tableRef = useRef<GridTableApi | null>(null);
     const [targetLineID, setTargetLineID] = useState('');
     const [targetRows, setTargetRows] = useState<AutoPlanRow[]>([]);
@@ -66,9 +68,9 @@ export function PlanChangeWorkLineModal({
     };
 
     const submit = async () => {
-        if (!plan || !sourceLine) throw new Error('缺少待调整计划或原产线');
+        if (!plan || !sourceLine) throw new Error(t('缺少待调整计划或原产线'));
         const targetLine = workLines.find((line) => String(line.ID ?? '') === targetLineID);
-        if (!targetLine) throw new Error('请选择目标产线');
+        if (!targetLine) throw new Error(t('请选择目标产线'));
         const insertIndex = selectedRowID
             ? Math.max(0, targetRows.findIndex((row) => String(row.ID ?? '') === selectedRowID))
             : 0;
@@ -94,7 +96,7 @@ export function PlanChangeWorkLineModal({
             beginTime,
         ).map((row, index) => ({...row, RowNo: index + 1}));
         onApply([...recalculatedSource, ...recalculatedTarget]);
-        void message.success('计划产线已更换');
+        void message.success(t('计划产线已更换'));
         onClose();
     };
 
@@ -121,20 +123,20 @@ export function PlanChangeWorkLineModal({
     return (
         <Modal
             open={open}
-            title="修改计划产线"
+            title={t('修改计划产线')}
             width={980}
             footer={null}
             destroyOnHidden
             onCancel={onClose}
         >
             <Space style={{marginBottom: 10}} wrap>
-                <Typography.Text>目标产线</Typography.Text>
+                <Typography.Text>{t('目标产线')}</Typography.Text>
                 <Select
                     value={targetLineID || undefined}
-                    placeholder="请选择"
+                    placeholder={t('请选择')}
                     style={{width: 220}}
                     options={[
-                        {value: '', label: '无'},
+                        {value: '', label: t('无')},
                         ...targetLines.map((line) => ({
                             value: String(line.ID ?? ''),
                             label: String(line.Name ?? ''),
@@ -143,7 +145,7 @@ export function PlanChangeWorkLineModal({
                     onChange={chooseTarget}
                 />
                 <Typography.Text type="secondary">
-                    {targetRows.length > 0 ? '请选中计划插入位置' : '目标产线无计划，可直接确认'}
+                    {targetRows.length > 0 ? t('请选中计划插入位置') : t('目标产线无计划，可直接确认')}
                 </Typography.Text>
             </Space>
             <div style={{height: 430}}>
@@ -152,16 +154,16 @@ export function PlanChangeWorkLineModal({
                     columns={PLAN_LIST_COLUMNS}
                     records={targetRows as unknown as Array<Record<string, unknown>>}
                     rowKey="ID"
-                    emptyTip="没有任何记录"
+                    emptyTip={t('没有任何记录')}
                     onSelectedChange={(info) => {
                         setSelectedRowID(info.record ? String(info.record.ID ?? '') : '');
                     }}
                 />
             </div>
             <Space style={{display: 'flex', justifyContent: 'flex-end', marginTop: 12}}>
-                <Button onClick={onClose}>取消</Button>
+                <Button onClick={onClose}>{t('取消')}</Button>
                 <Button type="primary" disabled={!canSubmit} onClick={() => void submit()}>
-                    确认
+                    {t('确认')}
                 </Button>
             </Space>
         </Modal>

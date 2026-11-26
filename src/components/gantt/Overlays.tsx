@@ -6,6 +6,7 @@ import { Dropdown } from 'antd';
 import type { MenuProps } from 'antd';
 import type { ReactNode } from 'react';
 import type { GanttMenuItem } from './types';
+import { GANTT_TOOLTIP_MAX_WIDTH } from './theme';
 
 export type GanttTooltipProps = {
     x: number;
@@ -22,7 +23,8 @@ export function GanttTooltip({ x, y, children }: GanttTooltipProps) {
                 top: y,
                 zIndex: 1000,
                 pointerEvents: 'none',
-                maxWidth: 320,
+                maxWidth: `min(${GANTT_TOOLTIP_MAX_WIDTH}px, calc(100vw - 16px))`,
+                boxSizing: 'border-box',
                 padding: '8px 12px',
                 background: '#fff',
                 border: '1px solid #f0f0f0',

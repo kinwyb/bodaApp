@@ -6,15 +6,18 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App, ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
+import { LocaleProvider } from '@/i18n/provider';
 import Demo from './Demo';
 
 createRoot(document.getElementById('root')!).render(
     <StrictMode>
         <ConfigProvider locale={zhCN}>
             {/* antd App 会包一层 height:auto 的 div，撑满高度才能把 100% 高度链传下去 */}
-            <App style={{ height: '100%' }}>
-                <Demo />
-            </App>
+            <LocaleProvider>
+                <App style={{ height: '100%' }}>
+                    <Demo />
+                </App>
+            </LocaleProvider>
         </ConfigProvider>
     </StrictMode>,
 );

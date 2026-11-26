@@ -6,6 +6,8 @@
  * 这里从平铺记录算好再传给它。
  */
 import dayjs from 'dayjs';
+import type { Translate } from '@/i18n';
+import { translate as defaultTranslate } from '@/i18n';
 import type { GanttGroup, GanttScale } from './types';
 
 /** 资源行默认单列取的标题字段（组件内部写入，页面不需要关心） */
@@ -213,6 +215,7 @@ export type BuildGanttRecordsOptions = {
     singleRow?: boolean;
     autoArrange?: boolean;
     lockField?: string;
+    translate?: Translate;
 };
 
 export type BuiltGanttRecords = {
@@ -224,6 +227,7 @@ export type BuiltGanttRecords = {
 export function buildGanttRecords(opts: BuildGanttRecordsOptions): BuiltGanttRecords {
     const { records, rowKey, startField, endField, groupField, groups, groupTitleField, barText } =
         opts;
+    const translate = opts.translate ?? defaultTranslate;
     if (!groupField) {
         return {
             records: barText
@@ -254,7 +258,7 @@ export function buildGanttRecords(opts: BuildGanttRecordsOptions): BuiltGanttRec
         if (!byKey.has(key)) {
             const title =
                 key === ''
-                    ? '未分组'
+                    ? translate('未分组')
                     : groupTitleField && record[groupTitleField] != null
                       ? String(record[groupTitleField])
                       : undefined;
@@ -280,7 +284,7 @@ export function buildGanttRecords(opts: BuildGanttRecordsOptions): BuiltGanttRec
             (groupTitleField && group.record?.[groupTitleField] != null
                 ? String(group.record[groupTitleField])
                 : key === ''
-                  ? '未分组'
+                  ? translate('未分组')
                   : key);
         let children = childrenByKey.get(key) ?? [];
         if (opts.singleRow || opts.autoArrange) {
