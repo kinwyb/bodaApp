@@ -1,5 +1,5 @@
 import React from 'react';
-import {Timeline} from 'antd';
+import {Tag, Timeline} from 'antd';
 import {CHECK_STATUS_LABELS} from '../../constants';
 import {toDayText} from './detailMappers';
 import type {DyOrderCheckData, DyOrderErrData, DyOrderInfo} from "@/api/schemas/plm/dyOrder.ts";
@@ -17,18 +17,45 @@ type Props = {
     errorRecords: DyOrderErrData[];
 };
 
-/** 一条记录：标题 + 时间 + 内容 */
-const LogRow: React.FC<{ title: string; time?: string; user?: string; text?: string }> = ({
-                                                                                              title,
-                                                                                              time,
-                                                                                              user,
-                                                                                              text,
-                                                                                          }) => (
-    <div className="dy-log-row">
-        <div>{title}{time ? `　${toDayText(time)}` : ''}{user ? `　${user}` : ''}</div>
-        {text ? <div style={{color: '#6b7280'}}>{text}</div> : null}
-    </div>
-);
+/** 状态色：2=合格（绿）、1=不合格（红）、其它（未判定 / 问题类别）用灰 */
+function toneOf(status: unknown): 'success' | 'error' | 'default' {
+    const value = Number(status);
+    if (value === 2) return 'success';
+    if (value === 1) return 'error';
+    return 'default';
+}
+
+type LogRowProps = {
+    /** 左侧标签：品质状态或问题类别，按 `tone` 上色 */
+    tag: string;
+    tone?: 'success' | 'error' | 'default';
+    /** 标签右侧的正文（如变更人），标签与它二选一或并存 */
+    title?: string;
+    time?: string;
+    user?: string;
+    /** 记录内容，单独一行 */
+    text?: string;
+};
+
+/**
+ * 一条记录。
+ *
+ * 版式是「标签 + 标题」「时间 · 人」靠右、内容另起一行 —— 以前三者挤在一行用全角空格分隔，
+ * 一长就糊成一片，也看不出哪条合格哪条不合格。
+ */
+const LogRow: React.FC<LogRowProps> = ({tag, tone = 'default', title, time, user, text}) => {
+    const meta = [toDayText(time), user].filter(Boolean).join(' · ');
+    return (
+        <div className="dy-log-row">
+            <div className="dy-log-head">
+                <Tag color={tone === 'default' ? undefined : tone} className="dy-log-tag">{tag}</Tag>
+                {title ? <span className="dy-log-title">{title}</span> : null}
+                {meta ? <span className="dy-log-meta">{meta}</span> : null}
+            </div>
+            {text ? <div className="dy-log-text">{text}</div> : null}
+        </div>
+    );
+};
 
 /**
  * 详情右侧：流程图与各类记录。
@@ -79,7 +106,7 @@ export const DyOrderInfoSide: React.FC<Props> = ({
                     {changeLogs.map((log, index) => (
                         <LogRow
                             key={index}
-                            title={String(log.CreateUser ?? '')}
+                            tag={String(log.CreateUser ?? '变更')}
                             time={log.CreateTime ?? undefined}
                             text={String(log.Memo ?? '')}
                         />
@@ -94,7 +121,8 @@ export const DyOrderInfoSide: React.FC<Props> = ({
                     : boardRecords.map((item, index) => (
                         <LogRow
                             key={index}
-                            title={CHECK_STATUS_LABELS[String(item.CheckStatus)] ?? '未判定'}
+                            tag={CHECK_STATUS_LABELS[String(item.CheckStatus)] ?? '未判定'}
+                            tone={toneOf(item.CheckStatus)}
                             time={item.UpdateTime ?? undefined}
                             user={item.UpdateUser ?? undefined}
                             text={item.CheckMemo ?? undefined}
@@ -109,7 +137,8 @@ export const DyOrderInfoSide: React.FC<Props> = ({
                     : tdRecords.map((item, index) => (
                         <LogRow
                             key={index}
-                            title={CHECK_STATUS_LABELS[String(item.CheckStatus)] ?? '未判定'}
+                            tag={CHECK_STATUS_LABELS[String(item.CheckStatus)] ?? '未判定'}
+                            tone={toneOf(item.CheckStatus)}
                             time={item.UpdateTime ?? undefined}
                             user={item.UpdateUser ?? undefined}
                             text={item.CheckMemo ?? undefined}
@@ -124,7 +153,8 @@ export const DyOrderInfoSide: React.FC<Props> = ({
                     : customerRecords.map((item, index) => (
                         <LogRow
                             key={index}
-                            title={CHECK_STATUS_LABELS[String(item.CheckStatus)] ?? '未判定'}
+                            tag={CHECK_STATUS_LABELS[String(item.CheckStatus)] ?? '未判定'}
+                            tone={toneOf(item.CheckStatus)}
                             time={item.UpdateTime ?? undefined}
                             user={item.UpdateUser ?? undefined}
                             text={item.CheckMemo ?? undefined}
@@ -139,10 +169,16 @@ export const DyOrderInfoSide: React.FC<Props> = ({
                     : errorRecords.map((item, index) => (
                         <LogRow
                             key={index}
-                            title={String(item.TDType ?? '')}
+                            /*
+                             * 异常记录的字段只有 Memo / CreateTime / CreateUser ——
+                             * 这里以前读的 TDType / TDPart / Pass / TDMemo 是品质确认的字段，
+                             * 这个接口不返回，读出来全是空。
+                             */
+                            tag="异常"
+                            tone="error"
                             time={item.CreateTime ?? undefined}
                             user={item.CreateUser ?? undefined}
-                            text={[item.TDPart, item.Pass, item.TDMemo].filter(Boolean).join(' / ')}
+                            text={String(item.Memo ?? '')}
                         />
                     ))}
             </div>

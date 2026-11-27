@@ -187,13 +187,53 @@
 .dy-log-row {
     font-size: 12px;
     color: #4b5563;
-    padding: 3px 0;
+    padding: 8px 0;
     border-bottom: 1px dashed #f0f1f3;
     word-break: break-word;
 }
 
+.dy-log-row:first-child {
+    padding-top: 2px;
+}
+
 .dy-log-row:last-child {
     border-bottom: none;
+    padding-bottom: 0;
+}
+
+/* 记录行头：标签（或变更人）+ 时间 / 人靠右 */
+.dy-log-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+/* antd Tag 自带 margin-inline-end，会和 gap 叠成两倍间距 */
+.dy-log-head .dy-log-tag {
+    margin-inline-end: 0;
+    font-size: 12px;
+    line-height: 20px;
+}
+
+.dy-log-title {
+    color: #374151;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dy-log-meta {
+    margin-left: auto;
+    flex: none;
+    color: #9ca3af;
+    white-space: nowrap;
+}
+
+.dy-log-text {
+    margin-top: 4px;
+    color: #4b5563;
+    line-height: 1.6;
 }
 
 /**
