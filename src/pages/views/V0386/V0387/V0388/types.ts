@@ -40,6 +40,8 @@ export type DyOrderDialogKind =
     | 'fabric'
     | 'auth'
     | 'quotation'
+    | 'dyeCheck'
+    | 'updateSewItems'
     | 'planDate'
     | 'assignTD';
 

@@ -3,6 +3,7 @@ import {
     DyDiffcultySchema,
     DyMLTypeSchema,
     DyOrderCheckDataSchema,
+    type DyOrderDyeCheckData,
     DyOrderErrDataSchema,
     type DyOrderProduceWork,
     DyOrderProduceWorkSchema,
@@ -79,6 +80,10 @@ export const dyOrderFlowApi = {
             checkType
         }),
 
+    /** 染色师傅意见保存（整表提交，旧系统同样按数组 POST body） */
+    saveDyeCheck: (rows: DyOrderDyeCheckData[]) =>
+        http.post<string>('/produce/dy/order/dyeCheck', rows),
+
     /** 核板 / 制版问题记录写入 */
     saveErrData: (dyOrderID: string, memo: string) =>
         http.post<string>('/produce/dy/order/errData', undefined, {params: {dyOrderID, memo}}),
@@ -134,13 +139,30 @@ export const dyOrderAuxApi = {
     saveExtendFile: (payload: { dyOrderID: string; extendFile: string; extendFileName: string }) =>
         http.post<string>('/produce/dy/order/extendFile', payload),
 
-    /** 辅料更新记录 */
+    /** 辅料更新记录（返回行结构后端未给 DTO，按宽松数组处理） */
     sewItemChangeList: (dyOrderID: string) =>
-        http.post<string>('/produce/dy/order/sewItem/change/list', {dyOrderID}),
+        http.post<Array<Record<string, unknown>>>('/produce/dy/order/sewItem/change/list', {dyOrderID}),
 
     /** 更新辅料（整表提交） */
     saveSewItems: (dyOrderID: string, sewItems: unknown[]) =>
         http.post<string>('/produce/dy/order/sewItem/change', {DyOrderID: dyOrderID, sewItems}),
+};
+
+/**
+ * 报价任务的织造 / 缝制完成情况（check 接口的返回行）。
+ *
+ * 字段由旧系统的表格列反推，后端 DTO 未实测；用 loose 结构承载，
+ * 避免为了几个展示字段写死 schema 导致 `fetchParsed` 把整页挡掉。
+ */
+export type DyQuotationTask = {
+    KnitComplete?: boolean | null;
+    SewComplete?: boolean | null;
+    KnitMaster?: string | null;
+    KnitCompleteTime?: string | null;
+    SewMaster?: string | null;
+    SewCompleteTime?: string | null;
+    Color?: string | null;
+    Size?: string | null;
 };
 
 /**
@@ -154,7 +176,23 @@ export const dyQuotationApi = {
     create: (params: { dyOrder: string; color: string; size: string }) =>
         http.post<string>('/plm/cost/sale/createFormDyOrder', undefined, {params}),
 
-    /** 发起前的可行性校验（缺工艺信息会被拒） */
+    /**
+     * 发起前的任务完成情况查询。
+     *
+     * 旧系统拿它填「织造/缝制任务完成」那张表，并在全部缝制完成时
+     * 才显示「通知」按钮。返回数组，未见过的字段保留不丢。
+     */
     check: (params: { dyOrder: string }) =>
-        http.post<string>('/plm/cost/sale/createFormDyOrder/check', undefined, {params}),
+        http.post<DyQuotationTask[]>('/plm/cost/sale/createFormDyOrder/check', undefined, {params}),
+};
+
+/**
+ * 站内消息通知。
+ *
+ * 打样单里三处会发：辅料更新、报价创建失败后通知补工艺、以及旧系统的
+ * 交期通知。这是全局端点（不在 produce 域下），参数走 query。
+ */
+export const notifyApi = {
+    send: (params: { msg: string; employeeNo: string }) =>
+        http.post<string>('/notifyMessage/qywx', undefined, {params}),
 };

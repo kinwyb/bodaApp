@@ -7,9 +7,11 @@ import {AttachModal} from './AttachModal';
 import {AuthModal} from './AuthModal';
 import {CheckModal} from './CheckModal';
 import {DifficultyModal} from './DifficultyModal';
+import {DyeCheckModal} from './DyeCheckModal';
 import {PlanDateModal} from './PlanDateModal';
 import {QuotationModal} from './QuotationModal';
 import {TDQualityModal} from './TDQualityModal.tsx';
+import {UpdateSewItemsModal} from './UpdateSewItemsModal';
 import {WorkPriceModal} from './WorkPriceModal';
 import {DyOrderEdit} from '../form/DyOrderEdit.tsx';
 import type {DyOrderDialogState} from './useDyOrderDialogState.ts';
@@ -134,6 +136,18 @@ export const DyOrderDialogHost: React.FC<Props> = ({
             />
             <QuotationModal
                 open={dialogKind === 'quotation'}
+                row={dialogRow}
+                onClose={closeDialog}
+                onSaved={onDialogSaved}
+            />
+            <DyeCheckModal
+                open={dialogKind === 'dyeCheck'}
+                row={dialogRow}
+                onClose={closeDialog}
+                onSaved={onDialogSaved}
+            />
+            <UpdateSewItemsModal
+                open={dialogKind === 'updateSewItems'}
                 row={dialogRow}
                 onClose={closeDialog}
                 onSaved={onDialogSaved}

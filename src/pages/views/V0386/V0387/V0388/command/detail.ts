@@ -5,6 +5,9 @@ import {deleteCommand} from './crud/delete';
 import {editCommand} from './crud/edit';
 import {publishCommand} from './crud/publish';
 import type {DyOrderDetailCommandContext, DyOrderDetailCommandFactory} from './detailTypes';
+import {dyeCheckCommand} from './detail/dyeCheck';
+import {quotationCommand} from './detail/quotation';
+import {updateSewItemsCommand} from './detail/updateSewItems';
 import {auditCommand} from './flow/audit';
 import {dispatchCommand} from './flow/dispatch';
 import {revokeDispatchCommand} from './flow/revokeDispatch';
@@ -38,6 +41,9 @@ const DETAIL_COMMANDS: DyOrderDetailCommandFactory[] = [
     copyCommand,
     deleteCommand,
     publishCommand,
+    dyeCheckCommand,
+    updateSewItemsCommand,
+    quotationCommand,
     dispatchCommand,
     revokeDispatchCommand,
     auditCommand,

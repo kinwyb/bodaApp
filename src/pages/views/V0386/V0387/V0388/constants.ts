@@ -101,3 +101,21 @@ export const DYE_CHECK_QUESTIONS = [
 
 /** 生产基地枚举（旧表单是单选） */
 export const WORK_PLACES = ['义乌基地', '越南基地'] as const;
+
+/**
+ * 旧系统写死在报价通知收件人里的 6 个工号（打样师之外的人）。
+ * 通知时再拼上打样师本人的工号（按姓名从员工表查）。
+ */
+export const EXTRA_NOTIFY_EMPLOYEES = ['000125', '016658', '000731', '000075', '017212', '023490'];
+
+/**
+ * 更新辅料（详情页「更新辅料」按钮，旧系统仅已审核单据显示）。
+ *
+ * 编辑区复用表单里的 `SewItemsTable`（GridTable，四列内联编辑 + 行右键菜单）。
+ * 该控件是「挂载时读一次 value」的，所以弹窗 `destroyOnHidden` 才会重新读到最新值；
+ * 别改成 `forceRender` 之类保留实例的写法，否则会显示上一次的辅料。
+ *
+ * 保存后额外发一条通知给旧系统写死的两个工号（022206 / 009846）——
+ * 与旧系统 `saveUpateContent` 行为一致。
+ */
+export const SEWITEM_NOTIFY_EMPLOYEES = '022206,009846';

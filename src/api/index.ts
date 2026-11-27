@@ -80,7 +80,8 @@ export type {
     ProductionMonitorQueryRes,
 } from './schemas/mis/productionMonitorQuery';
 export {dyOrderApi} from './modules/produce/dyOrder';
-export {dyDictApi, dyOrderAuxApi, dyOrderFlowApi} from './modules/produce/dyOrderFlow';
+export {dyDictApi, dyOrderAuxApi, dyOrderFlowApi, dyQuotationApi, notifyApi} from './modules/produce/dyOrderFlow';
+export type {DyQuotationTask} from './modules/produce/dyOrderFlow';
 export type {
     DyOrderQuery,
     DyOrderSavePayload,
