@@ -12,40 +12,37 @@ import {useUIBridgeHost} from '@/pages/agent/ui-bridge';
 import type {ViewPageProps} from '@/pages/types';
 import {buildDefaultQuery, hasRole, ROLE_ID, splitEmployees, sumQty} from '@/services/dyOrder';
 import {useAuth} from '@/store/auth-context';
+import {useReloadOnTabActivate} from '@/store/tab-active-context';
+import {useTabs} from '@/store/tabs';
 import {formatDate, now, toDayjs} from '@/utils';
 import {createDayangBridge, type DayangBridgeContext} from './bridged';
 import {COLUMNS} from './columns';
 import {useDayangCommands} from './command';
 import type {DayangCommandContext} from './command/types';
-import {DyOrderInfoView} from './models/detail/DyOrderInfoView.tsx';
-import {AssignTdModal} from './models/dialogs/AssignTdModal';
-import {AttachModal} from './models/dialogs/AttachModal';
-import {AuthModal} from './models/dialogs/AuthModal';
-import {CheckModal} from './models/dialogs/CheckModal';
-import {DifficultyModal} from './models/dialogs/DifficultyModal';
-import {PlanDateModal} from './models/dialogs/PlanDateModal';
-import {QuotationModal} from './models/dialogs/QuotationModal';
-import {type SimpleSettingKind, SimpleSettingModal} from './models/dialogs/SimpleSettingModal';
-import {TDQualityModal} from './models/dialogs/TDQualityModal.tsx';
-import {WorkPriceModal} from './models/dialogs/WorkPriceModal';
-import {DyOrderEdit} from './models/form/DyOrderEdit.tsx';
-import {CHECK_TYPE} from './constants';
-import type {DayangDialogKind, FormMode, PageMode, SearchValues} from './types';
+import {DyOrderDetailPage} from './models/detail/DyOrderDetailPage.tsx';
+import {DyOrderDialogHost} from './models/dialogs/DyOrderDialogHost';
+import {useDayangDialogState} from './models/dialogs/useDayangDialogState';
+import type {DayangDialogKind, SearchValues} from './types';
 import type {DyOrderList, DySimpleType} from "@/api/schemas/plm/dyOrder.ts";
 
 /**
  * V0386_V0387_V0388 生产管理 > 打样单
  *
  * 迁自旧 MES（智杰）的 `#/dayang/dayang`。旧页面把「列表 / 详情 / 新增编辑」三种视图
- * 塞在同一个路由里用 `isShow` 切换，这里沿用同样的结构：一个路由、页内 state 切视图，
- * 不另建菜单节点（详情页没有独立的菜单，`registry` 也只会落到通用列表页）。
+ * 塞在同一个路由里用 `isShow` 切换；这里**详情另开一个页签**（同一菜单 View 带单号后缀），
+ * 列表与详情是两个独立实例：
  *
- * 批 1 只交付列表：查询、36 列、汇总、选中联动、刷新与导出。
- * 详情（批 2）、表单（批 3）、流程命令（批 4-6）按计划分批接上。
+ * - 不伪造菜单节点：`registry.resolveViewPath` 逐级向上取祖先，
+ *   `V0386_V0387_V0388_<单号>` 会解析回本目录的 `index.tsx`；
+ * - 页签互不干扰：页签 key 用完整 View，界面桥按 view 索引，列表的宿主不会覆盖详情的；
+ * - 可以同时开好几张单对照着看，返回列表只是切页签，不销毁详情。
+ *
+ * 「新增 / 编辑」仍是弹窗（`DyOrderEdit`），不占页签。
  */
-const DyOrderPage: React.FC<ViewPageProps> = ({view, trail}) => {
+const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const {message, modal} = App.useApp();
     const {userInfo} = useAuth();
+    const {openView} = useTabs();
     const [form] = Form.useForm<SearchValues>();
     const tableRef = useRef<FilterTableApi | null>(null);
 
@@ -61,29 +58,10 @@ const DyOrderPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
 
     /**
-     * 视图：列表 / 详情。
-     *
-     * 详情不用路由：旧系统也没有详情菜单，入口只有「双击行」，
-     * 做成页内视图才不会伪造一个不存在的 View 让页签与权限系统错乱。
+     * 弹窗状态（表单 + 12 个单行弹窗）：和详情页签共用同一套 hook 与 Host，
+     * JSX 只写一份，见 `models/dialogs/`。
      */
-    const [mode, setMode] = useState<PageMode>('list');
-    /** 详情看的是哪一单：打开那一刻固定，之后改选中不会让详情跟着跳 */
-    const [detailID, setDetailID] = useState('');
-
-    /** 表单弹窗：三种模式共用一个弹窗，靠 formMode 区分 */
-    const [formOpen, setFormOpen] = useState(false);
-    const [formMode, setFormMode] = useState<FormMode>('add');
-    /** 编辑 / 复制的源单：打开那一刻固定，不跟列表选中行漂移 */
-    const [formRow, setFormRow] = useState<DyOrderList | null>(null);
-
-    /**
-     * 单行弹窗用**一个可辨识联合**调度，不写十几个 open 布尔。
-     * `dialogRow` 记的是打开那一刻的行 —— 弹窗开着时改选中不会让目标跳掉。
-     */
-    const [dialogKind, setDialogKind] = useState<DayangDialogKind | null>(null);
-    const [dialogRow, setDialogRow] = useState<DyOrderList | null>(null);
-    /** 批量弹窗（指派 TD）的目标行：打开那一刻的勾选快照 */
-    const [dialogRows, setDialogRows] = useState<DyOrderList[]>([]);
+    const dialogs = useDayangDialogState();
 
     const initialRange = useMemo<[Dayjs?, Dayjs?]>(
         () => [toDayjs(query.StartDate), toDayjs(query.EndDate)],
@@ -113,6 +91,12 @@ const DyOrderPage: React.FC<ViewPageProps> = ({view, trail}) => {
     useEffect(() => {
         void loadData();
     }, [loadData]);
+
+    /*
+     * 切回本页签时重拉一次：详情页签上的审核 / 派工 / 编辑会改数据，
+     * 而页签是 keep-alive 的，不重拉就会看到旧状态。
+     */
+    useReloadOnTabActivate(loadData);
 
     /** 字典与人员：只在进页面时拉一次（都不大，且旧系统也是进页拉） */
     useEffect(() => {
@@ -157,16 +141,8 @@ const DyOrderPage: React.FC<ViewPageProps> = ({view, trail}) => {
         return selected.filter((row) => rows.some((item) => item.DyOrderID === (row as DyOrderList).DyOrderID)) as DyOrderList[];
     }, [rows]);
 
-    /** 打开表单：命令按钮 / 双击行共用一个入口 */
-    const openForm = useCallback((nextMode: FormMode, row: DyOrderList | null) => {
-        setFormMode(nextMode);
-        setFormRow(row);
-        setFormOpen(true);
-    }, []);
-
     /** 打开单行弹窗：没有选中行时提示，不打开空弹窗 */
     const openDialog = useCallback((kind: DayangDialogKind) => {
-        const row = activeRowRef.current;
         // 「指派 TD」是唯一按勾选批量的，不受 activeRow 限制
         if (kind === 'assignTD') {
             const picked = getSelectedRows();
@@ -174,19 +150,16 @@ const DyOrderPage: React.FC<ViewPageProps> = ({view, trail}) => {
                 void message.warning('未选择数据');
                 return;
             }
-            setDialogRows(picked);
-            setDialogRow(null);
-            setDialogKind(kind);
+            dialogs.openBatchDialog(kind, picked);
             return;
         }
+        const row = activeRowRef.current;
         if (!row) {
             void message.warning('请先选中一条打样单');
             return;
         }
-        setDialogRow(row);
-        setDialogRows([]);
-        setDialogKind(kind);
-    }, [message, getSelectedRows]);
+        dialogs.openDialog(kind, row);
+    }, [message, getSelectedRows, dialogs.openDialog, dialogs.openBatchDialog]);
 
     /** 产品类型候选：从当前列表派生，不额外造字典接口 */
     const productTypes = useMemo(
@@ -194,18 +167,27 @@ const DyOrderPage: React.FC<ViewPageProps> = ({view, trail}) => {
         [rows],
     );
 
-    /** 打开详情：命令 / 双击行共用一个入口 */
+    /**
+     * 打开详情：命令 / 双击行共用一个入口，**另开一个页签**。
+     *
+     * View 带上单号（`..._<DyOrderID>`）而不是伪造一个菜单节点：
+     * `registry.resolveViewPath` 会按前缀解析回本页组件，页签与界面桥又各按完整 View 区分，
+     * 于是「同一张单再点一次 = 激活原页签」「不同单各占一个页签」都不用另写逻辑。
+     */
     const openDetail = useCallback((row: DyOrderList) => {
         if (!row.DyOrderID) return;
-        setDetailID(row.DyOrderID);
-        setMode('detail');
-    }, []);
-
-    const backToList = useCallback(() => {
-        setMode('list');
-        // 回到列表后重新拉一次：详情里可能做了审核 / 签字等动作
-        void loadData();
-    }, [loadData]);
+        const title = `打样单详情 ${row.DyBillCode || row.DyOrderID}`;
+        openView(
+            `${view}_${row.DyOrderID}`,
+            {dyOrderID: row.DyOrderID, dyBillCode: row.DyBillCode ?? ''},
+            /*
+             * View 里已经有单号，这里再显式给 tabKey：页签身份只认单号，
+             * 不跟 params 的指纹走 —— 否则以后往 params 里多塞一个字段（比如状态、附件数），
+             * 同一张单就会被当成两个页签。
+             */
+            {title, tabKey: row.DyOrderID},
+        );
+    }, [openView, view]);
 
     const commandContext = useMemo<DayangCommandContext>(
         () => ({
@@ -217,18 +199,17 @@ const DyOrderPage: React.FC<ViewPageProps> = ({view, trail}) => {
             rows,
             userInfo,
             tableRef,
-            openForm,
+            reload: loadData,
+            openForm: dialogs.openForm,
             openDialog,
         }),
-        [message, modal, activeRow, getSelectedRows, rows, userInfo, openForm, openDialog],
+        [message, modal, activeRow, getSelectedRows, rows, userInfo, loadData, dialogs.openForm, openDialog],
     );
     const commands = useDayangCommands(commandContext);
 
     const bridgeContext = useMemo<DayangBridgeContext>(
         () => ({
             view,
-            mode,
-            detailOrderId: detailID,
             query,
             commands,
             activeRow,
@@ -249,213 +230,147 @@ const DyOrderPage: React.FC<ViewPageProps> = ({view, trail}) => {
                 setQuery({...next});
             },
         }),
-        [view, mode, detailID, query, commands, activeRow, form],
+        [view, query, commands, activeRow, form],
     );
     const bridge = useMemo(() => createDayangBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);
 
-    /** 四个设置型弹窗共用一个组件，这里把 kind 收窄成它认的类型 */
-    const simpleKind: SimpleSettingKind | null =
-        dialogKind === 'category' || dialogKind === 'tdPlate' || dialogKind === 'special' || dialogKind === 'fabric'
-            ? dialogKind
-            : null;
-
     /** 弹窗保存成功后统一：关窗 + 刷新列表（状态列要立刻变） */
     const handleDialogSaved = useCallback(() => {
-        setDialogKind(null);
+        dialogs.closeDialog();
         void loadData();
-    }, [loadData]);
+    }, [dialogs.closeDialog, loadData]);
+
+    /** 表单（新增/编辑/复制）保存成功：同样关窗 + 刷新列表 */
+    const handleFormSaved = useCallback(() => {
+        dialogs.closeForm();
+        void loadData();
+    }, [dialogs.closeForm, loadData]);
 
     return (
         <>
             <div className="page-container page-fill">
                 <PageBreadcrumb trail={trail}/>
                 <CommandBar view={view} items={commands}/>
-                {mode === 'detail' ? (
-                    <div style={{flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', marginTop: 10}}>
-                        <DyOrderInfoView dyOrderID={detailID} onBack={backToList}/>
-                    </div>
-                ) : (
-                    <>
-                        <Form
-                            className="page-search"
-                            form={form}
-                            layout="inline"
-                            style={{marginTop: 12, rowGap: 8}}
-                            initialValues={{
-                                dateRange: initialRange,
-                                unaudited: false,
-                            }}
-                            onFinish={(values) => {
-                                const [start, end] = values.dateRange;
-                                setQuery({
-                                    StartDate: formatDate(start),
-                                    EndDate: formatDate(end),
-                                    StyleCode: values.styleCode?.trim() ?? '',
-                                    Ywy: values.ywy?.trim() ?? '',
-                                    DyUser: values.dyUser ?? '',
-                                    TD: values.td ?? '',
-                                    SimpleTypeID: values.simpleTypeID ?? '',
-                                    OrderCode: values.orderCode?.trim() ?? '',
-                                    AuditStatus: values.unaudited ? 1 : 0,
-                                });
-                            }}
-                        >
-                            <Form.Item name="dateRange" label="日期">
-                                <DatePicker.RangePicker allowClear={true}/>
-                            </Form.Item>
-                            <Form.Item name="styleCode" label="打样单号">
-                                <Input allowClear style={{width: 120}} placeholder="打样单号"/>
-                            </Form.Item>
-                            <Form.Item name="ywy" label="业务员">
-                                <Input allowClear style={{width: 100}} placeholder="业务员"/>
-                            </Form.Item>
-                            <Form.Item name="dyUser" label="打样师">
-                                <Select
-                                    allowClear
-                                    style={{width: 110}}
-                                    placeholder="打样师"
-                                    options={dyUsers.map((item) => ({label: item.employee, value: item.employee}))}
-                                />
-                            </Form.Item>
-                            <Form.Item name="td" label="TD">
-                                <Select
-                                    allowClear
-                                    style={{width: 110}}
-                                    placeholder="TD"
-                                    options={tdCandidates.map((item) => ({
-                                        label: item.employee,
-                                        value: item.employeeNo
-                                    }))}
-                                />
-                            </Form.Item>
-                            <Form.Item name="simpleTypeID" label="样品类别">
-                                <Select
-                                    allowClear
-                                    style={{width: 130}}
-                                    placeholder="样品类别"
-                                    options={simpleTypes.map((item) => ({
-                                        label: String(item.SampleType ?? ''),
-                                        value: String(item.TypeID ?? ''),
-                                    }))}
-                                />
-                            </Form.Item>
-                            <Form.Item name="orderCode" label="订单号">
-                                <Input allowClear style={{width: 120}} placeholder="订单号"/>
-                            </Form.Item>
-                            {!hideUnaudited && (
-                                <Form.Item name="unaudited" valuePropName="checked">
-                                    <Checkbox>未审核</Checkbox>
-                                </Form.Item>
-                            )}
-                            <Form.Item>
-                                <Button type="primary" htmlType="submit" icon={<SearchOutlined/>}>查询</Button>
-                            </Form.Item>
-                        </Form>
-                        <FilterTable
-                            ref={tableRef}
-                            columns={COLUMNS}
-                            records={rows}
-                            rowKey="DyOrderID"
-                            frozenColCount={4}
-                            multiSelect={true}
-                            summary={summary}
-                            loading={loading}
-                            exportName="打样数据"
-                            emptyTip="没有符合条件的打样单"
-                            onSelectedChange={handleSelectedChange}
-                            onCellDblClick={(info) => {
-                                if (info.isSummaryRow) return;
-                                const target = info.record as DyOrderList | undefined;
-                                if (target) openDetail(target);
-                            }}
+                <Form
+                    className="page-search"
+                    form={form}
+                    layout="inline"
+                    style={{marginTop: 12, rowGap: 8}}
+                    initialValues={{
+                        dateRange: initialRange,
+                        unaudited: false,
+                    }}
+                    onFinish={(values) => {
+                        const [start, end] = values.dateRange;
+                        setQuery({
+                            StartDate: formatDate(start),
+                            EndDate: formatDate(end),
+                            StyleCode: values.styleCode?.trim() ?? '',
+                            Ywy: values.ywy?.trim() ?? '',
+                            DyUser: values.dyUser ?? '',
+                            TD: values.td ?? '',
+                            SimpleTypeID: values.simpleTypeID ?? '',
+                            OrderCode: values.orderCode?.trim() ?? '',
+                            AuditStatus: values.unaudited ? 1 : 0,
+                        });
+                    }}
+                >
+                    <Form.Item name="dateRange" label="日期">
+                        <DatePicker.RangePicker allowClear={true}/>
+                    </Form.Item>
+                    <Form.Item name="styleCode" label="打样单号">
+                        <Input allowClear style={{width: 120}} placeholder="打样单号"/>
+                    </Form.Item>
+                    <Form.Item name="ywy" label="业务员">
+                        <Input allowClear style={{width: 100}} placeholder="业务员"/>
+                    </Form.Item>
+                    <Form.Item name="dyUser" label="打样师">
+                        <Select
+                            allowClear
+                            style={{width: 110}}
+                            placeholder="打样师"
+                            options={dyUsers.map((item) => ({label: item.employee, value: item.employee}))}
                         />
-                    </>
-                )}
+                    </Form.Item>
+                    <Form.Item name="td" label="TD">
+                        <Select
+                            allowClear
+                            style={{width: 110}}
+                            placeholder="TD"
+                            options={tdCandidates.map((item) => ({
+                                label: item.employee,
+                                value: item.employeeNo
+                            }))}
+                        />
+                    </Form.Item>
+                    <Form.Item name="simpleTypeID" label="样品类别">
+                        <Select
+                            allowClear
+                            style={{width: 130}}
+                            placeholder="样品类别"
+                            options={simpleTypes.map((item) => ({
+                                label: String(item.SampleType ?? ''),
+                                value: String(item.TypeID ?? ''),
+                            }))}
+                        />
+                    </Form.Item>
+                    <Form.Item name="orderCode" label="订单号">
+                        <Input allowClear style={{width: 120}} placeholder="订单号"/>
+                    </Form.Item>
+                    {!hideUnaudited && (
+                        <Form.Item name="unaudited" valuePropName="checked">
+                            <Checkbox>未审核</Checkbox>
+                        </Form.Item>
+                    )}
+                    <Form.Item>
+                        <Button type="primary" htmlType="submit" icon={<SearchOutlined/>}>查询</Button>
+                    </Form.Item>
+                </Form>
+                <FilterTable
+                    ref={tableRef}
+                    columns={COLUMNS}
+                    records={rows}
+                    rowKey="DyOrderID"
+                    frozenColCount={4}
+                    multiSelect={true}
+                    summary={summary}
+                    loading={loading}
+                    exportName="打样数据"
+                    emptyTip="没有符合条件的打样单"
+                    onSelectedChange={handleSelectedChange}
+                    onCellDblClick={(info) => {
+                        if (info.isSummaryRow) return;
+                        const target = info.record as DyOrderList | undefined;
+                        if (target) openDetail(target);
+                    }}
+                />
             </div>
-            <DyOrderEdit
-                open={formOpen}
-                mode={formMode}
-                row={formMode === 'add' ? null : formRow}
+            <DyOrderDialogHost
+                dialogs={dialogs}
                 simpleTypes={simpleTypes}
                 productTypes={productTypes}
-                onCancel={() => setFormOpen(false)}
-                onSaved={() => {
-                    setFormOpen(false);
-                    void loadData();
-                }}
-            />
-            <DifficultyModal
-                open={dialogKind === 'difficulty'}
-                row={dialogRow}
-                onClose={() => setDialogKind(null)}
-                onSaved={handleDialogSaved}
-            />
-            <WorkPriceModal
-                open={dialogKind === 'workPrice'}
-                row={dialogRow}
-                onClose={() => setDialogKind(null)}
-                onSaved={handleDialogSaved}
-            />
-            <AttachModal
-                open={dialogKind === 'uploadAttach'}
-                row={dialogRow}
-                onClose={() => setDialogKind(null)}
-                onSaved={handleDialogSaved}
-            />
-            <SimpleSettingModal
-                open={simpleKind !== null}
-                kind={simpleKind}
-                row={dialogRow}
-                onClose={() => setDialogKind(null)}
-                onSaved={handleDialogSaved}
-            />
-            <CheckModal
-                open={dialogKind === 'boardCheck'}
-                checkType={CHECK_TYPE.BOARD}
-                row={dialogRow}
-                onClose={() => setDialogKind(null)}
-                onSaved={handleDialogSaved}
-            />
-            <CheckModal
-                open={dialogKind === 'customerQuality'}
-                checkType={CHECK_TYPE.CUSTOMER}
-                row={dialogRow}
-                onClose={() => setDialogKind(null)}
-                onSaved={handleDialogSaved}
-            />
-            <TDQualityModal
-                open={dialogKind === 'tdQuality'}
-                row={dialogRow}
-                onClose={() => setDialogKind(null)}
-                onSaved={handleDialogSaved}
-            />
-            <PlanDateModal
-                open={dialogKind === 'planDate'}
-                row={dialogRow}
-                onClose={() => setDialogKind(null)}
-                onSaved={handleDialogSaved}
-            />
-            <AssignTdModal
-                open={dialogKind === 'assignTD'}
-                rows={dialogRows}
-                onClose={() => setDialogKind(null)}
-                onSaved={handleDialogSaved}
-            />
-            <AuthModal
-                open={dialogKind === 'auth'}
-                row={dialogRow}
-                onClose={() => setDialogKind(null)}
-                onSaved={handleDialogSaved}
-            />
-            <QuotationModal
-                open={dialogKind === 'quotation'}
-                row={dialogRow}
-                onClose={() => setDialogKind(null)}
-                onSaved={handleDialogSaved}
+                onDialogSaved={handleDialogSaved}
+                onFormSaved={handleFormSaved}
             />
         </>
     );
 };
+
+/**
+ * 页面入口：按参数分派到两个**独立页面组件**。
+ *
+ * 不能在同一个组件里 `if` 切渲染：列表那一堆 hook（查询、命令、桥）会在详情页签里
+ * 跑一遍，还会把列表的桥注册到详情页上。
+ *
+ * 两个视图各自是完整的一套：
+ * - 列表：本文件 + `bridged.ts`（目录标记，工作台导航靠它判定）
+ * - 详情：`models/detail/DyOrderDetailPage.tsx` + `models/detail/detailBridge.ts`
+ */
+const DyOrderPage: React.FC<ViewPageProps> = (props) => (
+    props.params?.dyOrderID
+        ? <DyOrderDetailPage {...props}/>
+        : <DyOrderListPage {...props}/>
+);
 
 export default DyOrderPage;

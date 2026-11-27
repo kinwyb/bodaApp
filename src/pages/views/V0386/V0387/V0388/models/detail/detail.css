@@ -6,7 +6,7 @@
  * `#dy-print-root` 之外的一切在 @media print 下全部隐藏。
  *
  * ⚠️ 打印区里**不要放 antd 的 Table**：表头、分页器、固定列都会被一起打出来。
- * 打印区用普通 table（见 DetailMain.tsx）。
+ * 打印区用普通 table（见 DyOrderInfoMain.tsx）。
  */
 
 .dy-detail {

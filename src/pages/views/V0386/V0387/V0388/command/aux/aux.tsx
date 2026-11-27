@@ -7,7 +7,7 @@ import {
     SettingOutlined,
     UploadOutlined,
 } from '@ant-design/icons';
-import type {DyOrderRow} from '@/api';
+import type {DyOrderList} from '@/api/schemas/plm/dyOrder.ts';
 import {isSuperAdminOrHasRole, ROLE_ID} from '@/services/dyOrder';
 import {SIMPLE_TYPE_ID, SPECIAL_SETTING_TYPE_IDS} from '../../constants';
 import type {DayangCommandContext, DayangCommandFactory} from '../types';
@@ -18,7 +18,7 @@ import type {DayangCommandContext, DayangCommandFactory} from '../types';
  * 三条禁令都来自旧系统，逐条对齐：已派工 / 缝制样 / 辅料染色样。
  * 「辅料染色样」的提示语与「缝制样」不同，别合并成一句。
  */
-function assertCanEditDifficulty(row: DyOrderRow | null, message: DayangCommandContext['message']): boolean {
+function assertCanEditDifficulty(row: DyOrderList | null, message: DayangCommandContext['message']): boolean {
     if (!row) {
         void message.warning('没选中数据');
         return false;
@@ -39,7 +39,7 @@ function assertCanEditDifficulty(row: DyOrderRow | null, message: DayangCommandC
 }
 
 /** 特殊设置能不能用：未派工 + 样品类别在白名单内 */
-function assertCanSpecial(row: DyOrderRow | null, message: DayangCommandContext['message']): boolean {
+function assertCanSpecial(row: DyOrderList | null, message: DayangCommandContext['message']): boolean {
     if (!row) {
         void message.warning('没选中数据');
         return false;

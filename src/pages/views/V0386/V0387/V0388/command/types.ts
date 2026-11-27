@@ -25,6 +25,13 @@ export type DayangCommandDeps = {
     rows: DyOrderList[];
     userInfo: UserInfo | null;
     tableRef: RefObject<FilterTableApi | null>;
+    /**
+     * 写完数据后重新加载。
+     *
+     * 命令只管「改完让页面自己拉一遍」，不关心是列表还是详情页签：
+     * 列表页传 `loadData`，详情页签传「重拉这张单」。
+     */
+    reload: () => Promise<void>;
     /** 打开新增 / 编辑 / 复制表单 */
     openForm: (mode: FormMode, row: DyOrderList | null) => void;
     /** 打开某个单行弹窗（没有选中行时内部会提示并忽略） */

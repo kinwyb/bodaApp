@@ -1,4 +1,4 @@
-import type {DyOrderRow} from '@/api';
+import type {DyOrderList} from '@/api/schemas/plm/dyOrder.ts';
 import type {DayangCommandContext} from '../types';
 
 /**
@@ -8,10 +8,10 @@ import type {DayangCommandContext} from '../types';
  * 换了措辞反而会被当成需求变更。
  */
 export function assertFlowable(
-    row: DyOrderRow | null,
+    row: DyOrderList | null,
     action: 'audit' | 'sign',
     message: DayangCommandContext['message'],
-): row is DyOrderRow {
+): row is DyOrderList {
     if (!row) {
         void message.warning('没选中数据');
         return false;
