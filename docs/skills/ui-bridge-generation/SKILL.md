@@ -19,6 +19,7 @@ description: 为 bodaWay 页面生成、补全或审查 bridged.ts 界面桥。�
 | 任务 | 必读 |
 | --- | --- |
 | 生成/补全页面级 `bridged.ts` | [references/page-bridge.md](references/page-bridge.md) |
+| 详情是同一菜单的另一个页面实例（页签）：独立页面组件 + 独立桥文件、`mode: 'detail'` | [references/page-bridge.md](references/page-bridge.md)「详情视图」 |
 | 表单弹窗使用 `useUIBridgeDialog`、`form.*`、明细批量写入 | [references/dialog-bridge.md](references/dialog-bridge.md) |
 | 设计 actions、事件、`waitConfirm`、rev/full/patch/result | [references/events-and-receipts.md](references/events-and-receipts.md) |
 | 交付前逐项核对 | [references/checklist.md](references/checklist.md) |
@@ -92,6 +93,11 @@ npx oxlint <本次修改文件>
 ## 常见失败
 
 - 页面注册了桥，但没有 `bridged.ts`，所以导航不可见。
+- 详情塞进列表页的 `if` 分支、还复用列表的 `bridged.ts`：快照 `mode` 仍是 `list`，
+  `query` / `tables` 描述的是列表，`actions` 也是列表命令条的项（handler 读列表选中行）——
+  模型会以为自己在看列表，或在详情页点出「看着 A 条、改的是 B 条」。详情要独立页面组件 +
+  独立桥文件（见 page-bridge.md「详情视图」）。**注意别改过头**：详情页照样可以有审核、
+  编辑、打印这些命令，按它自己页面上的按钮映射即可，`mode: 'detail'` 不限制它能做什么。
 - 快照塞了数据行，或拿页面 `dataSource` 当显示行，导致“第 N 条”与用户屏幕不一致。
 - 页面复制了一份 `columns` 或 `CommandItem`，界面改了而桥没改。
 - `query.set` 只 setState 就返回，不等待请求落地，补丁里的行数仍是旧值。

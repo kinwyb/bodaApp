@@ -356,7 +356,22 @@ export type UISnapshotData = {
   /** 页面标识，如 V0189_V0279_V0280（来自路由/视图注册表） */
   view: string;
   title?: string;
-  mode?: 'list' | 'form';
+  /**
+   * 这个页面此刻是什么形态：
+   *
+   * - `list`（默认）：列表 + 查询条件，`query` / `tables` 就是屏幕上的那些；
+   * - `form`：弹窗打开，`form` 段才是用户视野，`query` / `tables` 表示「被挡住了」；
+   * - `detail`：**单条记录的详情**（一般从列表打开、独立成一个页面实例或页签）。
+   *   这时 `query` 通常为空，`tables` 是这条记录及其明细（一至多张，各有 `name`；
+   *   记录本身也可以当成只有一行的表）。
+   *
+   *   **它只说明「这是单记录视图」，不规定这一页能做什么**：`actions` 就是页面上
+   *   真实渲染的按钮 —— 详情页同样可以有编辑、审核、打印、上传这类写操作，
+   *   以 `actions` 里实际列出的为准，别因为 `mode` 是 detail 就假定它只读。
+   *
+   * 页面按自己的业务决定填哪个值；桥只透传给模型，不猜。
+   */
+  mode?: 'list' | 'form' | 'detail';
   /** 本页怎么操作，由页面提供 */
   guide?: UIGuide;
   actions: UIAction[];
@@ -496,7 +511,7 @@ export type UISnapshotPatch = {
    * 别硬合，先 `ui_observe` 取一份带目录的快照。
    */
   basedOn: string;
-  mode?: 'list' | 'form';
+  mode?: 'list' | 'form' | 'detail';
   /** 变了的那几个**数据查询条件**（按 id 覆盖；label / type 在目录里，补丁只带给值与报错） */
   query?: UIFieldPatch[];
   /**

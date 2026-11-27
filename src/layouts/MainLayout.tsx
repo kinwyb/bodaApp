@@ -36,11 +36,12 @@ import ContextTabs, {type ContextTabsHandle} from '../components/context-tabs';
 import WorkbenchFilePanel from './WorkbenchFilePanel';
 import {useFilesDock} from '../store/files-dock-context';
 import {buildTabKey, instanceOfParams, sameParams} from '../store/tab-key';
+import {TabActiveContext} from '../store/tab-active-context';
 import {TabTitleContext, type TabTitleScope} from '../store/tab-title-context';
 import type {DesktopMenu} from '../api';
 import {filterAvailableMenuTree} from '../services';
 import Dashboard from '../pages/Dashboard';
-import {hasRegisteredView, pageDescription, resolveView} from '../pages/registry';
+import {hasRegisteredView, pageDescription, resolveView, resolveViewPath} from '../pages/registry';
 import {isBridgedView, useWorkbenchBridge} from '../pages/agent/ui-bridge';
 import type {UINavItem} from '../pages/agent/protocol';
 import type {ViewTrailItem} from '../pages/types';
@@ -316,6 +317,19 @@ const MainLayout: React.FC<{
     }, [openTabs, activeTab]);
 
     /**
+     * 高亮用的菜单节点：`activeView` 可能是**带业务后缀的 View**
+     * （详情页 `V0386_V0387_V0388_<单号>` 这种），菜单树里没有这一项，
+     * 拿它去比 `selectedKeys` 会让左侧一个都不亮。这里归一化到它解析到的那个菜单。
+     *
+     * 注意别把 `activeView` 本身改掉：界面桥的工作台宿主用它取页面宿主，
+     * 那必须是**完整 View**（带后缀），否则详情页签的桥会去拿列表页签的宿主。
+     */
+    const activeMenuView = useMemo(
+        () => (activeView ? (resolveViewPath(activeView) ?? activeView) : ''),
+        [activeView],
+    );
+
+    /**
      * 打开（或激活）一个页签。
      *
      * 同一个 key 再次打开时：
@@ -364,8 +378,15 @@ const MainLayout: React.FC<{
     const tabsApi = useMemo<TabsApi>(
         () => ({
             openView: (view, params, options) => {
-                // 菜单树里有就用它的标签名与面包屑，没有就退化成 View 本身
-                const menuMeta = menuMetaMap.get(view);
+                /*
+                 * 菜单树里有就用它的标签名与面包屑，没有就退化成 View 本身。
+                 *
+                 * 查表前先按 registry 的规则归一化：业务可以传**带后缀的 View**
+                 * （如详情页 `V0386_V0387_V0388_<单号>`，让同一菜单下每张单各占一个页签），
+                 * 这种 View 在菜单树里必然查不到，但它解析到的页面就是那个菜单，
+                 * 面包屑仍该是「生产管理 > 打样单」，不该是空的。
+                 */
+                const menuMeta = menuMetaMap.get(resolveViewPath(view) ?? view);
                 const instance = options?.tabKey ?? instanceOfParams(params);
                 openTab({
                     key: buildTabKey(view, instance),
@@ -479,26 +500,32 @@ const MainLayout: React.FC<{
                 setTitle: (title: string | undefined) => setTabTitle(meta.key, title),
             };
             return (
-                <PageLocaleProvider code={meta.view}>
+                <PageLocaleProvider code={resolveViewPath(meta.view) ?? meta.view}>
                     <TabTitleContext.Provider value={scope}>
-                        <Suspense
-                            // key 带上参数：业务指定了 tabKey 时，同一个页签可能被换成另一组参数，
-                            // 带上参数才能强制重建，让页面拿到新参数
-                            // （不然 React 会复用组件实例，只更新 props，页面内部的初始状态还是旧的）
-                            key={`${meta.key}::${JSON.stringify(meta.params ?? null)}`}
-                            fallback={
-                                <div style={{textAlign: 'center', padding: '48px 0'}}>
-                                    <Spin/>
-                                </div>
-                            }
-                        >
-                            <PageComponent view={meta.view} trail={meta.trail} params={meta.params}/>
-                        </Suspense>
+                        {/*
+                         * 「本页签是不是激活的」：页签是 keep-alive 的，切回来不会重挂载，
+                         * 页面靠这个值判断「我又被看见了」并自己重拉数据（见 store/tab-active-context）。
+                         */}
+                        <TabActiveContext.Provider value={meta.key === activeTab}>
+                            <Suspense
+                                // key 带上参数：业务指定了 tabKey 时，同一个页签可能被换成另一组参数，
+                                // 带上参数才能强制重建，让页面拿到新参数
+                                // （不然 React 会复用组件实例，只更新 props，页面内部的初始状态还是旧的）
+                                key={`${meta.key}::${JSON.stringify(meta.params ?? null)}`}
+                                fallback={
+                                    <div style={{textAlign: 'center', padding: '48px 0'}}>
+                                        <Spin/>
+                                    </div>
+                                }
+                            >
+                                <PageComponent view={meta.view} trail={meta.trail} params={meta.params}/>
+                            </Suspense>
+                        </TabActiveContext.Provider>
                     </TabTitleContext.Provider>
                 </PageLocaleProvider>
             );
         },
-        [setTabTitle, t],
+        [setTabTitle, t, activeTab],
     );
 
     /**
@@ -553,7 +580,7 @@ const MainLayout: React.FC<{
                             theme="light"
                             mode="inline"
                             items={menuItems}
-                            selectedKeys={activeView ? [activeView] : []}
+                            selectedKeys={activeMenuView ? [activeMenuView] : []}
                             openKeys={openKeys}
                             onOpenChange={setOpenKeys}
                             onClick={handleMenuClick}
