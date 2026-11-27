@@ -15,8 +15,8 @@ import {EmployeeQuickSelect} from '@/components/quick-select';
 import type {FormMode} from '../command';
 import {alignMenuIcons, toMenuIcon} from '@/components/grid-table/menuIcon';
 import {
-    DETAIL_COLUMNS,
     createDetailRow,
+    DETAIL_COLUMNS,
     DETAIL_EDITOR_FIELDS,
     setCurrentOrderCode,
     type yupaiOrderDetailRow,
@@ -34,7 +34,6 @@ import {
     toStringOrEmpty
 } from '@/utils';
 import {useAuth} from "@/store/auth-context.ts";
-import {SUPER_ADMIN_USER_ID} from "@/services";
 import {useUIBridgeDialog} from '@/pages/agent/ui-bridge';
 import {
     createYupaiOrderEditBridge,
@@ -42,7 +41,7 @@ import {
     type YupaiOrderEditBridgeContext,
 } from './yupaiOrderEditBridge';
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
 
 const t = createPageTranslator("V0189_V0279_V0280");
 
@@ -595,7 +594,7 @@ const YupaiOrderEdit: React.FC<yupaiOrderFormModalProps> = ({
          * 返回值是给 agent 看的结论：界面上只弹 message，模型看不到弹窗，只能读回执。
          * 所以每条出口都要有一句「结论 + 下一步」，不能只弹给用户看。
          */
-        const handleCheck = useCallback(async (): Promise<{ok: boolean; message: string}> => {
+        const handleCheck = useCallback(async (): Promise<{ ok: boolean; message: string }> => {
             const code = String(form.getFieldValue('OrderCode') ?? '').trim();
             if (!code) {
                 void message.warning(t("请先输入订单号"));
@@ -611,7 +610,7 @@ const YupaiOrderEdit: React.FC<yupaiOrderFormModalProps> = ({
                     // 用户换个新号即可 —— 这里不代他做决定。
                     if (!isCopy && res.data[0].Status < 2) { //未发布的订单，看看当前用户是否有全操作
                         const departments = (await yupaiApi.userDepartment()).data ?? []
-                        if (userInfo?.UserID == SUPER_ADMIN_USER_ID || departments.includes(res.data[0].DepartmentID)) { //进入编辑状态
+                        if (userInfo?.IsSuperAdmin || departments.includes(res.data[0].DepartmentID)) { //进入编辑状态
                             form.resetFields();
                             form.setFieldsValue(buildValues(res.data[0]));
                             setDetailRows(buildDetailRows(res.data, true));
@@ -790,7 +789,7 @@ const YupaiOrderEdit: React.FC<yupaiOrderFormModalProps> = ({
                 }
             } catch (errorInfo) {
                 // antd 的字段校验：把没过的字段名与原因列出来，agent 才知道改哪一个
-                const failed = (errorInfo as {errorFields?: Array<{name: (string | number)[]; errors: string[]}>})
+                const failed = (errorInfo as { errorFields?: Array<{ name: (string | number)[]; errors: string[] }> })
                     .errorFields ?? [];
                 const detail = failed
                     .slice(0, 6)

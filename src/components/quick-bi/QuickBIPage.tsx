@@ -18,20 +18,19 @@ import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {App, Button, DatePicker, Empty, Form, Select, Spin, Splitter, Tabs, type TabsProps} from 'antd';
 import {SearchOutlined} from '@ant-design/icons';
 import type {Dayjs} from 'dayjs';
-import {sqlApi, N, S} from '@/api';
+import {N, S, sqlApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
 import {CommandBar} from '@/components/CommandBar';
 import {PageBreadcrumb} from '@/components/PageBreadcrumb';
 import {
-    FilterTable,
     type AppColumnDef,
+    FilterTable,
     type FilterTableApi,
     type GridTableCellInfo,
     type GridTableSelectedRowChangeInfo,
 } from '@/components/grid-table';
 import {emitActiveUIEvent, useUIBridgeHost} from '@/pages/agent/ui-bridge';
 import type {ViewPageProps} from '@/pages/types';
-import {SUPER_ADMIN_USER_ID} from '@/services';
 import {useAuth} from '@/store/auth-context';
 import {useServiceOrg} from '@/store/service-org';
 import {isBlank, now, toDayjs, toStringOrEmpty} from '@/utils';
@@ -45,7 +44,7 @@ import {
     resultRecords,
     UNCLICK_COLUMNS,
 } from './columns';
-import {useQuickBICommands, type QuickBICommandContext} from './command';
+import {type QuickBICommandContext, useQuickBICommands} from './command';
 import {KpiChartModal} from './models/kpiChart';
 import {ViewConfigModal} from './models/viewConfig';
 import type {BiViewConfig, DetailTabData, DetailTarget, KpiRecord, QuickBIConfig} from './types';
@@ -59,7 +58,7 @@ type SearchValues = {
     year?: Dayjs;
 };
 
-type OrgOption = {value: string; label: string};
+type OrgOption = { value: string; label: string };
 
 const EMPTY_TAB: DetailTabData = {columns: [], records: [], loading: false, loaded: false};
 
@@ -68,7 +67,7 @@ const EMPTY_TAB: DetailTabData = {columns: [], records: [], loading: false, load
  * 不能直接挂零列的 FilterTable：widthMode="autoWidth" 按列宽算表宽，零列时整张表
  * 缩成行号列那一条，VTable 自带的空态图标/文字全挤在左边。列回来后再挂表格。
  */
-const TablePlaceholder: React.FC<{loading: boolean; tip: string}> = ({loading, tip}) => (
+const TablePlaceholder: React.FC<{ loading: boolean; tip: string }> = ({loading, tip}) => (
     <div style={{flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
         {loading ? <Spin/> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={tip}/>}
     </div>
@@ -83,7 +82,7 @@ export const QuickBIPage: React.FC<QuickBIPageProps> = ({view, trail, config}) =
     const serviceOrg = useServiceOrg();
     const currentOrg = serviceOrg || userInfo?.OrgID || '';
     const empID = userInfo?.EmpID ?? '';
-    const isSuperUser = userInfo?.UserID === SUPER_ADMIN_USER_ID;
+    const isSuperUser = userInfo?.IsSuperAdmin ?? false;
 
     const [form] = Form.useForm<SearchValues>();
     const tableRef = useRef<FilterTableApi | null>(null);
@@ -92,7 +91,10 @@ export const QuickBIPage: React.FC<QuickBIPageProps> = ({view, trail, config}) =
     /** 组织候选（orgProcedure）；勾选默认当前系统组织（C# checkOrgs = Common.config.OrgID） */
     const [orgOptions, setOrgOptions] = useState<OrgOption[]>([]);
     const [orgIds, setOrgIds] = useState<string[]>(() => (currentOrg ? [currentOrg] : []));
-    const [query, setQuery] = useState<{year: number; orgPK: string}>(() => ({year: now().year(), orgPK: currentOrg}));
+    const [query, setQuery] = useState<{ year: number; orgPK: string }>(() => ({
+        year: now().year(),
+        orgPK: currentOrg
+    }));
 
     const [mainColumns, setMainColumns] = useState<AppColumnDef[]>([]);
     const [mainRecords, setMainRecords] = useState<KpiRecord[]>([]);
@@ -133,7 +135,7 @@ export const QuickBIPage: React.FC<QuickBIPageProps> = ({view, trail, config}) =
                     ProcedureName: config.orgProcedure ?? 'Query_kpi_org',
                     Args: {EmployeeNo: empID},
                 });
-                const list = res.data?.parseToList<{OrgPk: string; OrgName: string}>({OrgPk: S, OrgName: S}) ?? [];
+                const list = res.data?.parseToList<{ OrgPk: string; OrgName: string }>({OrgPk: S, OrgName: S}) ?? [];
                 if (alive) {
                     setOrgOptions(list.map((org) => ({value: org.OrgPk, label: org.OrgName})));
                 }

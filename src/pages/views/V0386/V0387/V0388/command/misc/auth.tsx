@@ -1,5 +1,4 @@
 import {SafetyOutlined} from '@ant-design/icons';
-import {isSuperAdmin} from '@/services/dyOrder';
 import type {DyOrderListCommandFactory} from '../types';
 
 /**
@@ -8,7 +7,7 @@ import type {DyOrderListCommandFactory} from '../types';
  * 只有超管可见。弹窗本体在批 6 的后续里补（后端是 power/query + power/save 一对）。
  */
 export const authCommand: DyOrderListCommandFactory = ({userInfo, openDialog}) => {
-    if (!isSuperAdmin(userInfo)) return [];
+    if (!userInfo?.IsSuperAdmin) return [];
 
     return {
         key: 'auth',

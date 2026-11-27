@@ -1,5 +1,5 @@
 import type {UserInfo} from '@/api/modules/login';
-import {hasRole, isSuperAdmin, ROLE_ID} from '@/services/dyOrder';
+import {hasRole, ROLE_ID} from '@/services/dyOrder';
 import {ATTACHMENT_EXEMPT_TYPE_IDS, REQUIRE_ORDER_CODE_TYPE_IDS, SIMPLE_TYPE_ID,} from '../../constants';
 import type {DyOrderColorSize, DyOrderSewItem} from "@/api/schemas/plm/dyOrder.ts";
 
@@ -67,7 +67,7 @@ export function validateDyOrderForm(
 
     // 辅料染色样只能由研发文员（角色 116）或超管开单
     if (simpleTypeID === SIMPLE_TYPE_ID.DYE_MATERIAL
-        && !isSuperAdmin(userInfo)
+        && !userInfo?.IsSuperAdmin
         && !hasRole(userInfo, ROLE_ID.RND_CLERK)) {
         return '辅料染色，由研发文员新增';
     }

@@ -3,12 +3,11 @@
  * 接口请求一律走 @/api，这里不直接发请求。
  */
 export {
-  applyMenuPermission,
-  buildPermissionIndex,
-  collectAllViewIds,
-  filterAvailableMenuTree,
-  isNavigableMenu,
-  splitViewPath,
-  SUPER_ADMIN_USER_ID,
+    applyMenuPermission,
+    buildPermissionIndex,
+    collectAllViewIds,
+    filterAvailableMenuTree,
+    isNavigableMenu,
+    splitViewPath,
 } from './permission';
 export type {MenuActionItem, MenuPermissionResult, PermissionIndex} from './permission';

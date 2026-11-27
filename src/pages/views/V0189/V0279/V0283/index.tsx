@@ -12,18 +12,14 @@ import {
 import {PageBreadcrumb} from '@/components/PageBreadcrumb';
 import {emitActiveUIEvent, useUIBridgeHost} from '@/pages/agent/ui-bridge';
 import type {ViewPageProps} from '@/pages/types';
-import {SUPER_ADMIN_USER_ID} from '@/services';
 import {yupaiService} from '@/services/yupai';
 import {useAuth} from '@/store/auth-context';
 import {toStringOrEmpty} from '@/utils';
 import {createYupaiCancelledBridge, type YupaiCancelledBridgeContext} from './bridged';
 import {YUPAI_CANCELLED_COLUMNS} from './columns';
-import {
-    useYupaiCancelledCommands,
-    type YupaiCancelledCommandContext,
-} from './command';
+import {useYupaiCancelledCommands, type YupaiCancelledCommandContext,} from './command';
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
 
 const t = createPageTranslator("V0189_V0279_V0283");
 
@@ -47,7 +43,7 @@ const YupaiCancelledPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const activeRowRef = useRef<YupaiOrder | null>(null);
     const [activeRowCount, setActiveRowCount] = useState(0);
 
-    const isSuperUser = userInfo?.UserID === SUPER_ADMIN_USER_ID;
+    const isSuperUser = userInfo?.IsSuperAdmin ?? false;
 
     const loadData = useCallback(async () => {
         tableRef.current?.clearSelection();

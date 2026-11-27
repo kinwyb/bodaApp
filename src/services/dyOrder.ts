@@ -22,14 +22,6 @@ export const ROLE_ID = {
     RND_MANAGER: '125',
 } as const;
 
-/** 超级管理员工号（旧系统用 `EmpID === '000000'` 判超管，字段同名同义） */
-export const SUPER_ADMIN_EMP_ID = '000000';
-
-/** 是否超级管理员 */
-export function isSuperAdmin(userInfo: UserInfo | null | undefined): boolean {
-    return (userInfo?.EmpID ?? '') === SUPER_ADMIN_EMP_ID;
-}
-
 /**
  * 是否具备某个角色。
  *
@@ -42,7 +34,7 @@ export function hasRole(userInfo: UserInfo | null | undefined, role: string): bo
 
 /** 超管或具备某角色 */
 export function isSuperAdminOrHasRole(userInfo: UserInfo | null | undefined, role: string): boolean {
-    return isSuperAdmin(userInfo) || hasRole(userInfo, role);
+    return userInfo?.IsSuperAdmin || hasRole(userInfo, role);
 }
 
 /**
