@@ -231,7 +231,9 @@
 }
 
 .dy-log-text {
+    /* 相对标签缩进一档：备注属于上面那条记录，缩进才有从属关系 */
     margin-top: 4px;
+    padding-left: 10px;
     color: #4b5563;
     line-height: 1.6;
 }
