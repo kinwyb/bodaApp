@@ -37,7 +37,10 @@ export type DyOrderDetailBridgeContext = {
     /** 快照标题里显示的单据标识（单据号优先，没有就用主键） */
     title: string;
     detail: DyOrderInfo | null;
-    checkRecords: DyOrderCheckData[];
+    /** 三类品质确认记录按来源分开给（接口不返回 CheckType，不能用它区分） */
+    boardRecords: DyOrderCheckData[];
+    tdRecords: DyOrderCheckData[];
+    customerRecords: DyOrderCheckData[];
     errorRecords: DyOrderErrData[];
     /** 加载失败的原因；没失败时是空串 */
     error: string;
@@ -99,7 +102,8 @@ const PRODUCE_WORK_COLUMNS: UIColumn[] = [
 ];
 
 const CHECK_COLUMNS: UIColumn[] = [
-    {field: 'CheckStatus', title: '核版状态', type: 'number', hint: '1=未通过，2=通过'},
+    {field: 'CheckTypeName', title: '记录类型', hint: '打样核板 / TD确认 / 客户确认'},
+    {field: 'CheckStatus', title: '核版状态', type: 'number', hint: '1=不合格，2=合格'},
     {field: 'CheckMemo', title: '核版描述'},
     {field: 'UpdateTime', title: '更新时间'},
     {field: 'UpdateUser', title: '更新人'},
@@ -149,6 +153,22 @@ function unreadableTable(reason: string) {
         sorts: [],
         grouped: false,
     };
+}
+
+/**
+ * 三类品质确认记录合并成一张表。
+ *
+ * 接口不返回 `CheckType`（见 `useDyOrderDetail` 的说明），所以这里按**来源**补一个可读的
+ * 「记录类型」列 —— 模型据此区分核板 / TD / 客户确认，界面上则是三个独立区块。
+ */
+function checkRows(ctx: DyOrderDetailBridgeContext): Array<Record<string, unknown>> {
+    const withType = (rows: DyOrderCheckData[], name: string) =>
+        rows.map((item) => ({...item, CheckTypeName: name}));
+    return [
+        ...withType(ctx.boardRecords, '打样核板'),
+        ...withType(ctx.tdRecords, 'TD确认'),
+        ...withType(ctx.customerRecords, '客户确认'),
+    ] as unknown as Array<Record<string, unknown>>;
 }
 
 export function createDyOrderDetailBridge(
@@ -217,7 +237,7 @@ export function createDyOrderDetailBridge(
                     // 核版 / 客户 / TD 记录没有主键列，用更新时间当行标识
                     rowKey: 'UpdateTime',
                     columns: CHECK_COLUMNS,
-                    rows: ctx.checkRecords as unknown as Array<Record<string, unknown>>,
+                    rows: checkRows(ctx),
                 }),
                 readOnlyTable({
                     name: 'errors',

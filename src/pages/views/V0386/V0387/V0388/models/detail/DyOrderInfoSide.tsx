@@ -6,8 +6,13 @@ import type {DyOrderCheckData, DyOrderErrData, DyOrderInfo} from "@/api/schemas/
 
 type Props = {
     detail: DyOrderInfo;
-    /** 打样核板 / TD 确认 / 客户确认三张记录 */
-    checkRecords: DyOrderCheckData[];
+    /**
+     * 三类品质确认记录**按来源分开传**，不要拼成一个数组让这里按 `CheckType` 过滤：
+     * 那个字段接口不返回，`Number(undefined)` 恒为 NaN，三个区块会全部显示「暂无记录」。
+     */
+    boardRecords: DyOrderCheckData[];
+    tdRecords: DyOrderCheckData[];
+    customerRecords: DyOrderCheckData[];
     /** 异常（核板问题）记录 */
     errorRecords: DyOrderErrData[];
 };
@@ -31,12 +36,15 @@ const LogRow: React.FC<{ title: string; time?: string; user?: string; text?: str
  * 这些内容**不进打印**（旧系统也一样，打印件只有单据正文），
  * 所以整块在 `@media print` 下被 `.dy-detail-side` 隐藏。
  */
-export const DyOrderInfoSide: React.FC<Props> = ({detail, checkRecords, errorRecords}) => {
+export const DyOrderInfoSide: React.FC<Props> = ({
+                                                       detail,
+                                                       boardRecords,
+                                                       tdRecords,
+                                                       customerRecords,
+                                                       errorRecords,
+                                                   }) => {
     const produceWork = detail.ProduceWork ?? [];
     const changeLogs = detail.CustomerMemoLogs ?? [];
-    const boardRecords = checkRecords.filter((item) => Number(item.CheckType) === 1);
-    const tdRecords = checkRecords.filter((item) => Number(item.CheckType) === 2);
-    const customerRecords = checkRecords.filter((item) => Number(item.CheckType) === 3);
 
     return (
         <div className="dy-detail-side">
@@ -49,7 +57,11 @@ export const DyOrderInfoSide: React.FC<Props> = ({detail, checkRecords, errorRec
                             items={produceWork.map((node, index) => ({
                                 key: index,
                                 color: node.Employee ? 'blue' : 'gray',
-                                children: (
+                                /*
+                                 * antd v6 起 `items.children` 已废弃（dev 会打 deprecation 警告），
+                                 * 用 `content` 承载节点内容。
+                                 */
+                                content: (
                                     <span style={{fontSize: 12}}>
                                         {`${node.WorkName ?? ''}-${node.Employee ?? ''}`}
                                         <br/>

@@ -171,12 +171,18 @@ export const DyOrderDetailPage: React.FC<ViewPageProps> = ({view, trail, params}
             view,
             title: dyBillCode || dyOrderID,
             detail: data.detail,
-            checkRecords: data.checkRecords,
+            boardRecords: data.boardRecords,
+            tdRecords: data.tdRecords,
+            customerRecords: data.customerRecords,
             errorRecords: data.errorRecords,
             error: data.error,
             commands,
         }),
-        [view, dyBillCode, dyOrderID, data.detail, data.checkRecords, data.errorRecords, data.error, commands],
+        [
+            view, dyBillCode, dyOrderID, data.detail,
+            data.boardRecords, data.tdRecords, data.customerRecords, data.errorRecords,
+            data.error, commands,
+        ],
     );
     const bridge = useMemo(() => createDyOrderDetailBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);
@@ -205,7 +211,9 @@ export const DyOrderDetailPage: React.FC<ViewPageProps> = ({view, trail, params}
                                     <DyOrderInfoMain detail={data.detail}/>
                                     <DyOrderInfoSide
                                         detail={data.detail}
-                                        checkRecords={data.checkRecords}
+                                        boardRecords={data.boardRecords}
+                                        tdRecords={data.tdRecords}
+                                        customerRecords={data.customerRecords}
                                         errorRecords={data.errorRecords}
                                     />
                                 </div>
