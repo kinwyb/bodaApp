@@ -1,6 +1,12 @@
-import type {AppColumnDef} from '@/components/grid-table';
+import type {AppColumnDef, ColumnTagItemLike} from '@/components/grid-table';
 import {YP_LEVEL_LABELS} from './constants';
 import type {DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
+
+// 确认状态的标签对应值
+const checkTagMap: Record<string, ColumnTagItemLike> = {
+    '1': {label: '不合格', color: '#cf1322'},
+    '2': {label: '合格', color: '#389e0d'},
+}
 
 /**
  * 打样单主列表列定义。
@@ -78,10 +84,7 @@ export const COLUMNS: AppColumnDef[] = [
         dataType: 'tag',
         style: {textAlign: 'center'},
         tagUnmapped: 'hide',
-        tagMap: {
-            '1': {label: '合格', color: '#389e0d'},
-            '2': {label: '不合格', color: '#cf1322'},
-        },
+        tagMap: checkTagMap,
     },
     {
         field: 'TDCheckStatus',
@@ -90,10 +93,7 @@ export const COLUMNS: AppColumnDef[] = [
         dataType: 'tag',
         style: {textAlign: 'center'},
         tagUnmapped: 'hide',
-        tagMap: {
-            '1': {label: '合格', color: '#389e0d'},
-            '2': {label: '不合格', color: '#cf1322'},
-        },
+        tagMap: checkTagMap,
     },
     {
         field: 'CustomCheckStatus',
@@ -102,10 +102,7 @@ export const COLUMNS: AppColumnDef[] = [
         dataType: 'tag',
         style: {textAlign: 'center'},
         tagUnmapped: 'hide',
-        tagMap: {
-            '1': {label: '合格', color: '#389e0d'},
-            '2': {label: '不合格', color: '#cf1322'},
-        },
+        tagMap: checkTagMap,
     },
     {field: 'EndDate', title: '样品交期', width: 100, dataType: 'date'},
     {field: 'PlanEndDate', title: '研发计划交期', width: 110, dataType: 'date'},

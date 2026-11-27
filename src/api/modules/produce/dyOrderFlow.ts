@@ -21,11 +21,11 @@ import {
 export const dyOrderFlowApi = {
     /** 审核 / 取消审核 */
     audit: (dyOrderID: string, isAudit: boolean) =>
-        http.post<string>('/produce/dy/order/audit', undefined, {params: {dyOrderID, isAudit}}),
+        http.post<string>('/produce/dy/order/audit', undefined, {params: {dyOrderID, isAudit: isAudit ? 1 : 0}}),
 
     /** 签字 / 取消签字 */
     sign: (dyOrderID: string, isSign: boolean) =>
-        http.post<string>('/produce/dy/order/sign', undefined, {params: {dyOrderID, isSign}}),
+        http.post<string>('/produce/dy/order/sign', undefined, {params: {dyOrderID, isSign: isSign ? 1 : 0}}),
 
     /** 派工 */
     dispatch: (dyOrderID: string) =>
@@ -37,7 +37,7 @@ export const dyOrderFlowApi = {
 
     /** 加急 / 取消加急 */
     urgent: (dyOrderID: string, isJJ: boolean) =>
-        http.post<string>('/produce/dy/order/jj', undefined, {params: {dyOrderID, isJJ}}),
+        http.post<string>('/produce/dy/order/jj', undefined, {params: {dyOrderID, isJJ: isJJ ? 1 : 0}}),
 
     /** 研发计划交期 */
     setPlanDate: (dyOrderID: string, planDate: string) =>

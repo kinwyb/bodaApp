@@ -2,6 +2,7 @@ import React, {useCallback, useEffect, useState} from 'react';
 import {App, InputNumber, Modal, Space, Table} from 'antd';
 import {dyOrderAuxApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
+import {formatDateTime} from '@/utils';
 import type {DyOrderList, DyOrderProduceWork} from "@/api/schemas/plm/dyOrder.ts";
 
 type Props = {
@@ -61,7 +62,12 @@ export const WorkPriceModal: React.FC<Props> = ({open, row, onClose, onSaved}) =
         <Modal
             open={open}
             title="维护工价"
-            width={820}
+            /*
+             * 列宽合计 850（序号 60 / 编码 80 / 工序名称 130 / 三个输入 110 / 更新人 90 / 更新时间 160），
+             * 820 的弹窗减去左右内边距只剩 772，最后一列会被横向滚动裁掉 ——
+             * 这里给到 980，整表放得下，更新时间能完整显示到秒。
+             */
+            width={980}
             destroyOnHidden
             confirmLoading={saving}
             onOk={() => void handleOk()}
@@ -129,7 +135,8 @@ export const WorkPriceModal: React.FC<Props> = ({open, row, onClose, onSaved}) =
                         title: '更新时间',
                         dataIndex: 'UpdateTime',
                         width: 160,
-                        render: (value) => <span style={{fontSize: 12}}>{String(value ?? '')}</span>,
+                        // 统一成 `YYYY-MM-DD HH:mm:ss`：后端可能给 ISO（带 T），直接 String 会露出来
+                        render: (value) => <span style={{fontSize: 12}}>{formatDateTime(value)}</span>,
                     },
                 ]}
             />
