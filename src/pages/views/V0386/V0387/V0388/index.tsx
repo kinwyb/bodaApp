@@ -2,15 +2,17 @@ import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {App, Button, Checkbox, DatePicker, Form, Input, Select} from 'antd';
 import {SearchOutlined} from '@ant-design/icons';
 import type {Dayjs} from 'dayjs';
-import type {DyOrderQuery, EmployeeRecord} from '@/api';
-import {dyDictApi, dyOrderApi, employeeApi} from '@/api';
+import type {DyOrderQuery} from '@/api';
+import {dyDictApi, dyOrderApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
 import {CommandBar} from '@/components/CommandBar';
 import {FilterTable, type FilterTableApi, type GridTableSelectedRowChangeInfo} from '@/components/grid-table';
 import {PageBreadcrumb} from '@/components/PageBreadcrumb';
 import {useUIBridgeHost} from '@/pages/agent/ui-bridge';
 import type {ViewPageProps} from '@/pages/types';
-import {buildDefaultQuery, hasRole, ROLE_ID, splitEmployees, sumQty} from '@/services/dyOrder';
+import {fetchEmployeeGroups} from '@/services/employee';
+import type {EmployeeOption, EmployeeRole} from '@/services/employee';
+import {buildDefaultQuery, hasRole, ROLE_ID, sumQty} from '@/services/dyOrder';
 import {useAuth} from '@/store/auth-context';
 import {useReloadOnTabActivate} from '@/store/tab-active-context';
 import {useTabs} from '@/store/tabs';
@@ -55,7 +57,13 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const activeRowRef = useRef<DyOrderList | null>(null);
 
     const [simpleTypes, setSimpleTypes] = useState<DySimpleType[]>([]);
-    const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
+    /**
+     * 按岗位分好的人员（打样师 / TD / QA）。
+     *
+     * 过滤规则在 services 里，页面不再自己判断 SocialNo —— 五个用到人员的入口
+     * 各写一遍的话，改口径就得挨个找。
+     */
+    const [employees, setEmployees] = useState<Record<EmployeeRole, EmployeeOption[]>>({D: [], TD: [], QA: []});
 
     /**
      * 弹窗状态（表单 + 12 个单行弹窗）：和详情页签共用同一套 hook 与 Host，
@@ -70,7 +78,7 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
     /** 角色 71 的用户不显示「未审核」勾选框（旧系统同样的规矩） */
     const hideUnaudited = hasRole(userInfo, ROLE_ID.HIDE_UNAUDITED_FILTER);
 
-    const {dyUsers, tdCandidates} = useMemo(() => splitEmployees(employees), [employees]);
+    const {D: dyUsers, TD: tdCandidates} = employees;
 
     const loadData = useCallback(async () => {
         setLoading(true);
@@ -98,16 +106,16 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
      */
     useReloadOnTabActivate(loadData);
 
-    /** 字典与人员：只在进页面时拉一次（都不大，且旧系统也是进页拉） */
+    /** 字典与人员：只在进页面时拉一次（人员走服务层缓存，弹窗里再要也不会重复请求） */
     useEffect(() => {
         (async () => {
             try {
-                const [types, emps] = await Promise.all([
+                const [types, groups] = await Promise.all([
                     dyDictApi.simpleType(),
-                    employeeApi.list({isWork: 1}),
+                    fetchEmployeeGroups(),
                 ]);
                 setSimpleTypes(types.data ?? []);
-                setEmployees(emps.data ?? []);
+                setEmployees(groups);
             } catch {
                 // 字典拿不到不影响列表展示，查询条上的下拉会空着
             }

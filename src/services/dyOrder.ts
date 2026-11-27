@@ -4,10 +4,10 @@ import {formatDate, isDebugEnv, now} from '@/utils';
 import type {DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
 /**
- * 打样单的纯业务逻辑（不发请求、不碰 UI）。
+ * 打样单的业务规则（纯函数：不发请求、不碰 UI）。
  *
- * 放这里的判据：换个页面也想用，或者需要单独测。与后端无关的默认值、
- * 角色判定、行数据派生都在这一层，页面和命令只调用。
+ * 与员工有关的东西**不在这里** —— 「哪些人算打样师、哪些人算 TD」是全公司口径，
+ * 别的页面也要用，统一放在 `@/services/employee`。
  */
 
 /** 旧系统用的角色码。新系统 `UserInfo.RoleIDs` 结构一致，先沿用。 */
@@ -70,34 +70,6 @@ export function buildDefaultQuery(_userInfo: UserInfo | null | undefined): DyOrd
          */
         AuditStatus: 0,
     };
-}
-
-/** 员工下拉拆分：`SocialNo === 'D'` 的是打样师，其余是 TD 候选 */
-export type EmployeeSplit = {
-    /** 打样师：查询按**姓名**传，不是工号 */
-    dyUsers: Array<{ employee: string; employeeNo: string }>;
-    /** TD 候选：查询按**工号**传 */
-    tdCandidates: Array<{ employee: string; employeeNo: string }>;
-};
-
-/**
- * 拆分员工列表。
- *
- * ⚠️ 注意两套取值口径：打样师筛选传的是**姓名**（`DyUser`），TD 筛选传的是**工号**（`TD`）。
- * 这是旧系统的既有约定，不是笔误 —— 混用会查不到数据。
- */
-export function splitEmployees(records: Array<Record<string, unknown>>): EmployeeSplit {
-    const dyUsers: EmployeeSplit['dyUsers'] = [];
-    const tdCandidates: EmployeeSplit['tdCandidates'] = [];
-    records.forEach((record) => {
-        const employeeNo = String(record.EmployeeNo ?? '');
-        const employee = String(record.Employee ?? '');
-        if (!employeeNo && !employee) return;
-        const item = {employee, employeeNo};
-        if (record.SocialNo === 'D') dyUsers.push(item);
-        else tdCandidates.push(item);
-    });
-    return {dyUsers, tdCandidates};
 }
 
 /** 汇总行：只统计数量，其余列留空（旧表格的「总计」行） */

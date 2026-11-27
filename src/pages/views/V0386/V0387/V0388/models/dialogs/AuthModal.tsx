@@ -1,8 +1,9 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {App, Modal, Select, Spin} from 'antd';
 import type {EmployeeRecord} from '@/api';
-import {dyOrderFlowApi, employeeApi} from '@/api';
+import {dyOrderFlowApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
+import {fetchAllEmployees} from '@/services/employee';
 import type {DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
 type Props = {
@@ -34,10 +35,11 @@ export const AuthModal: React.FC<Props> = ({open, row, onClose, onSaved}) => {
         (async () => {
             try {
                 const [emps, granted] = await Promise.all([
-                    employeeApi.list({isWork: 1}),
+                    // 权限分配要看全量在职员工（不分岗位），同样走服务层缓存
+                    fetchAllEmployees(),
                     dyOrderFlowApi.powerQuery(row.DyOrderID),
                 ]);
-                setEmployees(emps.data ?? []);
+                setEmployees(emps);
                 const data = granted.data as unknown;
                 // 后端可能给工号数组，也可能给对象数组；两种都兜住
                 if (Array.isArray(data)) {

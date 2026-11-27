@@ -1,7 +1,8 @@
 import React, {useEffect, useState} from 'react';
 import {App, Form, Modal, Select} from 'antd';
-import {dyDictApi, dyOrderFlowApi, employeeApi} from '@/api';
+import {dyDictApi, dyOrderFlowApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
+import {fetchEmployeesByRole} from '@/services/employee';
 import type {DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
 type Props = {
@@ -40,16 +41,13 @@ export const DifficultyModal: React.FC<Props> = ({open, row, onClose, onSaved}) 
         });
         (async () => {
             try {
-                const [dict, emps] = await Promise.all([
+                const [dict, options] = await Promise.all([
                     dyDictApi.difficulty(),
-                    employeeApi.list({isWork: 1}),
+                    fetchEmployeesByRole('D'),
                 ]);
                 setDifficulties(dict.data ?? []);
-                setEmployees(
-                    (emps.data ?? [])
-                        .filter((item) => item.SocialNo === 'D')
-                        .map((item) => item.Employee),
-                );
+                // 打样师下拉只要姓名，岗位过滤已经在服务层做过
+                setEmployees(options.map((item) => item.employee));
             } catch {
                 // 字典拿不到时下拉为空，用户能看到但没有可选项
             }

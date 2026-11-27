@@ -3,9 +3,11 @@ import {App, Button, Col, DatePicker, Form, Input, Modal, Row, Select, Space, Sp
 import {PlusOutlined, UploadOutlined} from '@ant-design/icons';
 import type {Dayjs} from 'dayjs';
 import type {DyOrderSavePayload} from '@/api';
-import {dyOrderApi, employeeApi, UPLOAD_URL} from '@/api';
+import {dyOrderApi, UPLOAD_URL} from '@/api';
 import {ErrorMessage, getToken} from '@/api/request';
 import {useAuth} from '@/store/auth-context';
+import {fetchEmployeesByRole, findEmployeeNoByName} from '@/services/employee';
+import type {EmployeeOption} from '@/services/employee';
 import {now, toDateString, toDayjs} from '@/utils';
 import {WORK_PLACES} from '../../constants';
 import type {FormMode} from '../../types';
@@ -53,7 +55,7 @@ export const DyOrderEdit: React.FC<Props> = ({
     const [form] = Form.useForm<DyOrderFormValues>();
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
-    const [employees, setEmployees] = useState<Array<{ Employee: string; EmployeeNo: string }>>([]);
+    const [employees, setEmployees] = useState<EmployeeOption[]>([]);
     const [attachmentName, setAttachmentName] = useState('');
     const [imageUrl, setImageUrl] = useState('');
 
@@ -66,16 +68,12 @@ export const DyOrderEdit: React.FC<Props> = ({
      */
     const [dataReady, setDataReady] = useState(false);
 
-    /** 打样师候选：`SocialNo === 'D'` 的人（与查询条同一口径） */
+    /** 打样师候选：岗位过滤在服务层做，这里只管拿 */
     useEffect(() => {
         if (!open) return;
         (async () => {
             try {
-                const res = await employeeApi.list({isWork: 1});
-                const list = (res.data ?? [])
-                    .filter((item) => item.SocialNo === 'D')
-                    .map((item) => ({Employee: item.Employee, EmployeeNo: item.EmployeeNo}));
-                setEmployees(list);
+                setEmployees(await fetchEmployeesByRole('D'));
             } catch {
                 // 人员拿不到只影响下拉，不阻塞开单
             }
@@ -159,9 +157,8 @@ export const DyOrderEdit: React.FC<Props> = ({
         const name = String(form.getFieldValue('Ywy') ?? '').trim();
         if (!name) return;
         try {
-            const res = await employeeApi.list({employee: name});
-            const first = res.data?.[0];
-            if (first) form.setFieldValue('YwyNo', first.EmployeeNo);
+            const employeeNo = await findEmployeeNoByName(name);
+            if (employeeNo) form.setFieldValue('YwyNo', employeeNo);
             else void message.error('姓名错误或员工不存在');
         } catch {
             void message.error('姓名错误或员工不存在');
@@ -358,7 +355,7 @@ export const DyOrderEdit: React.FC<Props> = ({
                                     allowClear
                                     showSearch
                                     placeholder="请选择"
-                                    options={employees.map((item) => ({label: item.Employee, value: item.Employee}))}
+                                    options={employees.map((item) => ({label: item.employee, value: item.employee}))}
                                 />
                             </Form.Item>
                         </Col>

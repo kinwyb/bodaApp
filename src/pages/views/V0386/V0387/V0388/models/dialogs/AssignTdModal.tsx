@@ -1,7 +1,8 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {App, Modal, Select} from 'antd';
-import type {EmployeeRecord} from '@/api';
-import {dyOrderFlowApi, employeeApi} from '@/api';
+import {dyOrderFlowApi} from '@/api';
+import {fetchEmployeesByRole} from '@/services/employee';
+import type {EmployeeOption} from '@/services/employee';
 import type {DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
 type Props = {
@@ -22,7 +23,7 @@ type Props = {
  */
 export const AssignTdModal: React.FC<Props> = ({open, rows, onClose, onSaved}) => {
     const {message} = App.useApp();
-    const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
+    const [employees, setEmployees] = useState<EmployeeOption[]>([]);
     const [td, setTd] = useState<string>('');
     const [saving, setSaving] = useState(false);
 
@@ -31,9 +32,8 @@ export const AssignTdModal: React.FC<Props> = ({open, rows, onClose, onSaved}) =
         setTd('');
         (async () => {
             try {
-                const res = await employeeApi.list({isWork: 1});
-                // TD 候选是非打样师的那批（SocialNo !== 'D'），与查询条同一口径
-                setEmployees((res.data ?? []).filter((item) => item.SocialNo !== 'D'));
+                // 岗位过滤在服务层：只有 SocialNo === 'TD' 的才是 TD
+                setEmployees(await fetchEmployeesByRole('TD'));
             } catch {
                 // 人员拿不到时下拉为空
             }
@@ -41,7 +41,7 @@ export const AssignTdModal: React.FC<Props> = ({open, rows, onClose, onSaved}) =
     }, [open]);
 
     const options = useMemo(
-        () => employees.map((item) => ({label: `${item.Employee}（${item.EmployeeNo}）`, value: item.EmployeeNo})),
+        () => employees.map((item) => ({label: `${item.employee}（${item.employeeNo}）`, value: item.employeeNo})),
         [employees],
     );
 
