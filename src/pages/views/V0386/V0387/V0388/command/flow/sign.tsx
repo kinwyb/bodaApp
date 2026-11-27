@@ -1,7 +1,7 @@
 import {EditOutlined} from '@ant-design/icons';
 import {dyOrderFlowApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
-import type {DayangCommandFactory} from '../types';
+import type {DyOrderListCommandFactory} from '../types';
 import {assertFlowable} from './guards';
 
 /**
@@ -10,7 +10,7 @@ import {assertFlowable} from './guards';
  * 序：发布 → 审核 → 签字 → 派工。所以签字要求「已审核且未派工」，
  * 派工之后要取消签字得先收回派工。
  */
-export const signCommand: DayangCommandFactory = ({activeRow, message, reload}) => {
+export const signCommand: DyOrderListCommandFactory = ({activeRow, message, reload}) => {
     const run = async (isSign: boolean) => {
         const row = activeRow;
         if (!assertFlowable(row, 'sign', message)) return;

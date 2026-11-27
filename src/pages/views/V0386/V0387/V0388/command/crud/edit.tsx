@@ -1,5 +1,5 @@
 import {EditOutlined} from '@ant-design/icons';
-import type {DayangCommandFactory} from '../types';
+import type {DyOrderListCommandFactory} from '../types';
 
 /**
  * 编辑。
@@ -7,11 +7,12 @@ import type {DayangCommandFactory} from '../types';
  * 唯一的硬限制：**已审核的单据不能改**（旧系统同样的提示语）。
  * 已派工不拦编辑 —— 派工的锁在「难度系数」上，不在这里。
  */
-export const editCommand: DayangCommandFactory = ({activeRow, openForm, message}) => ({
+export const editCommand: DyOrderListCommandFactory = ({activeRow, openForm, message}) => ({
     key: 'edit',
     label: '编辑',
     icon: <EditOutlined/>,
     disabled: !activeRow,
+    dividerBefore: true,
     onClick: () => {
         if (!activeRow) {
             void message.warning('没选中数据');

@@ -2,7 +2,7 @@ import type {RefObject} from 'react';
 import type {UserInfo} from '@/api/modules/login';
 import type {CommandContext, CommandFactory} from '@/components/commands';
 import type {FilterTableApi} from '@/components/grid-table';
-import type {DayangDialogKind, FormMode} from '../types';
+import type {DyOrderDialogKind, FormMode} from '../types';
 import type {DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
 /**
@@ -14,7 +14,7 @@ import type {DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
  *
  * 打开表单 / 弹窗的入口在对应批次接入命令时再加，避免留下「声明了但没人用」的字段。
  */
-export type DayangCommandDeps = {
+export type DyOrderListCommandDeps = {
     /** 最后点选的那一行：所有单行命令的对象。**不是**勾选集合 */
     activeRow: DyOrderList | null;
     /** 有无选中行，用来算 disabled */
@@ -35,9 +35,9 @@ export type DayangCommandDeps = {
     /** 打开新增 / 编辑 / 复制表单 */
     openForm: (mode: FormMode, row: DyOrderList | null) => void;
     /** 打开某个单行弹窗（没有选中行时内部会提示并忽略） */
-    openDialog: (kind: DayangDialogKind) => void;
+    openDialog: (kind: DyOrderDialogKind) => void;
 };
 
-export type DayangCommandContext = CommandContext<DayangCommandDeps>;
+export type DyOrderListCommandContext = CommandContext<DyOrderListCommandDeps>;
 
-export type DayangCommandFactory = CommandFactory<DayangCommandContext>;
+export type DyOrderListCommandFactory = CommandFactory<DyOrderListCommandContext>;

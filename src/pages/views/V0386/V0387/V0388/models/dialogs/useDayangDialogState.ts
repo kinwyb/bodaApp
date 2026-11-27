@@ -1,6 +1,6 @@
 import {useCallback, useState} from 'react';
 import type {DyOrderList} from '@/api/schemas/plm/dyOrder.ts';
-import type {DayangDialogKind, FormMode} from '../../types';
+import type {DyOrderDialogKind, FormMode} from '../../types';
 
 /**
  * 打样单的弹窗状态（单行弹窗 + 新增/编辑/复制表单）。
@@ -13,23 +13,23 @@ import type {DayangDialogKind, FormMode} from '../../types';
  * 详情页取「当前这一张单」—— 那是页面的语义，不是弹窗的。
  */
 export type DayangDialogState = {
-    dialogKind: DayangDialogKind | null;
+    dialogKind: DyOrderDialogKind | null;
     dialogRow: DyOrderList | null;
     dialogRows: DyOrderList[];
     formOpen: boolean;
     formMode: FormMode;
     formRow: DyOrderList | null;
     /** 打开单行弹窗，对象是传进来的那一行 */
-    openDialog: (kind: DayangDialogKind, row: DyOrderList) => void;
+    openDialog: (kind: DyOrderDialogKind, row: DyOrderList) => void;
     /** 打开按批量的弹窗（目前只有「指派 TD」） */
-    openBatchDialog: (kind: DayangDialogKind, rows: DyOrderList[]) => void;
+    openBatchDialog: (kind: DyOrderDialogKind, rows: DyOrderList[]) => void;
     closeDialog: () => void;
     openForm: (mode: FormMode, row: DyOrderList | null) => void;
     closeForm: () => void;
 };
 
 export function useDayangDialogState(): DayangDialogState {
-    const [dialogKind, setDialogKind] = useState<DayangDialogKind | null>(null);
+    const [dialogKind, setDialogKind] = useState<DyOrderDialogKind | null>(null);
     const [dialogRow, setDialogRow] = useState<DyOrderList | null>(null);
     const [dialogRows, setDialogRows] = useState<DyOrderList[]>([]);
 
@@ -38,13 +38,13 @@ export function useDayangDialogState(): DayangDialogState {
     const [formRow, setFormRow] = useState<DyOrderList | null>(null);
 
     // 全部用函数式更新、无依赖：页面把它们放进 useMemo/useCallback 依赖里时引用稳定
-    const openDialog = useCallback((kind: DayangDialogKind, row: DyOrderList) => {
+    const openDialog = useCallback((kind: DyOrderDialogKind, row: DyOrderList) => {
         setDialogKind(kind);
         setDialogRow(row);
         setDialogRows([]);
     }, []);
 
-    const openBatchDialog = useCallback((kind: DayangDialogKind, rows: DyOrderList[]) => {
+    const openBatchDialog = useCallback((kind: DyOrderDialogKind, rows: DyOrderList[]) => {
         setDialogKind(kind);
         setDialogRow(null);
         setDialogRows(rows);

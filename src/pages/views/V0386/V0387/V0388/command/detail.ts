@@ -4,7 +4,7 @@ import {copyCommand} from './crud/copy';
 import {deleteCommand} from './crud/delete';
 import {editCommand} from './crud/edit';
 import {publishCommand} from './crud/publish';
-import type {DayangDetailCommandContext, DayangDetailCommandFactory} from './detailTypes';
+import type {DyOrderDetailCommandContext, DyOrderDetailCommandFactory} from './detailTypes';
 import {auditCommand} from './flow/audit';
 import {dispatchCommand} from './flow/dispatch';
 import {revokeDispatchCommand} from './flow/revokeDispatch';
@@ -32,11 +32,12 @@ import {planDateCommand} from './schedule/planDate';
  * 另外列表页的「导出」挂在表格控件上（`FilterTable` 的 exportName），详情没有那个控件，
  * 所以这里也没有导出命令。
  */
-const DETAIL_COMMANDS: DayangDetailCommandFactory[] = [
-    publishCommand,
+const DETAIL_COMMANDS: DyOrderDetailCommandFactory[] = [
+    backCommand,
     editCommand,
     copyCommand,
     deleteCommand,
+    publishCommand,
     dispatchCommand,
     revokeDispatchCommand,
     auditCommand,
@@ -45,11 +46,10 @@ const DETAIL_COMMANDS: DayangDetailCommandFactory[] = [
     planDateCommand,
     assignTdCommand,
     urgentCommand,
-    printCommand,
     refreshCommand,
-    backCommand,
+    printCommand,
 ];
 
-export function useDayangDetailCommands(context: DayangDetailCommandContext) {
+export function useDyOrderDetailCommands(context: DyOrderDetailCommandContext) {
     return useCommands(context, DETAIL_COMMANDS);
 }

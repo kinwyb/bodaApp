@@ -1,5 +1,5 @@
 import type {DyOrderList} from '@/api/schemas/plm/dyOrder.ts';
-import type {DayangCommandContext} from '../types';
+import type {DyOrderListCommandContext} from '../types';
 
 /**
  * 审核 / 签字这类「一对反向操作」共用同一套前置校验。
@@ -10,7 +10,7 @@ import type {DayangCommandContext} from '../types';
 export function assertFlowable(
     row: DyOrderList | null,
     action: 'audit' | 'sign',
-    message: DayangCommandContext['message'],
+    message: DyOrderListCommandContext['message'],
 ): row is DyOrderList {
     if (!row) {
         void message.warning('没选中数据');

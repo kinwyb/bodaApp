@@ -1,7 +1,7 @@
 import {ScheduleOutlined} from '@ant-design/icons';
 import {dyOrderFlowApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
-import type {DayangCommandFactory} from '../types';
+import type {DyOrderListCommandFactory} from '../types';
 
 /**
  * 派工。
@@ -9,11 +9,12 @@ import type {DayangCommandFactory} from '../types';
  * 派工要求先维护「难度系数」和「打样师」—— 这两个字段决定派给谁、算多少工钱，
  * 缺任何一个后端都会拒。旧系统在点派工时逐条提示，这里保持同样的顺序。
  */
-export const dispatchCommand: DayangCommandFactory = ({activeRow, message, reload}) => ({
+export const dispatchCommand: DyOrderListCommandFactory = ({activeRow, message, reload}) => ({
     key: 'dispatch',
     label: '派工',
     icon: <ScheduleOutlined/>,
     disabled: !activeRow,
+    dividerBefore: true,
     onClick: async () => {
         if (!activeRow) {
             void message.warning('没选中数据');

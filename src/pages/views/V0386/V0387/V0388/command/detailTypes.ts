@@ -1,5 +1,5 @@
 import type {CommandContext, CommandFactory} from '@/components/commands';
-import type {DayangCommandDeps} from './types';
+import type {DyOrderListCommandDeps} from './types';
 
 /**
  * 详情页签的命令上下文 = 列表那套依赖 + 详情自己的两个能力。
@@ -12,12 +12,12 @@ import type {DayangCommandDeps} from './types';
  *   与旧界面「勾选后指派」不冲突，保留；
  * - 导出的入口在表格控件上（`FilterTable` 的 exportName），详情没有那个控件，命令集里不放。
  */
-export type DayangDetailCommandDeps = DayangCommandDeps & {
+export type DyOrderDetailCommandDeps = DyOrderListCommandDeps & {
     /** 返回列表页签（切页签，不关详情） */
     back: () => void;
     /** 打印当前单据 */
     print: () => void;
 };
 
-export type DayangDetailCommandContext = CommandContext<DayangDetailCommandDeps>;
-export type DayangDetailCommandFactory = CommandFactory<DayangDetailCommandContext>;
+export type DyOrderDetailCommandContext = CommandContext<DyOrderDetailCommandDeps>;
+export type DyOrderDetailCommandFactory = CommandFactory<DyOrderDetailCommandContext>;

@@ -18,11 +18,11 @@ import {formatDate, now, toDayjs} from '@/utils';
 import {createDayangBridge, type DayangBridgeContext} from './bridged';
 import {COLUMNS} from './columns';
 import {useDayangCommands} from './command';
-import type {DayangCommandContext} from './command/types';
+import type {DyOrderListCommandContext} from './command/types';
 import {DyOrderDetailPage} from './models/detail/DyOrderDetailPage.tsx';
 import {DyOrderDialogHost} from './models/dialogs/DyOrderDialogHost';
 import {useDayangDialogState} from './models/dialogs/useDayangDialogState';
-import type {DayangDialogKind, SearchValues} from './types';
+import type {DyOrderDialogKind, SearchValues} from './types';
 import type {DyOrderList, DySimpleType} from "@/api/schemas/plm/dyOrder.ts";
 
 /**
@@ -142,7 +142,7 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
     }, [rows]);
 
     /** 打开单行弹窗：没有选中行时提示，不打开空弹窗 */
-    const openDialog = useCallback((kind: DayangDialogKind) => {
+    const openDialog = useCallback((kind: DyOrderDialogKind) => {
         // 「指派 TD」是唯一按勾选批量的，不受 activeRow 限制
         if (kind === 'assignTD') {
             const picked = getSelectedRows();
@@ -189,7 +189,7 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
         );
     }, [openView, view]);
 
-    const commandContext = useMemo<DayangCommandContext>(
+    const commandContext = useMemo<DyOrderListCommandContext>(
         () => ({
             message,
             modal,

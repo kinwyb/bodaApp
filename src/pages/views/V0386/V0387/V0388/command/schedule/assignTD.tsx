@@ -1,6 +1,6 @@
 import {TeamOutlined} from '@ant-design/icons';
 import {isSuperAdminOrHasRole, ROLE_ID} from '@/services/dyOrder';
-import type {DayangCommandFactory} from '../types';
+import type {DyOrderListCommandFactory} from '../types';
 
 /**
  * 指派 TD。
@@ -8,7 +8,7 @@ import type {DayangCommandFactory} from '../types';
  * 唯一按**勾选**批量处理的命令（其余命令都作用于最后点选的那一行）。
  * 所以 disabled 看的是勾选数量，不是 activeRow。
  */
-export const assignTdCommand: DayangCommandFactory = ({userInfo, getSelectedRows, openDialog}) => {
+export const assignTdCommand: DyOrderListCommandFactory = ({userInfo, getSelectedRows, openDialog}) => {
     if (!isSuperAdminOrHasRole(userInfo, ROLE_ID.ASSIGN_TD)) return [];
 
     return {

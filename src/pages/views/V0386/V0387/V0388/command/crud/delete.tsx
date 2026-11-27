@@ -1,7 +1,7 @@
 import {DeleteOutlined} from '@ant-design/icons';
 import {dyOrderApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
-import type {DayangCommandFactory} from '../types';
+import type {DyOrderListCommandFactory} from '../types';
 
 /**
  * 删除。
@@ -10,7 +10,7 @@ import type {DayangCommandFactory} from '../types';
  * 加一次确认的收益远大于「少点一下」的便利。`waitConfirm` 让界面桥知道
  * 「弹框了不等于删完了」。
  */
-export const deleteCommand: DayangCommandFactory = ({activeRow, message, modal, reload}) => ({
+export const deleteCommand: DyOrderListCommandFactory = ({activeRow, message, modal, reload}) => ({
     key: 'delete',
     label: '删除',
     icon: <DeleteOutlined/>,

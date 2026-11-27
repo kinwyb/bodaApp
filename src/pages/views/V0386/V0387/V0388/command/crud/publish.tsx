@@ -1,15 +1,16 @@
 import {CloudUploadOutlined} from '@ant-design/icons';
 import {dyOrderApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
-import type {DayangCommandFactory} from '../types';
+import type {DyOrderListCommandFactory} from '../types';
 
 /** 发布：Status 0 → 1。已发布的再点是空操作，直接提示，不打接口 */
-export const publishCommand: DayangCommandFactory = ({activeRow, message, reload}) => ({
+export const publishCommand: DyOrderListCommandFactory = ({activeRow, message, reload}) => ({
     key: 'publish',
     label: '发布',
     icon: <CloudUploadOutlined/>,
     danger: true,
     disabled: !activeRow,
+    dividerBefore: true,
     onClick: async () => {
         if (!activeRow) {
             void message.warning('没选中数据');

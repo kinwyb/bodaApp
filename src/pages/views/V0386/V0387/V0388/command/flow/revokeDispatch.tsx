@@ -1,10 +1,10 @@
 import {RollbackOutlined} from '@ant-design/icons';
 import {dyOrderFlowApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
-import type {DayangCommandFactory} from '../types';
+import type {DyOrderListCommandFactory} from '../types';
 
 /** 收回派工：只有已派工的单据可点 */
-export const revokeDispatchCommand: DayangCommandFactory = ({activeRow, message, reload}) => ({
+export const revokeDispatchCommand: DyOrderListCommandFactory = ({activeRow, message, reload}) => ({
     key: 'revokeDispatch',
     label: '收回派工',
     icon: <RollbackOutlined/>,

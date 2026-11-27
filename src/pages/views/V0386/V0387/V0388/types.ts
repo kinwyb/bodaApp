@@ -27,7 +27,7 @@ export type PageMode = 'list' | 'detail';
  * 「新增 / 编辑 / 复制」不在这里 —— 它们共用同一个表单弹窗，走 `formMode + formRow`；
  * 这里只放互不相干的短生命周期弹窗。
  */
-export type DayangDialogKind =
+export type DyOrderDialogKind =
     | 'difficulty'
     | 'uploadAttach'
     | 'workPrice'

@@ -14,9 +14,9 @@ import {urgentCommand} from './flow/urgent';
 import {authCommand} from './misc/auth';
 import {assignTdCommand} from './schedule/assignTD';
 import {planDateCommand} from './schedule/planDate';
-import type {DayangCommandContext, DayangCommandFactory} from './types';
+import type {DyOrderListCommandContext, DyOrderListCommandFactory} from './types';
 
-export type {DayangCommandContext} from './types';
+export type {DyOrderListCommandContext} from './types';
 
 /**
  * 命令条顺序。
@@ -43,12 +43,12 @@ export const COMMAND_ORDER = [
     'exportData',
 ];
 
-const DAYANG_COMMANDS: DayangCommandFactory[] = [
+const DYORDERLIST_COMMANDS: DyOrderListCommandFactory[] = [
     addCommand,
-    publishCommand,
     editCommand,
     copyCommand,
     deleteCommand,
+    publishCommand,
     dispatchCommand,
     revokeDispatchCommand,
     // 仅超管可见
@@ -63,6 +63,6 @@ const DAYANG_COMMANDS: DayangCommandFactory[] = [
     urgentCommand,
 ];
 
-export function useDayangCommands(context: DayangCommandContext): CommandItem[] {
-    return useCommands(context, DAYANG_COMMANDS);
+export function useDayangCommands(context: DyOrderListCommandContext): CommandItem[] {
+    return useCommands(context, DYORDERLIST_COMMANDS);
 }

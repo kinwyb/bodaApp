@@ -10,7 +10,7 @@ import {
 import type {DyOrderList} from '@/api/schemas/plm/dyOrder.ts';
 import {isSuperAdminOrHasRole, ROLE_ID} from '@/services/dyOrder';
 import {SIMPLE_TYPE_ID, SPECIAL_SETTING_TYPE_IDS} from '../../constants';
-import type {DayangCommandContext, DayangCommandFactory} from '../types';
+import type {DyOrderListCommandContext, DyOrderListCommandFactory} from '../types';
 
 /**
  * 难度系数能不能改。
@@ -18,7 +18,7 @@ import type {DayangCommandContext, DayangCommandFactory} from '../types';
  * 三条禁令都来自旧系统，逐条对齐：已派工 / 缝制样 / 辅料染色样。
  * 「辅料染色样」的提示语与「缝制样」不同，别合并成一句。
  */
-function assertCanEditDifficulty(row: DyOrderList | null, message: DayangCommandContext['message']): boolean {
+function assertCanEditDifficulty(row: DyOrderList | null, message: DyOrderListCommandContext['message']): boolean {
     if (!row) {
         void message.warning('没选中数据');
         return false;
@@ -39,7 +39,7 @@ function assertCanEditDifficulty(row: DyOrderList | null, message: DayangCommand
 }
 
 /** 特殊设置能不能用：未派工 + 样品类别在白名单内 */
-function assertCanSpecial(row: DyOrderList | null, message: DayangCommandContext['message']): boolean {
+function assertCanSpecial(row: DyOrderList | null, message: DyOrderListCommandContext['message']): boolean {
     if (!row) {
         void message.warning('没选中数据');
         return false;
@@ -62,7 +62,7 @@ function assertCanSpecial(row: DyOrderList | null, message: DayangCommandContext
  * 但每个子项都是独立命令（有自己的守卫与提示语）—— 守卫写在这一层而不是命令条上，
  * 因为「难度系数」和「特殊设置」的限制条件完全不同。
  */
-export const auxCommand: DayangCommandFactory = ({activeRow, userInfo, message, openDialog}) => {
+export const auxCommand: DyOrderListCommandFactory = ({activeRow, userInfo, message, openDialog}) => {
     const canSpecial = isSuperAdminOrHasRole(userInfo, ROLE_ID.RND_CLERK);
 
     const children = [
@@ -148,6 +148,7 @@ export const auxCommand: DayangCommandFactory = ({activeRow, userInfo, message, 
         label: '辅助功能',
         icon: <SettingOutlined/>,
         disabled: !activeRow,
+        dividerBefore: true,
         children,
     };
 };

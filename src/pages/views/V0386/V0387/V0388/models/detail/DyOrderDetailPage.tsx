@@ -11,9 +11,9 @@ import type {ViewPageProps} from '@/pages/types';
 import {useAuth} from '@/store/auth-context';
 import {useReloadOnTabActivate} from '@/store/tab-active-context';
 import {useTabs} from '@/store/tabs';
-import {useDayangDetailCommands} from '../../command/detail';
-import type {DayangDetailCommandContext} from '../../command/detailTypes';
-import type {DayangDialogKind} from '../../types';
+import {useDyOrderDetailCommands} from '../../command/detail';
+import type {DyOrderDetailCommandContext} from '../../command/detailTypes';
+import type {DyOrderDialogKind} from '../../types';
 import {DyOrderDialogHost} from '../dialogs/DyOrderDialogHost';
 import {useDayangDialogState} from '../dialogs/useDayangDialogState';
 import {createDyOrderDetailBridge, type DyOrderDetailBridgeContext} from './detailBridge';
@@ -120,7 +120,7 @@ export const DyOrderDetailPage: React.FC<ViewPageProps> = ({view, trail, params}
     }, [data.detail]);
 
     /** 单行弹窗：目标就是当前这张单（详情没有「勾选集合」这回事） */
-    const openDialog = useCallback((kind: DayangDialogKind) => {
+    const openDialog = useCallback((kind: DyOrderDialogKind) => {
         if (!row) {
             void message.warning('这张单的详情还没加载完');
             return;
@@ -135,7 +135,7 @@ export const DyOrderDetailPage: React.FC<ViewPageProps> = ({view, trail, params}
     /** 详情没有表格控件；`tableRef` 只是命令上下文的必填项，这些命令不读它 */
     const tableRef = useRef<FilterTableApi | null>(null);
 
-    const commandContext = useMemo<DayangDetailCommandContext>(
+    const commandContext = useMemo<DyOrderDetailCommandContext>(
         () => ({
             message,
             modal,
@@ -153,7 +153,7 @@ export const DyOrderDetailPage: React.FC<ViewPageProps> = ({view, trail, params}
         }),
         [message, modal, row, userInfo, data.reload, dialogs.openForm, openDialog, backToList, print],
     );
-    const commands = useDayangDetailCommands(commandContext);
+    const commands = useDyOrderDetailCommands(commandContext);
 
     /** 弹窗保存后：关窗 + 重拉这张单（状态与记录表都要立刻变） */
     const handleDialogSaved = useCallback(() => {
