@@ -186,14 +186,25 @@ body .ant-input-affix-wrapper-disabled input::placeholder {
 
 /* 命令条：图标在上、文字在下 */
 .command-bar {
+  --cmd-icon-size: 20px;
+  --cmd-item-basis: auto;
+  --cmd-item-min-width: 60px;
+  --cmd-pad-y: 6px;
+  --cmd-pad-bottom: 5px;
+  --cmd-pad-x: 6px;
+  --cmd-divider-gap: 6px;
+
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
   flex: 0 0 auto;
+  width: 100%;
   gap: 2px;
   padding-bottom: 8px;
-  
   border-bottom: 1px solid #f0f0f0;
+
+  /* 窄模式按命令条自身宽度触发，不按视口 */
+  container-type: inline-size;
 }
 
 .command-item.ant-btn {
@@ -203,15 +214,17 @@ body .ant-input-affix-wrapper-disabled input::placeholder {
   justify-content: center;
   gap: 3px;
   height: auto;
-  min-width: 60px;
-  padding: 6px 6px 5px;
+  /* basis 一起压下来，窄模式才会少占位、不先换行 */
+  flex: 0 1 var(--cmd-item-basis);
+  min-width: var(--cmd-item-min-width);
+  padding: var(--cmd-pad-y) var(--cmd-pad-x) var(--cmd-pad-bottom);
   font-size: 12px;
   line-height: 1.2;
   color: rgba(0, 0, 0, 0.78);
 }
 
 .command-item.ant-btn .anticon {
-  font-size: 20px;
+  font-size: var(--cmd-icon-size);
   color: #1677ff;
 }
 
@@ -225,8 +238,39 @@ body .ant-input-affix-wrapper-disabled input::placeholder {
 
 .command-bar-divider {
   width: 1px;
-  margin: 4px 6px;
+  margin: 4px var(--cmd-divider-gap);
   background: #f0f0f0;
+}
+
+/*
+ * 断点按「15 个正常按钮 + 8 条分隔符」算：
+ * 15*60 + (15+8-1)*2 间距 + 8*(1 + 6*2) 分隔符 = 1048px，取 1050px。
+ * 按钮左右 padding 已包含在 60px（全局 border-box）里，不另算。
+ * 命令条宽度低于它就直接切小图标；更窄仍放不下时才让 flex-wrap 换行。
+ */
+@container (max-width: 1050px) {
+  .command-item.ant-btn {
+    --cmd-icon-size: 16px;
+    --cmd-item-basis: 56px;
+    --cmd-item-min-width: 52px;
+    --cmd-pad-y: 4px;
+    --cmd-pad-bottom: 4px;
+    --cmd-pad-x: 4px;
+    font-size: 11px;
+    /* antd Button 默认 nowrap；紧凑档必须放开，否则长标签溢出压到相邻按钮 */
+    white-space: normal;
+  }
+
+  .command-item.ant-btn > span:not(.ant-btn-icon) {
+    display: block;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .command-bar-divider {
+    --cmd-divider-gap: 4px;
+  }
 }
 
 /* 网格页：整页撑满，滚动交给表格内部 */
