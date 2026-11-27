@@ -52,6 +52,8 @@ const GUIDE: UIGuide = {
     summary: '一张打样单的详情：单据头 + 颜色尺码 / 工序 / 记录表，并在这一页完成单据的流转操作',
     steps: [
         '单据头是 `order` 表（只有一行），其余是按业务分的明细表，定位一律用 name',
+        '客户要求要分清「当前值」与「历史」：`order.CustomerMemo` 是当前生效的要求，'
+            + '`customerMemoLogs` 是历次变更（每次一条：改成了什么、谁改的、什么时候）',
         '明细行很少且在快照里直接给了，要看具体值读行数据即可，不用再取 page',
         '本页的按钮就是 `actions`：发布、编辑、复制、删除、派工、审核、签字、辅助功能、'
             + '研发计划交期、指派TD、加急、打印、刷新、返回列表 —— 它们作用于**当前这张单**',
@@ -71,6 +73,7 @@ const ORDER_COLUMNS: UIColumn[] = [
     {field: 'ProductName', title: '款名称'},
     {field: 'SimpleTypeName', title: '样品类别'},
     {field: 'Customer', title: '客户'},
+    {field: 'CustomerMemo', title: '客户要求', hint: '当前生效的客户要求；历次变更见 customerMemoLogs 表'},
     {field: 'Qty', title: '数量', type: 'number'},
     {field: 'EndDate', title: '交期'},
     {field: 'DyUser', title: '打样师'},
@@ -113,6 +116,13 @@ const ERROR_COLUMNS: UIColumn[] = [
     {field: 'Memo', title: '异常描述'},
     {field: 'CreateTime', title: '记录时间'},
     {field: 'CreateUser', title: '记录人'},
+];
+
+/** 客户要求的历次变更：内容是主体，人 / 时间说明是谁在什么时候改的 */
+const CUSTOMER_MEMO_LOG_COLUMNS: UIColumn[] = [
+    {field: 'CustomerMemo', title: '客户要求（本次变更内容）'},
+    {field: 'CreateTime', title: '变更时间'},
+    {field: 'CreateUser', title: '变更人'},
 ];
 
 /**
@@ -231,6 +241,13 @@ export function createDyOrderDetailBridge(
                     rowKey: 'DyOrderProduceWorkID',
                     columns: PRODUCE_WORK_COLUMNS,
                     rows: (ctx.detail.ProduceWork ?? []) as unknown as Array<Record<string, unknown>>,
+                }),
+                readOnlyTable({
+                    name: 'customerMemoLogs',
+                    // 变更记录没有主键列，用变更时间当行标识（同一秒改两次的情况可以忽略）
+                    rowKey: 'CreateTime',
+                    columns: CUSTOMER_MEMO_LOG_COLUMNS,
+                    rows: (ctx.detail.CustomerMemoLogs ?? []) as unknown as Array<Record<string, unknown>>,
                 }),
                 readOnlyTable({
                     name: 'checks',

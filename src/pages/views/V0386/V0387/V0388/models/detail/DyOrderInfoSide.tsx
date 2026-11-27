@@ -1,7 +1,7 @@
 import React from 'react';
 import {Tag, Timeline} from 'antd';
 import {CHECK_STATUS_LABELS} from '../../constants';
-import {toDayText} from './detailMappers';
+import {toDayText, toMinuteText} from './detailMappers';
 import type {DyOrderCheckData, DyOrderErrData, DyOrderInfo} from "@/api/schemas/plm/dyOrder.ts";
 
 type Props = {
@@ -33,6 +33,13 @@ type LogRowProps = {
     title?: string;
     time?: string;
     user?: string;
+    /**
+     * 时间显示到分钟。
+     *
+     * 品质确认 / 异常记录按天记就够了；客户要求变更可能一天改好几次，
+     * 只显示日期会让两条记录看起来完全一样。
+     */
+    preciseTime?: boolean;
     /** 记录内容，单独一行 */
     text?: string;
 };
@@ -43,8 +50,9 @@ type LogRowProps = {
  * 版式是「标签 + 标题」「时间 · 人」靠右、内容另起一行 —— 以前三者挤在一行用全角空格分隔，
  * 一长就糊成一片，也看不出哪条合格哪条不合格。
  */
-const LogRow: React.FC<LogRowProps> = ({tag, tone = 'default', title, time, user, text}) => {
-    const meta = [toDayText(time), user].filter(Boolean).join(' · ');
+const LogRow: React.FC<LogRowProps> = ({tag, tone = 'default', title, time, user, preciseTime, text}) => {
+    const timeText = preciseTime ? toMinuteText(time) : toDayText(time);
+    const meta = [timeText, user].filter(Boolean).join(' · ');
     return (
         <div className="dy-log-row">
             <div className="dy-log-head">
@@ -106,9 +114,17 @@ export const DyOrderInfoSide: React.FC<Props> = ({
                     {changeLogs.map((log, index) => (
                         <LogRow
                             key={index}
-                            tag={String(log.CreateUser ?? '变更')}
+                            /*
+                             * 这一块的主体是**内容**，人 / 时间只是副信息：
+                             * 之前读的是 `log.Memo`，而接口字段叫 `CustomerMemo`（见
+                             * DyOrderCustomerMemoLogSchema），于是每条都只剩一个标签和时间 ——
+                             * 看起来像「只有人员和时间，没有内容」。
+                             */
+                            tag="变更"
                             time={log.CreateTime ?? undefined}
-                            text={String(log.Memo ?? '')}
+                            user={log.CreateUser ?? undefined}
+                            preciseTime={true}
+                            text={String(log.CustomerMemo ?? '').trim() || '（本次变更没有填写内容）'}
                         />
                     ))}
                 </div>

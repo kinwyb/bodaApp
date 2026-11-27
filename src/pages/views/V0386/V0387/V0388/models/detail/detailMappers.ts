@@ -42,6 +42,18 @@ export function toDayText(value: unknown): string {
     return text.length >= 10 ? text.slice(0, 10) : text;
 }
 
+/**
+ * 时间显示到分钟。
+ *
+ * 客户要求变更记录必须用它：同一天改两次（09:00 与 16:00）只显示日期的话，
+ * 两条记录看起来一模一样，分不出先后。
+ */
+export function toMinuteText(value: unknown): string {
+    const text = String(value ?? '');
+    if (!text) return '';
+    return text.length >= 16 ? text.slice(0, 16) : text;
+}
+
 /** 数量合计（详情页脚与打印都要） */
 export function totalQty(rows: DyOrderColorSize[] | null | undefined): number {
     return (rows ?? []).reduce((total, row) => total + (Number(row.Qty) || 0), 0);
