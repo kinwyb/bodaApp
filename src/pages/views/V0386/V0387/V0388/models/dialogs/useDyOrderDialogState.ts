@@ -12,7 +12,7 @@ import type {DyOrderDialogKind, FormMode} from '../../types';
  * **目标行由页面决定**，不在这里：列表页取「最后点选的那行 / 勾选集合」，
  * 详情页取「当前这一张单」—— 那是页面的语义，不是弹窗的。
  */
-export type DayangDialogState = {
+export type DyOrderDialogState = {
     dialogKind: DyOrderDialogKind | null;
     dialogRow: DyOrderList | null;
     dialogRows: DyOrderList[];
@@ -28,7 +28,7 @@ export type DayangDialogState = {
     closeForm: () => void;
 };
 
-export function useDayangDialogState(): DayangDialogState {
+export function useDyOrderDialogState(): DyOrderDialogState {
     const [dialogKind, setDialogKind] = useState<DyOrderDialogKind | null>(null);
     const [dialogRow, setDialogRow] = useState<DyOrderList | null>(null);
     const [dialogRows, setDialogRows] = useState<DyOrderList[]>([]);

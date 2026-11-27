@@ -1,4 +1,4 @@
-import React, {useCallback, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useImperativeHandle, useMemo, useRef, useState} from 'react';
 import {Button, Input, Space} from 'antd';
 import {DeleteOutlined, PlusOutlined} from '@ant-design/icons';
 import {
@@ -99,6 +99,34 @@ function toRows(rows: MatrixRow[], sizes: string[]): DyOrderColorSize[] {
     return out;
 }
 
+/** 一格（颜色 + 尺码 + 数量）：保存时提交的就是这个形状 */
+export type ColorSizeCell = {Color: string; Size: string; Qty: number};
+
+/**
+ * 命令式 API：界面桥用它读写这张矩阵。
+ *
+ * 为什么必须走这里：组件的内部 state 是唯一真相（见下方注释），父组件往 Form 里
+ * `setFieldsValue({ColorSize})` 只会改到提交值，**屏幕上一点都不动** ——
+ * 那会造出「界面看起来是 A、保存下去是 B」，比不支持写更糟。
+ *
+ * 语义刻意做成**扁平**的（颜色 / 尺码 / 数量），与保存 payload 同构，
+ * 而不是把「颜色行 × 尺码列」暴露出去：矩阵只是展示形式，业务上说的就是「某色某码几件」。
+ */
+export type ColorSizeMatrixApi = {
+    /** 有数量的格子（与提交值一致：0 的不在） */
+    getCells: () => ColorSizeCell[];
+    /** 矩阵里现有的颜色行（含数量全为 0 的行） */
+    getColors: () => string[];
+    /** 矩阵里现有的尺码列（决定表头） */
+    getSizes: () => string[];
+    /** 写一格：颜色 / 尺码不存在时自动补一行 / 一列；qty<=0 等价于清掉这一格 */
+    setCell: (color: string, size: string, qty: number) => void;
+    /** 改颜色名（整行改名）；目标名已存在或原行不存在时返回 false */
+    renameColor: (color: string, nextColor: string) => boolean;
+    /** 改尺码名（整列改名）；目标名已存在或原列不存在时返回 false */
+    renameSize: (size: string, nextSize: string) => boolean;
+};
+
 /**
  * 颜色 × 尺码 × 数量矩阵（可编辑）。
  *
@@ -107,10 +135,16 @@ function toRows(rows: MatrixRow[], sizes: string[]): DyOrderColorSize[] {
  *
  * 数据是「挂载时读一次 value、之后只出不进」：
  * 组件内部的 rows/sizes 是唯一真相，不再监听外部回传的 value。
- * 因此父组件必须在数据就位之后才挂载它（见 DayangEdit 的 `dataReady`）——
+ * 因此父组件必须在数据就位之后才挂载它（见 DyOrderEdit 的 `dataReady`）——
  * 这也是为什么这里没有 useEffect，也不需要判断「这个值是不是我自己发出去的」。
+ *
+ * 唯一的例外是命令式 API（`ColorSizeMatrixApi`）：界面桥的写入**必须**落到这份
+ * 内部 state 上，否则屏幕上不会变。所有 API 都走 `commit`，与用户手动改格子同一条路。
  */
-export const ColorSizeMatrix: React.FC<Props> = ({value, onChange, disabled}) => {
+export const ColorSizeMatrix = React.forwardRef<ColorSizeMatrixApi, Props>(function ColorSizeMatrix(
+    {value, onChange, disabled},
+    ref,
+) {
     const [matrix, setMatrix] = useState<Matrix>(() => fromRows(value));
     const {rows, sizes} = matrix;
     const keySeed = useRef(rows.length);
@@ -120,6 +154,85 @@ export const ColorSizeMatrix: React.FC<Props> = ({value, onChange, disabled}) =>
         setMatrix(next);
         onChange?.(toRows(next.rows, next.sizes));
     }, [onChange]);
+
+    /**
+     * 写一格。
+     *
+     * 补列时给已有行把这个新列的键补 0：GridTable 的列是按 `sizes` 生成的，
+     * 行里缺这个键会渲染成空白而不是 0，看起来像「这一格坏了」。
+     */
+    const setCell = useCallback((color: string, size: string, qty: number) => {
+        const colorName = String(color ?? '');
+        const sizeName = String(size ?? '');
+        // 空颜色 / 空尺码的格子不进数据（旧系统同样口径：没有颜色名的行提交上去后端也认不出）
+        if (!colorName || !sizeName) return;
+
+        const nextSizes = sizes.includes(sizeName) ? sizes : [...sizes, sizeName];
+        const sizeIndex = nextSizes.indexOf(sizeName);
+        const field = sizeField(sizeIndex);
+        const amount = Number.isFinite(qty) ? qty : 0;
+
+        const existingIndex = rows.findIndex((row) => String(row.Color ?? '') === colorName);
+        if (existingIndex >= 0) {
+            commit({
+                rows: rows.map((row, index) => {
+                    if (index === existingIndex) return {...row, [field]: amount};
+                    return row[field] === undefined ? {...row, [field]: 0} : row;
+                }),
+                sizes: nextSizes,
+            });
+            return;
+        }
+
+        keySeed.current += 1;
+        const row: MatrixRow = {__key: `r${keySeed.current}`, Color: colorName};
+        nextSizes.forEach((_size, index) => {
+            row[sizeField(index)] = index === sizeIndex ? amount : 0;
+        });
+        commit({
+            rows: [
+                ...rows.map((item) => (item[field] === undefined ? {...item, [field]: 0} : item)),
+                row,
+            ],
+            sizes: nextSizes,
+        });
+    }, [rows, sizes, commit]);
+
+    const renameColor = useCallback((color: string, nextColor: string): boolean => {
+        const from = String(color ?? '');
+        const to = String(nextColor ?? '').trim();
+        if (!from || !to) return false;
+        const index = rows.findIndex((row) => String(row.Color ?? '') === from);
+        if (index < 0) return false;
+        // 两个颜色行同名就等于把两行合成一行 —— 后端按 颜色+尺码 去重，数量会被合并
+        if (from !== to && rows.some((row) => String(row.Color ?? '') === to)) return false;
+        commit({rows: rows.map((row, i) => (i === index ? {...row, Color: to} : row)), sizes});
+        return true;
+    }, [rows, sizes, commit]);
+
+    const renameSize = useCallback((size: string, nextSize: string): boolean => {
+        const from = String(size ?? '');
+        const to = String(nextSize ?? '').trim();
+        if (!from || !to) return false;
+        const index = sizes.indexOf(from);
+        if (index < 0) return false;
+        if (from !== to && sizes.includes(to)) return false;
+        commit({rows, sizes: sizes.map((name, i) => (i === index ? to : name))});
+        return true;
+    }, [rows, sizes, commit]);
+
+    useImperativeHandle(ref, () => ({
+        getCells: () => toRows(rows, sizes).map((item) => ({
+            Color: String(item.Color ?? ''),
+            Size: String(item.Size ?? ''),
+            Qty: Number(item.Qty) || 0,
+        })),
+        getColors: () => rows.map((row) => String(row.Color ?? '')),
+        getSizes: () => [...sizes],
+        setCell,
+        renameColor,
+        renameSize,
+    }), [rows, sizes, setCell, renameColor, renameSize]);
 
     const addSize = useCallback(() => {
         commit({rows, sizes: [...sizes, '']});
@@ -318,4 +431,4 @@ export const ColorSizeMatrix: React.FC<Props> = ({value, onChange, disabled}) =>
             </div>
         </div>
     );
-};
+});

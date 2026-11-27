@@ -10,20 +10,20 @@ import {FilterTable, type FilterTableApi, type GridTableSelectedRowChangeInfo} f
 import {PageBreadcrumb} from '@/components/PageBreadcrumb';
 import {useUIBridgeHost} from '@/pages/agent/ui-bridge';
 import type {ViewPageProps} from '@/pages/types';
-import {fetchEmployeeGroups} from '@/services/employee';
 import type {EmployeeOption, EmployeeRole} from '@/services/employee';
+import {fetchEmployeeGroups} from '@/services/employee';
 import {buildDefaultQuery, hasRole, ROLE_ID, sumQty} from '@/services/dyOrder';
 import {useAuth} from '@/store/auth-context';
 import {useReloadOnTabActivate} from '@/store/tab-active-context';
 import {useTabs} from '@/store/tabs';
 import {formatDate, now, toDayjs} from '@/utils';
-import {createDayangBridge, type DayangBridgeContext} from './bridged';
+import {createDyOrderBridge, type DyOrderBridgeContext} from './bridged';
 import {COLUMNS} from './columns';
-import {useDayangCommands} from './command';
+import {useDyOrderCommands} from './command';
 import type {DyOrderListCommandContext} from './command/types';
 import {DyOrderDetailPage} from './models/detail/DyOrderDetailPage.tsx';
 import {DyOrderDialogHost} from './models/dialogs/DyOrderDialogHost';
-import {useDayangDialogState} from './models/dialogs/useDayangDialogState';
+import {useDyOrderDialogState} from './models/dialogs/useDyOrderDialogState.ts';
 import type {DyOrderDialogKind, SearchValues} from './types';
 import type {DyOrderList, DySimpleType} from "@/api/schemas/plm/dyOrder.ts";
 
@@ -69,7 +69,7 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
      * 弹窗状态（表单 + 12 个单行弹窗）：和详情页签共用同一套 hook 与 Host，
      * JSX 只写一份，见 `models/dialogs/`。
      */
-    const dialogs = useDayangDialogState();
+    const dialogs = useDyOrderDialogState();
 
     const initialRange = useMemo<[Dayjs?, Dayjs?]>(
         () => [toDayjs(query.StartDate), toDayjs(query.EndDate)],
@@ -213,9 +213,32 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
         }),
         [message, modal, activeRow, getSelectedRows, rows, userInfo, loadData, dialogs.openForm, openDialog],
     );
-    const commands = useDayangCommands(commandContext);
+    const commands = useDyOrderCommands(commandContext);
 
-    const bridgeContext = useMemo<DayangBridgeContext>(
+    /**
+     * 等「最后点选的那一行」落回 state（界面桥选中行之后用）。
+     *
+     * 表格的选中立刻生效，但命令的 disabled 读的是 `activeRow` state —— 那要等下一帧。
+     * 这里轮询 ref（`handleSelectedChange` 里同步写），命中就返回，超时就如实说没等到，
+     * 免得回执里的可用命令清单还是上一版的。
+     */
+    const waitForActiveRow = useCallback((rowId: string): Promise<boolean> => new Promise((resolve) => {
+        const deadline = Date.now() + 300;
+        const tick = () => {
+            if (activeRowRef.current?.DyOrderID === rowId) {
+                resolve(true);
+                return;
+            }
+            if (Date.now() >= deadline) {
+                resolve(false);
+                return;
+            }
+            setTimeout(tick, 16);
+        };
+        tick();
+    }), []);
+
+    const bridgeContext = useMemo<DyOrderBridgeContext>(
         () => ({
             view,
             query,
@@ -223,9 +246,24 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
             activeRow,
             columns: COLUMNS,
             readTable: () => tableRef.current,
+            simpleTypes,
+            dyUsers: dyUsers.map((item) => item.employee),
+            tdOptions: tdCandidates.map((item) => ({
+                employeeNo: item.employeeNo,
+                employee: item.employee,
+            })),
+            hideUnaudited,
+            openDetail,
+            waitSelected: waitForActiveRow,
             applyQuery: async (next) => {
-                // 回写查询条：桥改的是 state，Form 的 store 不知道，
-                // 不回写的话用户一按「查询」就把桥的改动覆盖回去了
+                /*
+                 * 回写查询条：桥改的是 state，Form 的 store 不知道，
+                 * 不回写的话用户一按「查询」就把桥的改动覆盖回去了。
+                 *
+                 * **每个查询字段都要回写**：漏一个就出现「桥说筛了打样师、界面上下拉还是空的」，
+                 * 而下一次点查询恰好会把这个条件弄丢。字段名与 Form.Item 的 name 一一对应
+                 * （见页面下方的 `<Form>`）。
+                 */
                 form.setFieldsValue({
                     dateRange: [
                         toDayjs(next.StartDate) ?? now().add(-7, 'day'),
@@ -233,14 +271,22 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
                     ],
                     styleCode: next.StyleCode,
                     ywy: next.Ywy,
+                    dyUser: next.DyUser,
+                    td: next.TD,
+                    simpleTypeID: next.SimpleTypeID,
                     orderCode: next.OrderCode,
+                    // 角色 71 的界面上没有这个勾选，写进 store 也不会被 onFinish 读到
+                    ...(hideUnaudited ? {} : {unaudited: next.AuditStatus === 1}),
                 });
                 setQuery({...next});
             },
         }),
-        [view, query, commands, activeRow, form],
+        [
+            view, query, commands, activeRow, form,
+            simpleTypes, dyUsers, tdCandidates, hideUnaudited, openDetail, waitForActiveRow,
+        ],
     );
-    const bridge = useMemo(() => createDayangBridge(() => bridgeContext), [bridgeContext]);
+    const bridge = useMemo(() => createDyOrderBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);
 
     /** 弹窗保存成功后统一：关窗 + 刷新列表（状态列要立刻变） */
@@ -355,6 +401,7 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
                 />
             </div>
             <DyOrderDialogHost
+                view={view}
                 dialogs={dialogs}
                 simpleTypes={simpleTypes}
                 productTypes={productTypes}

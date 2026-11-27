@@ -12,11 +12,18 @@ import {QuotationModal} from './QuotationModal';
 import {TDQualityModal} from './TDQualityModal.tsx';
 import {WorkPriceModal} from './WorkPriceModal';
 import {DyOrderEdit} from '../form/DyOrderEdit.tsx';
-import type {DayangDialogState} from './useDayangDialogState';
+import type {DyOrderDialogState} from './useDyOrderDialogState.ts';
 
 type Props = {
+    /**
+     * 本页签的完整 View。
+     *
+     * 列表与详情是两个页面实例（各自的页签），弹窗桥按 view 索引 —— 传错的话
+     * 弹窗的快照会挂到另一个页签上，agent 看到的当前页与实际不符。
+     */
+    view: string;
     /** `useDayangDialogState()` 的返回值：状态与开关都在里面 */
-    dialogs: DayangDialogState;
+    dialogs: DyOrderDialogState;
     simpleTypes?: DySimpleType[];
     productTypes?: string[];
     /** 单行弹窗保存成功：页面负责关窗 + 重拉数据 */
@@ -35,12 +42,13 @@ type Props = {
  * 详情页按当前这张单。
  */
 export const DyOrderDialogHost: React.FC<Props> = ({
-    dialogs,
-    simpleTypes,
-    productTypes,
-    onDialogSaved,
-    onFormSaved,
-}) => {
+                                                       view,
+                                                       dialogs,
+                                                       simpleTypes,
+                                                       productTypes,
+                                                       onDialogSaved,
+                                                       onFormSaved,
+                                                   }) => {
     const {dialogKind, dialogRow, dialogRows, closeDialog} = dialogs;
 
     /** 四个设置型弹窗共用一个组件，这里把 kind 收窄成它认的类型 */
@@ -52,6 +60,7 @@ export const DyOrderDialogHost: React.FC<Props> = ({
     return (
         <>
             <DyOrderEdit
+                view={view}
                 open={dialogs.formOpen}
                 mode={dialogs.formMode}
                 row={dialogs.formMode === 'add' ? null : dialogs.formRow}

@@ -15,7 +15,7 @@ import {useDyOrderDetailCommands} from '../../command/detail';
 import type {DyOrderDetailCommandContext} from '../../command/detailTypes';
 import type {DyOrderDialogKind} from '../../types';
 import {DyOrderDialogHost} from '../dialogs/DyOrderDialogHost';
-import {useDayangDialogState} from '../dialogs/useDayangDialogState';
+import {useDyOrderDialogState} from '../dialogs/useDyOrderDialogState.ts';
 import {createDyOrderDetailBridge, type DyOrderDetailBridgeContext} from './detailBridge';
 import {DyOrderInfoMain} from './DyOrderInfoMain.tsx';
 import {DyOrderInfoSide} from './DyOrderInfoSide.tsx';
@@ -49,7 +49,7 @@ export const DyOrderDetailPage: React.FC<ViewPageProps> = ({view, trail, params}
     const listView = useMemo(() => resolveViewPath(view) ?? view, [view]);
 
     const data = useDyOrderDetail(dyOrderID);
-    const dialogs = useDayangDialogState();
+    const dialogs = useDyOrderDialogState();
     const [simpleTypes, setSimpleTypes] = useState<DySimpleType[]>([]);
 
     /* 切回详情页签时重拉：列表页签上也可能改过这张单 */
@@ -223,6 +223,7 @@ export const DyOrderDetailPage: React.FC<ViewPageProps> = ({view, trail, params}
                 </div>
             </div>
             <DyOrderDialogHost
+                view={view}
                 dialogs={dialogs}
                 simpleTypes={simpleTypes}
                 productTypes={productTypes}

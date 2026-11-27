@@ -8,7 +8,8 @@ export type DyOrderFormValues = {
     StyleCode: string;
     ProductName: string;
     SimpleTypeID: string;
-    YPLevel?: number;
+    /** 下拉值是字符串（'1' 常规款 / '2' 精品款），与界面上 Select 的 option value 一致 */
+    YPLevel?: string;
     WorkPlace?: string;
     ProductType?: string;
     OrderCode?: string;

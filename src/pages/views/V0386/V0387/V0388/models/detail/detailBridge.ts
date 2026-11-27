@@ -2,7 +2,7 @@ import type {CommandItem} from '@/components/CommandBar';
 import type {UIColumn, UIGuide, UISnapshotData} from '@/pages/agent/protocol';
 import type {UIBridgeHandler, UIBridgeHost} from '@/pages/agent/ui-bridge';
 import type {DyOrderCheckData, DyOrderErrData, DyOrderInfo} from '@/api/schemas/plm/dyOrder.ts';
-import {flattenCommands} from '../../bridged';
+import {flattenCommands} from '../../command/flatten';
 
 /**
  * 打样单「详情页签」的界面桥。

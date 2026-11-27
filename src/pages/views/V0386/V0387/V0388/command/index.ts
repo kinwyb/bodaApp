@@ -63,6 +63,6 @@ const DYORDERLIST_COMMANDS: DyOrderListCommandFactory[] = [
     urgentCommand,
 ];
 
-export function useDayangCommands(context: DyOrderListCommandContext): CommandItem[] {
+export function useDyOrderCommands(context: DyOrderListCommandContext): CommandItem[] {
     return useCommands(context, DYORDERLIST_COMMANDS);
 }

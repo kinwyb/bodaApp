@@ -1,4 +1,4 @@
-import React, {useCallback, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useImperativeHandle, useMemo, useRef, useState} from 'react';
 import {Button} from 'antd';
 import {PlusOutlined} from '@ant-design/icons';
 import {
@@ -79,6 +79,34 @@ const COLUMNS: AppColumnDef[] = [
     {field: 'ExtendVal1', title: '备注', width: 360},
 ];
 
+/** 一行辅料（不含内部的 __key）：界面桥读写的形状 */
+export type SewItemRow = {
+    rowId: string;
+    ItemType: string;
+    ItemColor: string;
+    ItemVendor: string;
+    ExtendVal1: string;
+};
+
+/**
+ * 命令式 API：界面桥用它读写这张辅料表。
+ *
+ * 为什么必须走这里：组件内部 state 是唯一真相（末尾自动补空行、`__key` 也是内部来的），
+ * 父组件往 Form 里写 `SewItems` 只会改提交值、屏幕上一点都不动。
+ *
+ * `rowId` 就是内部的 `__key`，只在本表内有效；保存时按 `toRows` 过滤掉空行与 `__key`。
+ */
+export type SewItemsTableApi = {
+    /** 有内容的行（末尾那行待输入的空行不在里面 —— 它不算一条辅料） */
+    getRows: () => SewItemRow[];
+    /** 改一行的若干格；rowId 不存在返回 false */
+    updateRow: (rowId: string, patch: Partial<Omit<SewItemRow, 'rowId'>>) => boolean;
+    /** 插一行（afterRowId 之后；不给就插在最后一行有内容的后面），返回新行 rowId */
+    addRow: (values?: Partial<Omit<SewItemRow, 'rowId'>>, afterRowId?: string) => string;
+    /** 删一行；rowId 不存在返回 false */
+    removeRow: (rowId: string) => boolean;
+};
+
 /**
  * 缝制辅料表（类别 / 颜色 / 指定供应商 / 备注）。
  *
@@ -87,9 +115,15 @@ const COLUMNS: AppColumnDef[] = [
  * 所以「新增辅料」按钮只是给「想提前多加几行」的人准备的。
  *
  * 数据是「挂载时读一次 value、之后只出不进」，父组件必须等数据就位后
- * 才挂载它（见 DayangEdit 的 `dataReady`）。
+ * 才挂载它（见 DyOrderEdit 的 `dataReady`）。
+ *
+ * 命令式 API 是唯一的例外：界面桥的写入必须落到这份内部 state 上，
+ * 所有 API 都走 `commit`，与用户手动改格子同一条路。
  */
-export const SewItemsTable: React.FC<Props> = ({value, onChange, disabled}) => {
+export const SewItemsTable = React.forwardRef<SewItemsTableApi, Props>(function SewItemsTable(
+    {value, onChange, disabled},
+    ref,
+) {
     const keySeed = useRef((value ?? []).length);
 
     const blankRow = useCallback((): SewRow => {
@@ -120,7 +154,7 @@ export const SewItemsTable: React.FC<Props> = ({value, onChange, disabled}) => {
         onChange?.(toRows(next));
     }, [onChange]);
 
-    const addRow = useCallback(() => {
+    const addBlankRow = useCallback(() => {
         commit([...rows, blankRow()]);
     }, [rows, commit, blankRow]);
 
@@ -137,7 +171,7 @@ export const SewItemsTable: React.FC<Props> = ({value, onChange, disabled}) => {
         commit(next);
     }, [rows, commit]);
 
-    const removeRow = useCallback((index: number) => {
+    const removeRowAt = useCallback((index: number) => {
         // 删完要补回末尾空白行，否则没有可点的格子继续输入
         commit(ensureTail(rows.filter((_, i) => i !== index)));
     }, [rows, commit, ensureTail]);
@@ -150,6 +184,69 @@ export const SewItemsTable: React.FC<Props> = ({value, onChange, disabled}) => {
         // 改的是最后一行且已有内容 → 补一行空白给它继续填；改中间行不动末尾
         commit(index === nextRows.length - 1 ? ensureTail(nextRows) : nextRows);
     }, [rows, commit, ensureTail]);
+
+    /** 把外部给的值收敛成这一行的四列（字符串）；不认识的键直接丢掉，别让 `__key` 被覆盖 */
+    const toRowPatch = (patch: Partial<Omit<SewItemRow, 'rowId'>>): Partial<SewRow> => {
+        const picked: Partial<SewRow> = {};
+        FIELDS.forEach((field) => {
+            if (patch[field] === undefined) return;
+            picked[field] = String(patch[field] ?? '');
+        });
+        return picked;
+    };
+
+    const api: SewItemsTableApi = {
+        getRows: () => rows
+            .filter((row) => !isBlank(row))
+            .map((row) => ({
+                rowId: row.__key,
+                ItemType: row.ItemType,
+                ItemColor: row.ItemColor,
+                ItemVendor: row.ItemVendor,
+                ExtendVal1: row.ExtendVal1,
+            })),
+        updateRow: (rowId, patch) => {
+            const index = rows.findIndex((row) => row.__key === rowId);
+            if (index < 0) return false;
+            const nextRows = rows.map((row, i) => (i === index ? {...row, ...toRowPatch(patch)} : row));
+            // 与手动改格子同一条判据：改的是最后一行（待输入的空行）就补一行给它继续填
+            commit(index === nextRows.length - 1 ? ensureTail(nextRows) : nextRows);
+            return true;
+        },
+        addRow: (values, afterRowId) => {
+            keySeed.current += 1;
+            const row: SewRow = {
+                __key: `s${keySeed.current}`,
+                ItemType: '',
+                ItemColor: '',
+                ItemVendor: '',
+                ExtendVal1: '',
+                ...toRowPatch(values ?? {}),
+            } as SewRow;
+            const next = [...rows];
+            const anchor = afterRowId ? next.findIndex((item) => item.__key === afterRowId) : -1;
+            if (anchor >= 0) {
+                next.splice(anchor + 1, 0, row);
+            } else {
+                // 不给插入点就接在最后一行有内容的后面（末尾那行是待输入的空行，不算明细）
+                let lastFilled = -1;
+                next.forEach((item, index) => {
+                    if (!isBlank(item)) lastFilled = index;
+                });
+                next.splice(lastFilled + 1, 0, row);
+            }
+            commit(ensureTail(next));
+            return row.__key;
+        },
+        removeRow: (rowId) => {
+            if (!rows.some((row) => row.__key === rowId)) return false;
+            commit(ensureTail(rows.filter((row) => row.__key !== rowId)));
+            return true;
+        },
+    };
+    // 依赖 rows / commit / ensureTail 的都是新对象，所以每次渲染重建即可；
+    // 不放进 useMemo：桥每次调用时读到的必须是当前这一帧的行
+    useImperativeHandle(ref, () => api);
 
     const editableFields = useMemo(() => {
         if (disabled) return undefined;
@@ -176,15 +273,15 @@ export const SewItemsTable: React.FC<Props> = ({value, onChange, disabled}) => {
             if (!Number.isInteger(index) || index < 0) return;
             if (info.menuKey === 'copyRow') copyRow(index);
             else if (info.menuKey === 'insertRow') insertRowAfter(index);
-            else if (info.menuKey === 'deleteRow') removeRow(index);
+            else if (info.menuKey === 'deleteRow') removeRowAt(index);
         },
-    }), [disabled, copyRow, insertRowAfter, removeRow]);
+    }), [disabled, copyRow, insertRowAfter, removeRowAt]);
 
     return (
         <div>
             {!disabled && (
                 <div style={{marginBottom: 8}}>
-                    <Button size="small" icon={<PlusOutlined/>} onClick={addRow}>新增辅料</Button>
+                    <Button size="small" icon={<PlusOutlined/>} onClick={addBlankRow}>新增辅料</Button>
                 </div>
             )}
             {/*
@@ -210,4 +307,4 @@ export const SewItemsTable: React.FC<Props> = ({value, onChange, disabled}) => {
             </div>
         </div>
     );
-};
+});
