@@ -386,7 +386,7 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
                     columns={COLUMNS}
                     records={rows}
                     rowKey="DyOrderID"
-                    frozenColCount={4}
+                    frozenColCount={0}
                     multiSelect={true}
                     summary={summary}
                     loading={loading}

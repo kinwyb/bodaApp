@@ -18,8 +18,8 @@ const checkTagMap: Record<string, ColumnTagItemLike> = {
  * 这类短列挤出屏幕。
  */
 export const COLUMNS: AppColumnDef[] = [
-    {field: 'CreateTime', title: '创建日期', width: 100, dataType: 'date', sortable: true, filterType: 'date'},
-    {field: 'SubmitTime', title: '发布日期', width: 100, dataType: 'date', sortable: true},
+    {field: 'CreateTime', title: '创建日期', width: 130, dataType: 'datetime', sortable: true, filterType: 'date'},
+    {field: 'SubmitTime', title: '发布日期', width: 130, dataType: 'datetime', sortable: true},
     {field: 'DyBillCode', title: '单据编号', width: 90},
     {
         field: 'Status',

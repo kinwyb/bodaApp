@@ -22,10 +22,36 @@ export interface EmployeeRecord {
   [key: string]: unknown;
 }
 
+/**
+ * 某员工已分派的部门（打样单「分配权限」弹窗的右侧列表）。
+ *
+ * 与 `configApi.departments` 不同：那个是全公司部门树，这个是**某个员工**名下的。
+ * 节点形状沿用部门树的 `{ID, Name, ParentID}`，但实测是**平铺**的一层，没有 Children。
+ */
+export type EmployeeDepartment = {
+  ID: string;
+  Name: string;
+  ParentID?: string;
+  [key: string]: unknown;
+};
+
 export const employeeApi = {
   /**
    * 员工列表。
    * ⚠️ 实测后端忽略 page / pageSize，一次返回全量（2 万条量级），别在高频路径上直接调。
    */
   list: (query: EmployeeQuery = {}) => http.get<EmployeeRecord[]>('/employee', query),
+
+  /** 查某员工已分派的部门。旧站 `s["s"]({employeeNo})`，POST + query */
+  departs: (employeeNo: string) =>
+    http.post<EmployeeDepartment[]>('/applyEmployee/departs', undefined, {params: {employeeNo}}),
+
+  /**
+   * 给某员工分派 / 取消一个部门。旧站 `s["t"]({departmentID, isUse, employeeNo})`。
+   * 旧站是逐条提交（一个部门一个请求），最后一条成功才提示并关窗。
+   */
+  changeDepartment: (departmentID: string, isUse: 1 | 0, employeeNo: string) =>
+    http.post<unknown>('/employee/departmentChange', undefined, {
+      params: {departmentID, isUse, employeeNo},
+    }),
 };

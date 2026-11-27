@@ -37,7 +37,7 @@ export type {
     YupaiOrderGroupQuery,
 } from './modules/yupai.ts';
 export {employeeApi} from './modules/employee';
-export type {EmployeeQuery, EmployeeRecord} from './modules/employee';
+export type {EmployeeDepartment, EmployeeQuery, EmployeeRecord} from './modules/employee';
 export {loginApi} from './modules/login';
 export type {UserInfo, LoginParams} from './modules/login';
 export {sqlApi, S, N, B, OpS, OpN, OpB} from './modules/sql';

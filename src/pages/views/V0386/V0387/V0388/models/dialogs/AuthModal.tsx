@@ -1,86 +1,130 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {App, Modal, Select, Spin} from 'antd';
-import type {EmployeeRecord} from '@/api';
-import {dyOrderFlowApi} from '@/api';
+import {LeftOutlined, RightOutlined, SafetyCertificateOutlined, SearchOutlined} from '@ant-design/icons';
+import type {TransferProps} from 'antd';
+import {App, Button, Input, Modal, Space, Spin, Transfer, Typography} from 'antd';
+import type {EmployeeDepartment} from '@/api';
+import {configApi, employeeApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
-import {fetchAllEmployees} from '@/services/employee';
 import type {DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
 type Props = {
     open: boolean;
+    /** 权限设置与具体单据无关，这里只用来占住弹窗宿主的参数位 */
     row: DyOrderList | null;
     onClose: () => void;
     onSaved: () => void;
 };
 
+type DepartmentNode = {
+    ID?: string | null;
+    Name?: string | null;
+    Children?: DepartmentNode[] | null;
+};
+
+type DeptItem = { key: string; title: string; disabled: boolean };
+
+/** 穿梭按钮：antd 默认 small(24px) 太小，这里换成 40px；Transfer 会 clone 并接管 disabled/onClick */
+const TRANSFER_ACTIONS: React.ReactNode[] = [
+    <Button key="right" type="primary" icon={<RightOutlined/>} style={{width: 40, height: 40, fontSize: 16}}/>,
+    <Button key="left" type="primary" icon={<LeftOutlined/>} style={{width: 40, height: 40, fontSize: 16}}/>,
+];
+
+/** 部门树拍平：Transfer 只认一层，旧站也是递归摊平后塞进 el-transfer 的 */
+function flattenDepartments(nodes: DepartmentNode[] | null | undefined): DeptItem[] {
+    const result: DeptItem[] = [];
+    const walk = (list: DepartmentNode[]) => {
+        list.forEach((node) => {
+            const key = String(node.ID ?? '');
+            if (!key) return;
+            result.push({key, title: String(node.Name ?? ''), disabled: false});
+            if (node.Children?.length) walk(node.Children);
+        });
+    };
+    walk(nodes ?? []);
+    return result;
+}
+
 /**
- * 分配权限（哪些人能看/改这张单）。
+ * 分配权限（旧站「权限设置」，只有超管能打开）。
  *
- * 只有超管能打开。旧界面是「部门 + 工号」两级穿梭，这里简化为按部门分组的员工多选：
- * 结果一样（一组工号），但少一层交互。
+ * ⚠️ 这里的权限不是「谁能看这张单」，而是**给某个员工分配可访问的部门** ——
+ * 旧站入口虽然挂在打样单页上，但它操作的是全局的员工-部门授权，与当前单据无关。
  *
- * ⚠️ 旧系统保存时**只增不删**（取消勾选不会移除已授权的记录），这里按「整表覆盖」提交，
- * 语义更符合用户在界面上看到的结果。如果后端只支持追加，需要回退成差量提交。
+ * 旧站行为 1:1：
+ * 1. 打开弹窗拉全公司部门树（`/department?isAll=1`），递归拍平到左侧「未分部门」；
+ * 2. 输入员工号回车 → 查该员工已分部门（`/applyEmployee/departs`），放到右侧「已分部门」；
+ * 3. 点确定 → 对右侧每个部门逐条 POST `/employee/departmentChange`（isUse=1），
+ *    全部成功后提示并关窗。**旧站只增不删**（移出的部门不会发 isUse=0）。
  */
-export const AuthModal: React.FC<Props> = ({open, row, onClose, onSaved}) => {
+export const AuthModal: React.FC<Props> = ({open, row: _row, onClose, onSaved}) => {
     const {message} = App.useApp();
-    const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
-    const [selected, setSelected] = useState<string[]>([]);
-    const [loading, setLoading] = useState(false);
+    const [employeeNo, setEmployeeNo] = useState('');
+    const [departments, setDepartments] = useState<DeptItem[]>([]);
+    const [targetKeys, setTargetKeys] = useState<string[]>([]);
+    /** 弹窗 destroyOnHidden，每次打开都是全新挂载，首帧就是加载中 */
+    const [loading, setLoading] = useState(true);
+    const [querying, setQuerying] = useState(false);
     const [saving, setSaving] = useState(false);
 
+    // 打开时只拉部门树；员工号与已选部门都是会话内的输入，不预填
     useEffect(() => {
-        if (!open || !row) return;
-        setLoading(true);
+        if (!open) return;
         (async () => {
             try {
-                const [emps, granted] = await Promise.all([
-                    // 权限分配要看全量在职员工（不分岗位），同样走服务层缓存
-                    fetchAllEmployees(),
-                    dyOrderFlowApi.powerQuery(row.DyOrderID),
-                ]);
-                setEmployees(emps);
-                const data = granted.data as unknown;
-                // 后端可能给工号数组，也可能给对象数组；两种都兜住
-                if (Array.isArray(data)) {
-                    setSelected(data.map((item) => (
-                        typeof item === 'string' ? item : String((item as { EmployeeNo?: string }).EmployeeNo ?? '')
-                    )).filter(Boolean));
-                } else {
-                    setSelected([]);
-                }
+                const res = await configApi.departments(1);
+                setDepartments(flattenDepartments(res.data as unknown as DepartmentNode[]));
             } catch (error) {
-                void message.error(ErrorMessage(error, '加载权限失败'));
+                void message.error(ErrorMessage(error, '加载部门失败'));
             } finally {
                 setLoading(false);
             }
         })();
-    }, [open, row, message]);
+    }, [open, message]);
 
-    /** 按部门分组，避免几千人的平铺下拉 */
-    const options = useMemo(() => {
-        const groups = new Map<string, EmployeeRecord[]>();
-        employees.forEach((item) => {
-            const key = item.Department || '未分部门';
-            const list = groups.get(key) ?? [];
-            list.push(item);
-            groups.set(key, list);
-        });
-        return [...groups.entries()].map(([department, list]) => ({
-            label: department,
-            options: list.map((item) => ({
-                label: `${item.Employee}（${item.EmployeeNo}）`,
-                value: item.EmployeeNo,
-            })),
-        }));
-    }, [employees]);
+    /** 员工号回车：查已分部门，回填到右侧 */
+    const queryAuth = async () => {
+        const no = employeeNo.trim();
+        if (!no) {
+            message.warning('请输入员工号');
+            return;
+        }
+        setQuerying(true);
+        try {
+            const res = await employeeApi.departs(no);
+            const rows = (res.data ?? []) as EmployeeDepartment[];
+            // 旧站直接把返回的 data 塞进 transfer 的 v-model，形状是部门对象数组；
+            // 这里统一取 ID，兼容后端偶尔只回字符串数组的情况。
+            setTargetKeys(rows.map((item) => (
+                typeof item === 'string' ? item : String(item.ID ?? '')
+            )).filter(Boolean));
+        } catch (error) {
+            void message.error(ErrorMessage(error, '查询权限失败'));
+        } finally {
+            setQuerying(false);
+        }
+    };
+
+    const handleTransferChange: TransferProps<DeptItem>['onChange'] = (next) => {
+        setTargetKeys(next as string[]);
+    };
 
     const handleOk = async () => {
-        if (!row) return;
+        const no = employeeNo.trim();
+        if (!no) {
+            message.warning('请输入员工号');
+            return;
+        }
+        if (targetKeys.length === 0) {
+            message.warning('请至少选择一个部门');
+            return;
+        }
         setSaving(true);
         try {
-            await dyOrderFlowApi.powerSave({dyOrderID: row.DyOrderID, employeeNos: selected});
-            void message.success('设置成功');
+            // 旧站逐条提交，最后一条成功才提示并关窗
+            for (const departmentID of targetKeys) {
+                await employeeApi.changeDepartment(departmentID, 1, no);
+            }
+            message.success('设置成功');
             onSaved();
         } catch (error) {
             void message.error(ErrorMessage(error, '设置失败'));
@@ -89,35 +133,63 @@ export const AuthModal: React.FC<Props> = ({open, row, onClose, onSaved}) => {
         }
     };
 
+    const locale = useMemo<TransferProps<DeptItem>['locale']>(() => ({
+        itemUnit: '项',
+        itemsUnit: '项',
+        searchPlaceholder: '搜索部门',
+    }), []);
+
     return (
         <Modal
             open={open}
-            title="分配权限"
-            width={640}
+            title={<Space size={8}><SafetyCertificateOutlined/>分配权限</Space>}
+            width={744}
             destroyOnHidden
             confirmLoading={saving}
             onOk={() => void handleOk()}
             onCancel={onClose}
-            okText="保存"
-            cancelText="取消"
+            okText="确 定"
+            cancelText="取 消"
+            styles={{body: {paddingTop: 16}}}
         >
-            <Spin spinning={loading}>
-                <Select
-                    mode="multiple"
-                    style={{width: '100%'}}
-                    placeholder="选择可以查看这张单的员工"
-                    value={selected}
-                    options={options}
-                    showSearch={{
-                        optionFilterProp: 'label'
-                    }}
-                    onChange={(next) => setSelected(next)}
-                    maxTagCount="responsive"
-                />
-                <div style={{marginTop: 8, color: '#9ca3af', fontSize: 12}}>
-                    保存后以当前勾选为准（未勾选的会被移除）
-                </div>
-            </Spin>
+            <Space orientation="vertical" size={12} style={{width: '100%'}}>
+                <Space.Compact style={{width: '100%'}}>
+                    <Input
+                        addonBefore="员工号"
+                        placeholder="输入员工号查询已分部门"
+                        value={employeeNo}
+                        onChange={(event) => setEmployeeNo(event.target.value)}
+                        onPressEnter={() => void queryAuth()}
+                        allowClear
+                    />
+                    <Button
+                        type="primary"
+                        icon={<SearchOutlined/>}
+                        loading={querying}
+                        onClick={() => void queryAuth()}
+                    >
+                        查 询
+                    </Button>
+                </Space.Compact>
+                <Typography.Text type="secondary">
+                    查询后勾选左侧部门，通过中间箭头移入右侧；列表表头的复选框可全选或取消全选。
+                </Typography.Text>
+                {/* 表头复选框已经能全选/取消全选，selectionsIcon 传空节点去掉多余的下拉箭头 */}
+                <Spin spinning={loading}>
+                    <Transfer<DeptItem>
+                        dataSource={departments}
+                        titles={['未分部门', '已分部门']}
+                        targetKeys={targetKeys}
+                        onChange={handleTransferChange}
+                        render={(item) => item.title}
+                        showSearch
+                        locale={locale}
+                        actions={TRANSFER_ACTIONS}
+                        listStyle={{width: 320, height: 420}}
+                        selectionsIcon={<span style={{display: 'none'}}/>}
+                    />
+                </Spin>
+            </Space>
         </Modal>
     );
 };
