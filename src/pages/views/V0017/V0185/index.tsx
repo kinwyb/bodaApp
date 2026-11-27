@@ -267,13 +267,13 @@ const FunctionManagePage: React.FC<ViewPageProps> = ({view, trail}) => {
         if (!name) return {ok: false, message: t('功能名称不能为空')};
 
         const request: DesktopMenuSaveRequest = {
-            MenuCode: isAdd ? '' : toStringOrEmpty(parent.MenuCode),
-            ParentMenuCode: isAdd ? toStringOrEmpty(parent.MenuCode) : toStringOrEmpty(values.ParentMenuCode),
+            MenuCode: isAdd ? '' : toStringOrEmpty(target.MenuCode),
+            ParentMenuCode: isAdd ? toStringOrEmpty(target.MenuCode) : toStringOrEmpty(values.ParentMenuCode),
             MenuID: toNumberOrZero(values.MenuID),
             MenuName: name,
             Debug: toFlag(values.Debug),
             Release: toFlag(values.Release),
-            SortIndex: isAdd ? 0 : toNumberOrZero(parent.SortIndex),
+            SortIndex: isAdd ? 0 : toNumberOrZero(target.SortIndex),
             IsAction: toFlag(values.IsAction),
         };
 
