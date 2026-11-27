@@ -1,12 +1,12 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import {App, InputNumber, Modal, Space, Table} from 'antd';
-import type {DyOrderProduceWorkRow, DyOrderRow} from '@/api';
 import {dyOrderAuxApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
+import type {DyOrderList, DyOrderProduceWork} from "@/api/schemas/plm/dyOrder.ts";
 
 type Props = {
     open: boolean;
-    row: DyOrderRow | null;
+    row: DyOrderList | null;
     onClose: () => void;
     onSaved: () => void;
 };
@@ -19,7 +19,7 @@ type Props = {
  */
 export const WorkPriceModal: React.FC<Props> = ({open, row, onClose, onSaved}) => {
     const {message} = App.useApp();
-    const [rows, setRows] = useState<DyOrderProduceWorkRow[]>([]);
+    const [rows, setRows] = useState<DyOrderProduceWork[]>([]);
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
 
@@ -40,7 +40,7 @@ export const WorkPriceModal: React.FC<Props> = ({open, row, onClose, onSaved}) =
         if (open) void load();
     }, [open, load]);
 
-    const update = (index: number, patch: Partial<DyOrderProduceWorkRow>) => {
+    const update = (index: number, patch: Partial<DyOrderProduceWork>) => {
         setRows((previous) => previous.map((item, i) => (i === index ? {...item, ...patch} : item)));
     };
 
@@ -69,7 +69,7 @@ export const WorkPriceModal: React.FC<Props> = ({open, row, onClose, onSaved}) =
             okText="保存"
             cancelText="取消"
         >
-            <Table<DyOrderProduceWorkRow>
+            <Table<DyOrderProduceWork>
                 size="small"
                 bordered
                 loading={loading}

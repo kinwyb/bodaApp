@@ -1,19 +1,16 @@
 import React, {useState} from 'react';
 import {App, Button, Modal, Space, Upload} from 'antd';
 import {UploadOutlined} from '@ant-design/icons';
-import type {DyOrderRow} from '@/api';
-import {dyOrderAuxApi} from '@/api';
+import {dyOrderAuxApi, UPLOAD_URL} from '@/api';
 import {ErrorMessage, getToken} from '@/api/request';
-import {API_BASE_URL} from '@/utils/runtime-config';
+import type {DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
 type Props = {
     open: boolean;
-    row: DyOrderRow | null;
+    row: DyOrderList | null;
     onClose: () => void;
     onSaved: () => void;
 };
-
-const UPLOAD_URL = `${API_BASE_URL}/res/upload`;
 
 /**
  * 上传打样单附件（单个文件，覆盖旧附件）。
@@ -63,7 +60,7 @@ export const AttachModal: React.FC<Props> = ({open, row, onClose, onSaved}) => {
             cancelText="取消"
         >
             <div style={{marginBottom: 8}}>打样单附件</div>
-            <Space direction="vertical">
+            <Space orientation="vertical">
                 <Upload
                     name="file"
                     action={UPLOAD_URL}
@@ -74,7 +71,7 @@ export const AttachModal: React.FC<Props> = ({open, row, onClose, onSaved}) => {
                     onChange={(info) => {
                         setFileName(info.file.name);
                         if (info.file.status === 'done') {
-                            const response = info.file.response as {code?: number; data?: string} | undefined;
+                            const response = info.file.response as { code?: number; data?: string } | undefined;
                             if (response?.code === 0) setFileUrl(response.data ?? '');
                             else void message.error('上传失败');
                         }

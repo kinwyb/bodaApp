@@ -1,13 +1,13 @@
 import React, {useEffect, useState} from 'react';
 import {App, Input, Modal, Select, Table} from 'antd';
-import type {DyOrderErrRecord, DyOrderRow} from '@/api';
 import {dyOrderFlowApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
 import {QA_QUESTION_TYPES} from '../../constants';
+import type {DyOrderErrData, DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
 type Props = {
     open: boolean;
-    row: DyOrderRow | null;
+    row: DyOrderList | null;
     onClose: () => void;
     onSaved: () => void;
 };
@@ -29,7 +29,7 @@ type DraftRow = {
  * 不预置行的话，用户会漏填某一类，而这 5 类是固定口径 —— 少一行等于默认「没问题」，
  * 那是无声的错误。所以这里固定 5 行，不允许增删。
  */
-export const TdQualityModal: React.FC<Props> = ({open, row, onClose, onSaved}) => {
+export const TDQualityModal: React.FC<Props> = ({open, row, onClose, onSaved}) => {
     const {message} = App.useApp();
     const [rows, setRows] = useState<DraftRow[]>([]);
     const [saving, setSaving] = useState(false);
@@ -58,7 +58,7 @@ export const TdQualityModal: React.FC<Props> = ({open, row, onClose, onSaved}) =
         }
         setSaving(true);
         try {
-            const payload: DyOrderErrRecord[] = rows.map((item) => ({
+            const payload: DyOrderErrData[] = rows.map((item) => ({
                 DyOrderID: row.DyOrderID,
                 TDType: item.TDType,
                 TDPart: item.TDPart,

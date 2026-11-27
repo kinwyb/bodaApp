@@ -1,24 +1,24 @@
 import React from 'react';
 import {Timeline} from 'antd';
-import type {DyOrderCheckRecord, DyOrderDetail, DyOrderErrRecord} from '@/api';
 import {CHECK_STATUS_LABELS} from '../../constants';
 import {toDayText} from './detailMappers';
+import type {DyOrderCheckData, DyOrderErrData, DyOrderInfo} from "@/api/schemas/plm/dyOrder.ts";
 
 type Props = {
-    detail: DyOrderDetail;
+    detail: DyOrderInfo;
     /** 打样核板 / TD 确认 / 客户确认三张记录 */
-    checkRecords: DyOrderCheckRecord[];
+    checkRecords: DyOrderCheckData[];
     /** 异常（核板问题）记录 */
-    errorRecords: DyOrderErrRecord[];
+    errorRecords: DyOrderErrData[];
 };
 
 /** 一条记录：标题 + 时间 + 内容 */
-const LogRow: React.FC<{title: string; time?: string; user?: string; text?: string}> = ({
-    title,
-    time,
-    user,
-    text,
-}) => (
+const LogRow: React.FC<{ title: string; time?: string; user?: string; text?: string }> = ({
+                                                                                              title,
+                                                                                              time,
+                                                                                              user,
+                                                                                              text,
+                                                                                          }) => (
     <div className="dy-log-row">
         <div>{title}{time ? `　${toDayText(time)}` : ''}{user ? `　${user}` : ''}</div>
         {text ? <div style={{color: '#6b7280'}}>{text}</div> : null}
@@ -31,7 +31,7 @@ const LogRow: React.FC<{title: string; time?: string; user?: string; text?: stri
  * 这些内容**不进打印**（旧系统也一样，打印件只有单据正文），
  * 所以整块在 `@media print` 下被 `.dy-detail-side` 隐藏。
  */
-export const DetailSide: React.FC<Props> = ({detail, checkRecords, errorRecords}) => {
+export const DyOrderInfoSide: React.FC<Props> = ({detail, checkRecords, errorRecords}) => {
     const produceWork = detail.ProduceWork ?? [];
     const changeLogs = detail.CustomerMemoLogs ?? [];
     const boardRecords = checkRecords.filter((item) => Number(item.CheckType) === 1);

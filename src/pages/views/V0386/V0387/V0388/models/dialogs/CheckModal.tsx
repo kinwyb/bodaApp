@@ -1,15 +1,15 @@
 import React, {useEffect, useState} from 'react';
 import {App, Form, Input, Modal, Radio} from 'antd';
-import type {DyOrderRow} from '@/api';
 import {dyOrderFlowApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
 import {CHECK_TYPE} from '../../constants';
+import type {DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
 type Props = {
     open: boolean;
     /** 1 = 打样核板，3 = 客户确认品质 */
     checkType: typeof CHECK_TYPE.BOARD | typeof CHECK_TYPE.CUSTOMER;
-    row: DyOrderRow | null;
+    row: DyOrderList | null;
     onClose: () => void;
     onSaved: () => void;
 };
@@ -25,7 +25,7 @@ type Props = {
  */
 export const CheckModal: React.FC<Props> = ({open, checkType, row, onClose, onSaved}) => {
     const {message} = App.useApp();
-    const [form] = Form.useForm<{isPass: number; memo: string}>();
+    const [form] = Form.useForm<{ isPass: number; memo: string }>();
     const [saving, setSaving] = useState(false);
 
     useEffect(() => {

@@ -1,6 +1,7 @@
-import type {DyOrderQuery, DyOrderRow} from '@/api';
+import type {DyOrderQuery} from '@/api';
 import type {UserInfo} from '@/api/modules/login';
 import {formatDate, isDebugEnv, now} from '@/utils';
+import type {DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
 /**
  * 打样单的纯业务逻辑（不发请求、不碰 UI）。
@@ -101,5 +102,5 @@ export function splitEmployees(records: Array<Record<string, unknown>>): Employe
 
 /** 汇总行：只统计数量，其余列留空（旧表格的「总计」行） */
 export function sumQty(records: Array<Record<string, unknown>>): number {
-    return records.reduce((total, row) => total + (Number((row as DyOrderRow).Qty) || 0), 0);
+    return records.reduce((total, row) => total + (Number((row as DyOrderList).Qty) || 0), 0);
 }

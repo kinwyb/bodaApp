@@ -17,7 +17,7 @@ import {createDayangBridge, type DayangBridgeContext} from './bridged';
 import {COLUMNS} from './columns';
 import {useDayangCommands} from './command';
 import type {DayangCommandContext} from './command/types';
-import {DayangDetail} from './models/detail/DayangDetail';
+import {DyOrderInfoView} from './models/detail/DyOrderInfoView.tsx';
 import {AssignTdModal} from './models/dialogs/AssignTdModal';
 import {AttachModal} from './models/dialogs/AttachModal';
 import {AuthModal} from './models/dialogs/AuthModal';
@@ -26,7 +26,7 @@ import {DifficultyModal} from './models/dialogs/DifficultyModal';
 import {PlanDateModal} from './models/dialogs/PlanDateModal';
 import {QuotationModal} from './models/dialogs/QuotationModal';
 import {type SimpleSettingKind, SimpleSettingModal} from './models/dialogs/SimpleSettingModal';
-import {TdQualityModal} from './models/dialogs/TdQualityModal';
+import {TDQualityModal} from './models/dialogs/TDQualityModal.tsx';
 import {WorkPriceModal} from './models/dialogs/WorkPriceModal';
 import {DyOrderEdit} from './models/form/DyOrderEdit.tsx';
 import {CHECK_TYPE} from './constants';
@@ -68,7 +68,7 @@ const DyOrderPage: React.FC<ViewPageProps> = ({view, trail}) => {
      */
     const [mode, setMode] = useState<PageMode>('list');
     /** 详情看的是哪一单：打开那一刻固定，之后改选中不会让详情跟着跳 */
-    const [detailOrderId, setDetailOrderId] = useState('');
+    const [detailID, setDetailID] = useState('');
 
     /** 表单弹窗：三种模式共用一个弹窗，靠 formMode 区分 */
     const [formOpen, setFormOpen] = useState(false);
@@ -197,7 +197,7 @@ const DyOrderPage: React.FC<ViewPageProps> = ({view, trail}) => {
     /** 打开详情：命令 / 双击行共用一个入口 */
     const openDetail = useCallback((row: DyOrderList) => {
         if (!row.DyOrderID) return;
-        setDetailOrderId(row.DyOrderID);
+        setDetailID(row.DyOrderID);
         setMode('detail');
     }, []);
 
@@ -228,7 +228,7 @@ const DyOrderPage: React.FC<ViewPageProps> = ({view, trail}) => {
         () => ({
             view,
             mode,
-            detailOrderId,
+            detailOrderId: detailID,
             query,
             commands,
             activeRow,
@@ -249,7 +249,7 @@ const DyOrderPage: React.FC<ViewPageProps> = ({view, trail}) => {
                 setQuery({...next});
             },
         }),
-        [view, mode, detailOrderId, query, commands, activeRow, form],
+        [view, mode, detailID, query, commands, activeRow, form],
     );
     const bridge = useMemo(() => createDayangBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);
@@ -272,8 +272,8 @@ const DyOrderPage: React.FC<ViewPageProps> = ({view, trail}) => {
                 <PageBreadcrumb trail={trail}/>
                 <CommandBar view={view} items={commands}/>
                 {mode === 'detail' ? (
-                    <div style={{flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column'}}>
-                        <DayangDetail orderId={detailOrderId} onBack={backToList}/>
+                    <div style={{flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', marginTop: 10}}>
+                        <DyOrderInfoView dyOrderID={detailID} onBack={backToList}/>
                     </div>
                 ) : (
                     <>
@@ -424,7 +424,7 @@ const DyOrderPage: React.FC<ViewPageProps> = ({view, trail}) => {
                 onClose={() => setDialogKind(null)}
                 onSaved={handleDialogSaved}
             />
-            <TdQualityModal
+            <TDQualityModal
                 open={dialogKind === 'tdQuality'}
                 row={dialogRow}
                 onClose={() => setDialogKind(null)}

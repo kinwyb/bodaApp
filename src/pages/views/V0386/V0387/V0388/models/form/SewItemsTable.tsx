@@ -1,8 +1,13 @@
 import React, {useCallback, useMemo, useRef, useState} from 'react';
 import {Button} from 'antd';
 import {PlusOutlined} from '@ant-design/icons';
-import type {DyOrderSewItem} from '@/api';
-import {GridTable, type AppColumnDef, type GridTableCellValueChangeInfo, type GridTableMenuConfig} from '@/components/grid-table';
+import {
+    type AppColumnDef,
+    GridTable,
+    type GridTableCellValueChangeInfo,
+    type GridTableMenuConfig
+} from '@/components/grid-table';
+import type {DyOrderSewItem} from "@/api/schemas/plm/dyOrder.ts";
 
 type Props = {
     value?: DyOrderSewItem[];
@@ -19,6 +24,25 @@ type SewRow = {
 };
 
 const FIELDS = ['ItemType', 'ItemColor', 'ItemVendor', 'ExtendVal1'] as const;
+
+/**
+ * 行高 / 表头高。
+ *
+ * 显式传给 GridTable，**同时**用来算外层容器高度 —— 容器高度按行数算，
+ * 只有当这两个数和表格实际用的行高一致时，表格才会刚好铺满、不剩空白也不出滚动条。
+ * 别在这里凭感觉写「约 36」，GridTable 的默认值是 28 / 32。
+ */
+const ROW_HEIGHT = 28;
+const HEADER_HEIGHT = 32;
+
+/** 容器最高高度（再多就滚动） */
+const MAX_HEIGHT = 280;
+
+/** 按行数算容器高度，末尾留 2px 容差，避免差半像素就冒出纵向滚动条 */
+const heightFor = (rowCount: number) => Math.min(
+    MAX_HEIGHT,
+    HEADER_HEIGHT + Math.max(rowCount, 1) * ROW_HEIGHT + 2,
+);
 
 const isBlank = (row: SewRow) =>
     !row.ItemType && !row.ItemColor && !row.ItemVendor && !row.ExtendVal1;
@@ -163,8 +187,12 @@ export const SewItemsTable: React.FC<Props> = ({value, onChange, disabled}) => {
                     <Button size="small" icon={<PlusOutlined/>} onClick={addRow}>新增辅料</Button>
                 </div>
             )}
-            {/* 高度要留出表头（约 40）与一行（36），否则只有一行时表格会挤出滚动条 */}
-            <div style={{height: Math.min(280, 76 + Math.max(rows.length, 1) * 36)}}>
+            {/*
+             * 高度按行数算，必须和上面传下去的 rowHeight / headerRowHeight 用同一组常数：
+             * 之前这里按「表头 40 + 行 36」估算，比表格实际的 32 + 28 每行多出 8px，
+             * 行数一多就在表格下面拖出一大块空白（最大差 60px 以上）。
+             */}
+            <div style={{height: heightFor(rows.length)}}>
                 <GridTable
                     columns={COLUMNS}
                     records={rows as unknown as Array<Record<string, unknown>>}
@@ -172,6 +200,8 @@ export const SewItemsTable: React.FC<Props> = ({value, onChange, disabled}) => {
                     rowNumber={false}
                     frozenColCount={1}
                     autoFillWidth
+                    rowHeight={ROW_HEIGHT}
+                    headerRowHeight={HEADER_HEIGHT}
                     editCellTrigger="click"
                     editableFields={editableFields}
                     onCellValueChange={handleCellChange}

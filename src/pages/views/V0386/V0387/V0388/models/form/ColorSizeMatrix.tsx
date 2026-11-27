@@ -1,8 +1,13 @@
 import React, {useCallback, useMemo, useRef, useState} from 'react';
 import {Button, Input, Space} from 'antd';
 import {DeleteOutlined, PlusOutlined} from '@ant-design/icons';
-import type {DyOrderColorSize} from '@/api';
-import {GridTable, type AppColumnDef, type GridTableCellValueChangeInfo, type GridTableMenuConfig} from '@/components/grid-table';
+import {
+    type AppColumnDef,
+    GridTable,
+    type GridTableCellValueChangeInfo,
+    type GridTableMenuConfig
+} from '@/components/grid-table';
+import type {DyOrderColorSize} from "@/api/schemas/plm/dyOrder.ts";
 
 type Props = {
     value?: DyOrderColorSize[];
@@ -28,6 +33,28 @@ type Matrix = {
 };
 
 const sizeField = (index: number) => `s${index}`;
+
+/**
+ * 行高 / 表头高。
+ *
+ * 显式传给 GridTable，**同时**用来算外层容器高度 —— 只有这两者和表格实际行高一致，
+ * 表格才会刚好铺满容器，不多出一块空白、也不冒出滚动条。
+ * 别凭感觉写「约 36」，GridTable 的默认值是 28 / 32。
+ */
+const ROW_HEIGHT = 28;
+const HEADER_HEIGHT = 32;
+
+/** 容器最高高度（再多就滚动） */
+const MAX_HEIGHT = 320;
+
+/**
+ * 按行数算容器高度；末尾留 2px 容差，避免差半像素就冒出纵向滚动条。
+ *
+ * 没有颜色行时不算行高：这时表格要显示「暂无数据」，得留出画空态提示的高度。
+ */
+const heightFor = (rowCount: number) => (rowCount === 0
+    ? 120
+    : Math.min(MAX_HEIGHT, HEADER_HEIGHT + rowCount * ROW_HEIGHT + 2));
 
 /** 扁平行 → 行数据 + 尺码表（顺序按首次出现） */
 function fromRows(input: DyOrderColorSize[] | undefined): Matrix {
@@ -207,34 +234,6 @@ export const ColorSizeMatrix: React.FC<Props> = ({value, onChange, disabled}) =>
         <div>
             {!disabled && (
                 <div style={{display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 8}}>
-                    {/* 尺码：按钮钉在行首，输入框多了自己折行 */}
-                    <div style={{display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center'}}>
-                        <Button
-                            size="small"
-                            icon={<PlusOutlined/>}
-                            onClick={addSize}
-                            style={{flex: 'none'}}
-                        >
-                            增加尺码
-                        </Button>
-                        {sizes.map((size, index) => (
-                            <Space.Compact key={index}>
-                                <Input
-                                    size="small"
-                                    style={{width: 90}}
-                                    value={size}
-                                    placeholder={`尺码${index + 1}`}
-                                    onChange={(event) => setSizeName(index, event.target.value)}
-                                />
-                                <Button
-                                    size="small"
-                                    icon={<DeleteOutlined/>}
-                                    onClick={() => removeSize(index)}
-                                    title="删除这个尺码"
-                                />
-                            </Space.Compact>
-                        ))}
-                    </div>
                     {/* 颜色：与尺码排同构 */}
                     <div style={{display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center'}}>
                         <Button
@@ -263,6 +262,34 @@ export const ColorSizeMatrix: React.FC<Props> = ({value, onChange, disabled}) =>
                             </Space.Compact>
                         ))}
                     </div>
+                    {/* 尺码：按钮钉在行首，输入框多了自己折行 */}
+                    <div style={{display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center'}}>
+                        <Button
+                            size="small"
+                            icon={<PlusOutlined/>}
+                            onClick={addSize}
+                            style={{flex: 'none'}}
+                        >
+                            增加尺码
+                        </Button>
+                        {sizes.map((size, index) => (
+                            <Space.Compact key={index}>
+                                <Input
+                                    size="small"
+                                    style={{width: 90}}
+                                    value={size}
+                                    placeholder={`尺码${index + 1}`}
+                                    onChange={(event) => setSizeName(index, event.target.value)}
+                                />
+                                <Button
+                                    size="small"
+                                    icon={<DeleteOutlined/>}
+                                    onClick={() => removeSize(index)}
+                                    title="删除这个尺码"
+                                />
+                            </Space.Compact>
+                        ))}
+                    </div>
                 </div>
             )}
 
@@ -272,8 +299,8 @@ export const ColorSizeMatrix: React.FC<Props> = ({value, onChange, disabled}) =>
                 </div>
             )}
 
-            {/* 高度要留出表头（约 40）与一行（36），否则只有一行时表格会挤出滚动条 */}
-            <div style={{height: Math.min(320, 76 + Math.max(rows.length, 1) * 36)}}>
+            {/* 高度按行数算，与传下去的 rowHeight / headerRowHeight 用同一组常数 */}
+            <div style={{height: heightFor(rows.length)}}>
                 <GridTable
                     columns={columns}
                     records={rows as unknown as Array<Record<string, unknown>>}
@@ -281,6 +308,8 @@ export const ColorSizeMatrix: React.FC<Props> = ({value, onChange, disabled}) =>
                     rowNumber={false}
                     frozenColCount={1}
                     autoFillWidth
+                    rowHeight={ROW_HEIGHT}
+                    headerRowHeight={HEADER_HEIGHT}
                     editCellTrigger="click"
                     editableFields={editableFields}
                     onCellValueChange={handleCellChange}

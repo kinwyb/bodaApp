@@ -1,10 +1,11 @@
-import type {DyOrderQuery, DyOrderRow} from '@/api';
+import type {DyOrderQuery} from '@/api';
 import type {CommandItem} from '@/components/CommandBar';
 import type {AppColumnDef, FilterTableApi} from '@/components/grid-table';
 import type {UIField, UIGuide, UISnapshotData} from '@/pages/agent/protocol';
 import type {UIBridgeHandler, UIBridgeHost} from '@/pages/agent/ui-bridge';
 import {createTableBridge} from '@/pages/agent/ui-bridge';
 import {toStringOrEmpty} from '@/utils';
+import type {DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
 export type DayangBridgeContext = {
     view: string;
@@ -14,7 +15,7 @@ export type DayangBridgeContext = {
     detailOrderId: string;
     query: DyOrderQuery;
     commands: CommandItem[];
-    activeRow: DyOrderRow | null;
+    activeRow: DyOrderList | null;
     columns: AppColumnDef[];
     readTable: () => FilterTableApi | null;
     applyQuery: (next: DyOrderQuery) => Promise<void>;

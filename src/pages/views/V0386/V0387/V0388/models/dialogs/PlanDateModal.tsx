@@ -1,14 +1,14 @@
 import React, {useEffect, useState} from 'react';
 import {App, DatePicker, Modal} from 'antd';
 import type {Dayjs} from 'dayjs';
-import type {DyOrderRow} from '@/api';
 import {dyOrderFlowApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
 import {toDateString} from '@/utils';
+import type {DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
 type Props = {
     open: boolean;
-    row: DyOrderRow | null;
+    row: DyOrderList | null;
     onClose: () => void;
     onSaved: () => void;
 };

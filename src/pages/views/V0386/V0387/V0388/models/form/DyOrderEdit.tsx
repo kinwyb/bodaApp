@@ -3,16 +3,15 @@ import {App, Button, Col, DatePicker, Form, Input, Modal, Row, Select, Space, Sp
 import {PlusOutlined, UploadOutlined} from '@ant-design/icons';
 import type {Dayjs} from 'dayjs';
 import type {DyOrderSavePayload} from '@/api';
-import {dyOrderApi, employeeApi} from '@/api';
+import {dyOrderApi, employeeApi, UPLOAD_URL} from '@/api';
 import {ErrorMessage, getToken} from '@/api/request';
 import {useAuth} from '@/store/auth-context';
-import {API_BASE_URL} from '@/utils/runtime-config';
 import {now, toDateString, toDayjs} from '@/utils';
 import {WORK_PLACES} from '../../constants';
 import type {FormMode} from '../../types';
 import {ColorSizeMatrix} from './ColorSizeMatrix';
 import {SewItemsTable} from './SewItemsTable';
-import {type DyOrderFormValues, validateDyOrderForm} from './dayangEditValidation';
+import {type DyOrderFormValues, validateDyOrderForm} from './dyOrderEditValidation';
 import type {DyOrderInfo, DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
 type Props = {
@@ -27,9 +26,6 @@ type Props = {
     onCancel: () => void;
     onSaved: () => void;
 };
-
-/** 打样单附件上传地址（旧系统是 `/res/upload`，新后端统一带 /v1/boda 前缀，待联调确认） */
-const UPLOAD_URL = `${API_BASE_URL}/res/upload`;
 
 const TITLES: Record<FormMode, string> = {
     add: '新增打样单',
@@ -88,7 +84,6 @@ export const DyOrderEdit: React.FC<Props> = ({
 
     /** 打开时按模式装数据 */
     useEffect(() => {
-        console.log("123");
         if (!open) {
             // 关窗就复位：下次打开的首帧不会先闪一个上一次的旧明细
             setDataReady(false);
@@ -235,7 +230,9 @@ export const DyOrderEdit: React.FC<Props> = ({
             title={TITLES[mode]}
             width={1080}
             destroyOnHidden
-            maskClosable={false}
+            mask={{
+                closable: false,
+            }}
             onCancel={onCancel}
             footer={(
                 <Space>
@@ -245,7 +242,12 @@ export const DyOrderEdit: React.FC<Props> = ({
             )}
         >
             <Spin spinning={loading}>
-                <Form form={form} layout="horizontal" labelCol={{flex: '110px'}} colon={false}>
+                {/*
+                 * `labelWrap` 是给「样衣[颜色/尺码/数量]」留的：它比 110px 的 label 列宽出十来像素，
+                 * 不开换行就会被 label 容器的 `overflow:hidden` 从尾部裁掉（视觉上像被右边的
+                 * 「增加颜色」按钮压住）。其余 label 都放得下，不会因此多出一行。
+                 */}
+                <Form form={form} layout="horizontal" labelCol={{flex: '110px'}} labelWrap colon={false}>
                     <Row gutter={16}>
                         <Col span={8}>
                             <Form.Item
@@ -405,7 +407,7 @@ export const DyOrderEdit: React.FC<Props> = ({
                         <Input.TextArea rows={2} placeholder="染色要求"/>
                     </Form.Item>
 
-                    <Form.Item label="样衣颜色、尺码、数量" required>
+                    <Form.Item label="样衣[颜色/尺码/数量]" required>
                         {dataReady && (
                             <Form.Item name="ColorSize" noStyle>
                                 <ColorSizeMatrix/>

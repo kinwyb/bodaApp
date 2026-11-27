@@ -1,15 +1,15 @@
 import React, {useEffect, useState} from 'react';
 import {App, Form, Input, Modal, Radio, Select} from 'antd';
-import type {DyOrderMlType, DyOrderRow} from '@/api';
 import {dyDictApi, dyOrderFlowApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
+import type {DyMLType, DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
 export type SimpleSettingKind = 'category' | 'tdPlate' | 'special' | 'fabric';
 
 type Props = {
     open: boolean;
     kind: SimpleSettingKind | null;
-    row: DyOrderRow | null;
+    row: DyOrderList | null;
     onClose: () => void;
     onSaved: () => void;
 };
@@ -32,8 +32,8 @@ const TITLES: Record<SimpleSettingKind, string> = {
  */
 export const SimpleSettingModal: React.FC<Props> = ({open, kind, row, onClose, onSaved}) => {
     const {message} = App.useApp();
-    const [form] = Form.useForm<{level?: string; memo?: string; mlTypeID?: string}>();
-    const [mlTypes, setMlTypes] = useState<DyOrderMlType[]>([]);
+    const [form] = Form.useForm<{ level?: string; memo?: string; mlTypeID?: string }>();
+    const [mlTypes, setMlTypes] = useState<DyMLType[]>([]);
     const [saving, setSaving] = useState(false);
 
     useEffect(() => {

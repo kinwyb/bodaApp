@@ -1,4 +1,4 @@
-import type {DyOrderColorSize} from '@/api';
+import type {DyOrderColorSize} from "@/api/schemas/plm/dyOrder.ts";
 
 /** 颜色 × 尺码矩阵的只读视图模型 */
 export type ColorSizeMatrix = {
@@ -24,14 +24,14 @@ export function buildColorSizeMatrix(rows: DyOrderColorSize[] | null | undefined
         const size = String(row.Size ?? '');
         if (!colors.includes(color)) colors.push(color);
         if (!sizes.includes(size)) sizes.push(size);
-        const key = `${color}\u0000${size}`;
+        const key = `${color}|${size}`;
         // 同一组合出现多次时累加（旧系统是覆盖，累加更符合「数量」的语义）
         qty.set(key, (qty.get(key) ?? 0) + (Number(row.Qty) || 0));
     });
     return {
         colors,
         sizes,
-        qtyOf: (color, size) => qty.get(`${color}\u0000${size}`) ?? null,
+        qtyOf: (color, size) => qty.get(`${color}|${size}`) ?? null,
     };
 }
 

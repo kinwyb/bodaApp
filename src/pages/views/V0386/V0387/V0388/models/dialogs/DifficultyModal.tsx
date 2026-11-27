@@ -1,12 +1,12 @@
 import React, {useEffect, useState} from 'react';
 import {App, Form, Modal, Select} from 'antd';
-import type {DyOrderRow} from '@/api';
 import {dyDictApi, dyOrderFlowApi, employeeApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
+import type {DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
 type Props = {
     open: boolean;
-    row: DyOrderRow | null;
+    row: DyOrderList | null;
     onClose: () => void;
     onSaved: () => void;
 };
@@ -22,8 +22,11 @@ type Props = {
  */
 export const DifficultyModal: React.FC<Props> = ({open, row, onClose, onSaved}) => {
     const {message} = App.useApp();
-    const [form] = Form.useForm<{diffcultyID: string; dyUser: string}>();
-    const [difficulties, setDifficulties] = useState<Array<{ID?: string | null; DifficultyLevel?: string | null}>>([]);
+    const [form] = Form.useForm<{ diffcultyID: string; dyUser: string }>();
+    const [difficulties, setDifficulties] = useState<Array<{
+        ID?: string | null;
+        DifficultyLevel?: string | null
+    }>>([]);
     const [employees, setEmployees] = useState<string[]>([]);
     const [saving, setSaving] = useState(false);
 

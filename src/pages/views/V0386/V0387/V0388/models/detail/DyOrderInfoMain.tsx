@@ -1,13 +1,15 @@
 import React from 'react';
-import type {DyOrderDetail} from '@/api';
 import {buildColorSizeMatrix, toDayText, totalQty} from './detailMappers';
+import {YP_LEVEL_LABELS} from "@/pages/views/V0386/V0387/V0388/constants.ts";
+import type {DyOrderInfo} from "@/api/schemas/plm/dyOrder.ts";
+import {toStringOrEmpty} from "@/utils";
 
 type Props = {
-    detail: DyOrderDetail;
+    detail: DyOrderInfo;
 };
 
 /** 一行「标签：值」 */
-const Field: React.FC<{label: string; value?: React.ReactNode}> = ({label, value}) => (
+const Field: React.FC<{ label: string; value?: React.ReactNode }> = ({label, value}) => (
     <div className="dy-field">
         <span className="dy-field-label">{label}：</span>
         {value ?? ''}
@@ -21,7 +23,7 @@ const Field: React.FC<{label: string; value?: React.ReactNode}> = ({label, value
  * - 只用普通 div / table，不用 antd Table（表头与分页会被打进纸里）；
  * - 顺序与旧系统逐段对齐，改顺序等于改打印件的版式。
  */
-export const DetailMain: React.FC<Props> = ({detail}) => {
+export const DyOrderInfoMain: React.FC<Props> = ({detail}) => {
     const matrix = buildColorSizeMatrix(detail.ColorSize);
     const sewItems = detail.SewItems ?? [];
     const dyeChecks = detail.DyeCheckData ?? [];
@@ -34,7 +36,8 @@ export const DetailMain: React.FC<Props> = ({detail}) => {
                     <Field label="款式名称" value={detail.ProductName}/>
                     <Field label="开单日期" value={toDayText(detail.SubmitTime ?? detail.CreateTime)}/>
                     <Field label="样品类别" value={detail.SimpleTypeName}/>
-                    <Field label="样品等级" value={detail.YPLevel === 1 || detail.YPLevel === '1' ? '常规款' : detail.YPLevel === 2 || detail.YPLevel === '2' ? '精品款' : ''}/>
+                    <Field label="样品等级"
+                           value={YP_LEVEL_LABELS[toStringOrEmpty(detail.YPLevel)] ?? ''}/>
                     <Field label="生产基地" value={detail.WorkPlace}/>
                     <Field label="产品类型" value={detail.ProductType}/>
                     <Field label="客户代号" value={detail.Customer}/>
@@ -126,10 +129,10 @@ export const DetailMain: React.FC<Props> = ({detail}) => {
             </div>
 
             <div className="dy-block">
-                <div className="dy-block-title">打样备注</div>
+                <div className="dy-block-title">打样备注<span
+                    className="dy-empty">（备注是重要内容信息，研发部必须重视）</span></div>
                 <div className="dy-block-body">
-                    <span className="dy-empty">（备注是重要内容信息，研发部必须重视）</span>
-                    <div>{detail.Memo || '—'}</div>
+                    {detail.Memo || '—'}
                 </div>
             </div>
 

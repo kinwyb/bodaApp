@@ -1,13 +1,13 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {Alert, App, Button, Modal, Select, Space, Table} from 'antd';
-import type {DyOrderColorSize, DyOrderRow} from '@/api';
 import {dyOrderApi} from '@/api';
 import {dyQuotationApi} from '@/api/modules/produce/dyOrderFlow';
 import {ErrorMessage} from '@/api/request';
+import type {DyOrderColorSize, DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
 type Props = {
     open: boolean;
-    row: DyOrderRow | null;
+    row: DyOrderList | null;
     onClose: () => void;
     onSaved: () => void;
 };
@@ -45,7 +45,7 @@ export const QuotationModal: React.FC<Props> = ({open, row, onClose, onSaved}) =
     const options = useMemo(
         () => colorSize.map((item) => ({
             label: `${item.Color ?? ''} / ${item.Size ?? ''} / ${item.Qty ?? 0}`,
-            value: `${item.Color ?? ''}\u0000${item.Size ?? ''}`,
+            value: `${item.Color ?? ''}|${item.Size ?? ''}`,
         })),
         [colorSize],
     );
@@ -56,7 +56,7 @@ export const QuotationModal: React.FC<Props> = ({open, row, onClose, onSaved}) =
             void message.warning('请选择颜色和尺码');
             return;
         }
-        const [color, size] = picked.split('\u0000');
+        const [color, size] = picked.split('|');
         try {
             await dyQuotationApi.create({dyOrder: row.StyleCode ?? '', color, size});
             void message.success('创建报价单成功');
@@ -85,7 +85,7 @@ export const QuotationModal: React.FC<Props> = ({open, row, onClose, onSaved}) =
                 type="warning"
                 showIcon
                 style={{marginBottom: 12}}
-                message="报价申请记录暂不可查"
+                title="报价申请记录暂不可查"
                 description="旧系统这块是前端假数据，没有对应接口。发起报价仍然可用；记录列表等后端提供接口后再补。"
             />
             <Select

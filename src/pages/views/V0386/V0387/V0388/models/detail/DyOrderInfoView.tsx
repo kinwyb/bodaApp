@@ -1,17 +1,17 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import {App, Button, Space, Spin} from 'antd';
 import {ArrowLeftOutlined, PrinterOutlined, ReloadOutlined} from '@ant-design/icons';
-import type {DyOrderCheckRecord, DyOrderDetail, DyOrderErrRecord} from '@/api';
 import {dyOrderApi, dyOrderFlowApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
 import {CHECK_TYPE} from '../../constants';
-import {DetailMain} from './DetailMain';
-import {DetailSide} from './DetailSide';
+import {DyOrderInfoMain} from './DyOrderInfoMain.tsx';
+import {DyOrderInfoSide} from './DyOrderInfoSide.tsx';
 import './detail.css';
+import type {DyOrderCheckData, DyOrderErrData, DyOrderInfo} from "@/api/schemas/plm/dyOrder.ts";
 
 type Props = {
     /** 要看的单据主键。打开那一刻就固定，不跟列表选中行漂移 */
-    orderId: string;
+    dyOrderID: string;
     onBack: () => void;
 };
 
@@ -21,16 +21,16 @@ type Props = {
  * 它是**同一路由内的另一个视图**，不是独立菜单页：旧系统也没有详情菜单，
  * 入口就是双击列表行。所以这里不给它自己的 View / 页签，只做条件渲染。
  */
-export const DayangDetail: React.FC<Props> = ({orderId, onBack}) => {
+export const DyOrderInfoView: React.FC<Props> = ({dyOrderID, onBack}) => {
     const {message} = App.useApp();
-    const [detail, setDetail] = useState<DyOrderDetail | null>(null);
-    const [checkRecords, setCheckRecords] = useState<DyOrderCheckRecord[]>([]);
-    const [errorRecords, setErrorRecords] = useState<DyOrderErrRecord[]>([]);
+    const [detail, setDetail] = useState<DyOrderInfo | null>(null);
+    const [checkRecords, setCheckRecords] = useState<DyOrderCheckData[]>([]);
+    const [errorRecords, setErrorRecords] = useState<DyOrderErrData[]>([]);
     const [loading, setLoading] = useState(false);
     const [printing, setPrinting] = useState(false);
 
     const load = useCallback(async () => {
-        if (!orderId) return;
+        if (!dyOrderID) return;
         setLoading(true);
         try {
             /*
@@ -38,11 +38,11 @@ export const DayangDetail: React.FC<Props> = ({orderId, onBack}) => {
              * 记录类接口失败只影响对应区块，用 allSettled 兜住，不让整页空白。
              */
             const [info, board, td, customer, errors] = await Promise.allSettled([
-                dyOrderApi.info(orderId),
-                dyOrderFlowApi.checkData(orderId, CHECK_TYPE.BOARD),
-                dyOrderFlowApi.checkData(orderId, CHECK_TYPE.TD),
-                dyOrderFlowApi.checkData(orderId, CHECK_TYPE.CUSTOMER),
-                dyOrderFlowApi.errDataList(orderId),
+                dyOrderApi.info(dyOrderID),
+                dyOrderFlowApi.checkData(dyOrderID, CHECK_TYPE.BOARD),
+                dyOrderFlowApi.checkData(dyOrderID, CHECK_TYPE.TD),
+                dyOrderFlowApi.checkData(dyOrderID, CHECK_TYPE.CUSTOMER),
+                dyOrderFlowApi.errDataList(dyOrderID),
             ]);
 
             if (info.status === 'rejected') {
@@ -50,7 +50,7 @@ export const DayangDetail: React.FC<Props> = ({orderId, onBack}) => {
             }
             setDetail(info.value.data ?? null);
 
-            const pick = (result: PromiseSettledResult<{data?: DyOrderCheckRecord[]}>) =>
+            const pick = (result: PromiseSettledResult<{ data?: DyOrderCheckData[] }>) =>
                 result.status === 'fulfilled' ? (result.value.data ?? []) : [];
             setCheckRecords([...pick(board), ...pick(td), ...pick(customer)]);
             setErrorRecords(
@@ -61,7 +61,7 @@ export const DayangDetail: React.FC<Props> = ({orderId, onBack}) => {
         } finally {
             setLoading(false);
         }
-    }, [message, orderId]);
+    }, [message, dyOrderID]);
 
     useEffect(() => {
         void load();
@@ -101,8 +101,8 @@ export const DayangDetail: React.FC<Props> = ({orderId, onBack}) => {
                 {detail
                     ? (
                         <div className="dy-detail">
-                            <DetailMain detail={detail}/>
-                            <DetailSide
+                            <DyOrderInfoMain detail={detail}/>
+                            <DyOrderInfoSide
                                 detail={detail}
                                 checkRecords={checkRecords}
                                 errorRecords={errorRecords}

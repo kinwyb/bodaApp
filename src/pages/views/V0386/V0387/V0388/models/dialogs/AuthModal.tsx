@@ -1,12 +1,13 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {App, Modal, Select, Spin} from 'antd';
-import type {DyOrderRow, EmployeeRecord} from '@/api';
+import type {EmployeeRecord} from '@/api';
 import {dyOrderFlowApi, employeeApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
+import type {DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
 type Props = {
     open: boolean;
-    row: DyOrderRow | null;
+    row: DyOrderList | null;
     onClose: () => void;
     onSaved: () => void;
 };
@@ -41,7 +42,7 @@ export const AuthModal: React.FC<Props> = ({open, row, onClose, onSaved}) => {
                 // 后端可能给工号数组，也可能给对象数组；两种都兜住
                 if (Array.isArray(data)) {
                     setSelected(data.map((item) => (
-                        typeof item === 'string' ? item : String((item as {EmployeeNo?: string}).EmployeeNo ?? '')
+                        typeof item === 'string' ? item : String((item as { EmployeeNo?: string }).EmployeeNo ?? '')
                     )).filter(Boolean));
                 } else {
                     setSelected([]);
@@ -105,7 +106,9 @@ export const AuthModal: React.FC<Props> = ({open, row, onClose, onSaved}) => {
                     placeholder="选择可以查看这张单的员工"
                     value={selected}
                     options={options}
-                    optionFilterProp="label"
+                    showSearch={{
+                        optionFilterProp: 'label'
+                    }}
                     onChange={(next) => setSelected(next)}
                     maxTagCount="responsive"
                 />

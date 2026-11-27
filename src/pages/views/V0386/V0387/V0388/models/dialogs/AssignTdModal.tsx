@@ -1,12 +1,13 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {App, Modal, Select} from 'antd';
-import type {DyOrderRow, EmployeeRecord} from '@/api';
+import type {EmployeeRecord} from '@/api';
 import {dyOrderFlowApi, employeeApi} from '@/api';
+import type {DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
 type Props = {
     open: boolean;
     /** 勾选的行（指派 TD 是唯一按批量处理的命令） */
-    rows: DyOrderRow[];
+    rows: DyOrderList[];
     onClose: () => void;
     onSaved: () => void;
 };
@@ -86,10 +87,11 @@ export const AssignTdModal: React.FC<Props> = ({open, rows, onClose, onSaved}) =
         >
             <Select
                 style={{width: '100%'}}
-                showSearch
+                showSearch={{
+                    optionFilterProp: "label"
+                }}
                 value={td || undefined}
                 placeholder="请选择 TD"
-                optionFilterProp="label"
                 options={options}
                 onChange={(next) => setTd(next)}
             />

@@ -20,24 +20,24 @@ import {z} from 'zod';
 // 打样难度
 export const DyDiffcultySchema = z.object({
     CreateEmployee: z.string().nullish(), // 创建人
-    CreateTime: z.date().nullish(), // 创建时间
+    CreateTime: z.string().nullish(), // 创建时间
     DifficultyDes: z.string().nullish(), // 难度描述
     DifficultyLevel: z.string().nullish(), // 难度等级
     ID: z.string().nullish(), // 唯一ID
     UpdateEmployee: z.string().nullish(), // 更新人
-    UpdateTime: z.date().nullish(), // 更新时间
+    UpdateTime: z.string().nullish(), // 更新时间
 }).loose();
 export type DyDiffculty = z.output<typeof DyDiffcultySchema>;
 
 // 面料类型
 export const DyMLTypeSchema = z.object({
     CreateEmployee: z.string().nullish(), // 创建人
-    CreateTime: z.date().nullish(), // 创建时间
+    CreateTime: z.string().nullish(), // 创建时间
     DyePrice: z.number().nullish(), // 染色费用
     MLName: z.string().nullish(), // 面料名称
     TypeID: z.string().nullish(), // 唯一ID
     UpdateEmployee: z.string().nullish(), // 更新人
-    UpdateTime: z.date().nullish(), // 更新时间
+    UpdateTime: z.string().nullish(), // 更新时间
 }).loose();
 export type DyMLType = z.output<typeof DyMLTypeSchema>;
 
@@ -50,7 +50,7 @@ export const DyOrderCheckDataSchema = z.object({
     ExtendVal2: z.string().nullish(), // 扩展字段2
     ExtendVal3: z.string().nullish(), // 扩展字段3
     IsLast: z.boolean().nullish(), // 是否最新
-    UpdateTime: z.date().nullish(), // 更新时间
+    UpdateTime: z.string().nullish(), // 更新时间
     UpdateUser: z.string().nullish(), // 更新人
     UpdateUserNo: z.string().nullish(), // 更新人工号
 }).loose();
@@ -58,7 +58,7 @@ export type DyOrderCheckData = z.output<typeof DyOrderCheckDataSchema>;
 
 // 客户要求记录
 export const DyOrderCustomerMemoLogSchema = z.object({
-    CreateTime: z.date().nullish(), // 创建时间
+    CreateTime: z.string().nullish(), // 创建时间
     CreateUser: z.string().nullish(), // 创建人
     CustomerMemo: z.string().nullish(), // 客户要求
 }).loose();
@@ -72,7 +72,7 @@ export const DyOrderDyeCheckDataSchema = z.object({
     LevelMemo: z.string().nullish(), // 等级描述
     Question: z.string().nullish(), // 问题
     SortNo: z.number().int().nullish(), // 序号
-    UpdateTime: z.date().nullish(), // 更新时间
+    UpdateTime: z.string().nullish(), // 更新时间
     UpdateUser: z.string().nullish(), // 更新人
     UpdateUserNo: z.string().nullish(), // 更新工号
 }).loose();
@@ -80,7 +80,7 @@ export type DyOrderDyeCheckData = z.output<typeof DyOrderDyeCheckDataSchema>;
 
 // 打样单异常记录
 export const DyOrderErrDataSchema = z.object({
-    CreateTime: z.date().nullish(), // 创建时间
+    CreateTime: z.string().nullish(), // 创建时间
     CreateUser: z.string().nullish(), // 创建人
     CreateUserNo: z.string().nullish(), // 创建人工号
     DyOrderErrDataID: z.string().nullish(), // ID
@@ -91,11 +91,11 @@ export type DyOrderErrData = z.output<typeof DyOrderErrDataSchema>;
 
 // 打样单详情
 export const DyOrderInfoSchema = z.object({
-    AuditTime: z.date().nullish(), // 审核时间
+    AuditTime: z.string().nullish(), // 审核时间
     AuditUser: z.string().nullish(), // 审核人
-    BillDate: z.date().nullish(), // 单据日期
+    BillDate: z.string().nullish(), // 单据日期
     ColorSize: z.array(z.lazy(() => DyOrderColorSizeSchema)).nullish(), // 颜色尺码
-    CreateTime: z.date().nullish(), // 创建时间
+    CreateTime: z.string().nullish(), // 创建时间
     CreateUser: z.string().nullish(), // 创建人
     Customer: z.string().nullish(), // 客户
     CustomerMemo: z.string().nullish(), // 客户要求
@@ -110,7 +110,7 @@ export const DyOrderInfoSchema = z.object({
     EndDate: z.string().nullish(), // 样品交期(2001-01-01)
     ExtendFile: z.string().nullish(), // 附件
     ExtendFileName: z.string().nullish(), // 附件名称
-    ExtendFileTime: z.date().nullish(), // 附件时间
+    ExtendFileTime: z.string().nullish(), // 附件时间
     Image: z.string().nullish(), // 图片
     IsAudit: z.boolean().nullish(), // 是否审核
     IsDispatch: z.boolean().nullish(), // 是否派工
@@ -128,13 +128,13 @@ export const DyOrderInfoSchema = z.object({
     ScanProcess: z.string().nullish(), // 最后扫描工序
     SewItems: z.array(z.lazy(() => DyOrderSewItemSchema)).nullish(), // 缝制辅料
     SewMemo: z.string().nullish(), // 缝制工艺
-    SignTime: z.date().nullish(), // 签名时间
+    SignTime: z.string().nullish(), // 签名时间
     SignUser: z.string().nullish(), // 签名人
     SimpleTypeID: z.string().nullish(), // 样品类别ID
     SimpleTypeName: z.string().nullish(), // 打样类别名称
     StyleCode: z.string().nullish(), // 款号(打样单号)
-    SubmitTime: z.date().nullish(), // 发布时间
-    UpdateTime: z.date().nullish(), // 更新时间
+    SubmitTime: z.string().nullish(), // 发布时间
+    UpdateTime: z.string().nullish(), // 更新时间
     UpdateUser: z.string().nullish(), // 更新人
     WorkPlace: z.string().nullish(), // 生产基地
     YPLevel: z.number().int().nullish(), // 样品等级
@@ -221,8 +221,8 @@ export const DyOrderProduceWorkSchema = z.object({
     DyOrderProduceWorkID: z.string().nullish(), // 打样单工序ID
     Employee: z.string().nullish(), // 扫描人
     Rate: z.number().nullish(), // 倍率
-    ScanTime: z.date().nullish(), // 扫描时间
-    UpdateTime: z.date().nullish(), // 最后更新时间
+    ScanTime: z.string().nullish(), // 扫描时间
+    UpdateTime: z.string().nullish(), // 最后更新时间
     UpdateUser: z.string().nullish(), // 更新人
     WorkCode: z.string().nullish(), // 工序号
     WorkMmy: z.number().nullish(), // 工价
