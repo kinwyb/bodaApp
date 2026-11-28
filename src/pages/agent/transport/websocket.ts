@@ -15,6 +15,7 @@ import type {
   TurnReplayResult,
 } from '../protocol';
 import {
+  DIGITAL_TWIN_CONVERSATION_ID,
   SYSTEM_TYPE,
   UI_TYPE,
   buildAgentSkills,
@@ -142,6 +143,8 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
   >();
   /** sessionID → 会话 key */
   const sessions = new Map<string, string>();
+  /** 数字分身执行会话：独立映射到观测台，不能按普通 sessionID 反解成聊天 key。 */
+  let executorSessionID = '';
 
   let socket: WebSocket | null = null;
   let status: AgentConnectionStatus = 'idle';
@@ -188,6 +191,12 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
 
   const sessionIdOf = (conversationId: string): string | undefined =>
     [...sessions.entries()].find(([, conversation]) => conversation === conversationId)?.[0];
+
+  const bindExecutorSession = (sessionID?: string) => {
+    if (executorSessionID) sessions.delete(executorSessionID);
+    executorSessionID = sessionID?.trim() ?? '';
+    if (executorSessionID) sessions.set(executorSessionID, DIGITAL_TWIN_CONVERSATION_ID);
+  };
 
   const rawPost = (frame: string) => {
     if (socket && socket.readyState === WebSocket.OPEN) {
@@ -289,6 +298,7 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
         if (request?.kind === 'executor-ready' || request?.kind === 'executor-unready') {
           if (envelope.replyTo) pending.delete(envelope.replyTo);
           if (data.ok) {
+            bindExecutorSession(request.kind === 'executor-ready' ? data.sessionID : undefined);
             executorListeners.forEach((listener) =>
               listener(
                 request.kind === 'executor-ready'
@@ -474,6 +484,7 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
       }
 
       case SYSTEM_TYPE.executorRevoked: {
+        bindExecutorSession();
         const data = (envelope.data ?? {}) as ExecutorRevokedData;
         executorListeners.forEach((listener) =>
           listener({ type: 'revoked', reason: data.reason || 'another_tab_ready' }),
@@ -540,7 +551,9 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
     if (envelope.kind === 'agent') {
       const conversationId = conversationIdOf(envelope.sessionID, sessions, identity);
       if (!conversationId) return;
-      mapAgentEnvelope(envelope, conversationId).forEach(emit);
+      mapAgentEnvelope(envelope, conversationId, {
+        includeUserMessages: conversationId === DIGITAL_TWIN_CONVERSATION_ID,
+      }).forEach(emit);
       mapEnvelopeAttachments(envelope, conversationId, {
         origin: 'live',
         includeSendFile: true,

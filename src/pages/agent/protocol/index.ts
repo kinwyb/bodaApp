@@ -9,6 +9,7 @@
  */
 
 export type { AgentEnvelope } from './envelope';
+export { DIGITAL_TWIN_CONVERSATION_ID, isDigitalTwinSession } from './digital-twin';
 export {
   AGENT_EVENT,
   CLIENT_TYPE,

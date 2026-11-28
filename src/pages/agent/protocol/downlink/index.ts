@@ -12,7 +12,7 @@
 
 import type { AgentEnvelope } from '../envelope';
 import type { AgentEventData } from '../payloads';
-import type { AgentEventHandler, AgentStreamEvent } from '../events';
+import type { AgentEventHandler, AgentMapContext, AgentStreamEvent } from '../events';
 import { mapApprovalEvent } from './approval';
 import { mapLifecycleEvent } from './lifecycle';
 import { mapMessageEvent } from './message';
@@ -36,13 +36,14 @@ const handlers: AgentEventHandler[] = [
 export function mapAgentEnvelope(
   envelope: AgentEnvelope,
   conversationId: string,
+  context?: AgentMapContext,
 ): AgentStreamEvent[] {
   const data = (envelope.data ?? {}) as AgentEventData;
   const name = data.event || envelope.type;
 
   for (const handler of handlers) {
     // 把信封一起传下去：正文/思考要靠 envelope.eventID 归并同一实体的多次更新
-    const events = handler(name, data, conversationId, envelope);
+    const events = handler(name, data, conversationId, envelope, context);
     if (events) return events;
   }
   return [];

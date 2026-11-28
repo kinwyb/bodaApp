@@ -15,6 +15,11 @@ import type {
   AgentUserInput,
 } from '../types';
 
+/** 下行映射选项：普通聊天由本地插入用户消息，数字分身观测流才回放远端用户消息。 */
+export type AgentMapContext = {
+  includeUserMessages?: boolean;
+};
+
 /** 媒体来源：实时帧 / 历史重建。自动预览只接受 live。 */
 export type AgentMediaOrigin = 'live' | 'history';
 
@@ -43,6 +48,8 @@ export type AgentStreamEvent =
       /** 这段思考已结束：折叠块的转圈据此停下 */
       done?: boolean;
     }
+  /** 数字分身任务来自远端渠道，由服务端 user_message_completed 帧还原成用户气泡。 */
+  | { type: 'user-message'; conversationId: string; text: string; eventId?: string }
   /** 工具调用的一步（tool_start → loading，tool_completed → success/error） */
   | { type: 'tool'; conversationId: string; step: AgentToolStep }
   | { type: 'approval'; conversationId: string; approval: AgentApproval }
@@ -122,4 +129,6 @@ export type AgentEventHandler = (
   conversationId: string,
   /** 原始信封，用来取 eventID（按实体归并需要的） */
   envelope: import('./envelope').AgentEnvelope,
+  /** 映射上下文；普通聊天与数字分身观测流共用同一套 handler。 */
+  context?: AgentMapContext,
 ) => AgentStreamEvent[] | undefined;

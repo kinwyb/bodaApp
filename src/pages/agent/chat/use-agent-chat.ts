@@ -31,7 +31,11 @@ import {
   setUIEventCaptureEnabled,
 } from '../ui-bridge';
 import type { UIEventDefinition } from '../ui-bridge';
-import { composeUIEventMessage } from '../protocol';
+import {
+  composeUIEventMessage,
+  DIGITAL_TWIN_CONVERSATION_ID,
+  isDigitalTwinSession,
+} from '../protocol';
 import { composeSteerMessage, steerGuidanceOf } from '../commands';
 import { createInitialConversations } from '../mock/fixtures';
 import type { AgentChatState } from './actions';
@@ -89,6 +93,17 @@ function createInitialState(): AgentChatState {
   return { conversations: [conversation], activeKey: conversation.key };
 }
 
+function createDigitalTwinState(): AgentChatState {
+  const conversation: AgentConversation = {
+    key: DIGITAL_TWIN_CONVERSATION_ID,
+    label: '数字分身观测台',
+    group: '',
+    updatedAt: Date.now(),
+    messages: [],
+  };
+  return { conversations: [conversation], activeKey: conversation.key };
+}
+
 export type AgentChatApi = {
   conversations: AgentConversation[];
   activeConversation: AgentConversation;
@@ -129,6 +144,8 @@ export type AgentChatApi = {
   executorEnabled: boolean;
   /** 当前标签页执行器状态 */
   executorStatus: AgentExecutorStatus;
+  /** 数字分身实时任务流，独立于普通聊天历史。 */
+  twinMessages: AgentMessage[];
   /** 执行器状态说明（用于按钮提示） */
   executorMessage: string;
   setExecutorEnabled: (enabled: boolean) => void;
@@ -185,6 +202,7 @@ export type AgentChatOptions = {
 
 export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
   const [state, dispatch] = useReducer(chatReducer, undefined, createInitialState);
+  const [twinState, twinDispatch] = useReducer(chatReducer, undefined, createDigitalTwinState);
   const [connection, setConnection] = useState<AgentConnectionStatus>('idle');
   const [agents, setAgents] = useState<AgentInfo[]>([]);
   const [agent, setAgentState] = useState('');
@@ -272,6 +290,7 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
      */
     const streamBuffer = createStreamBuffer((action) => dispatch(action));
     streamBufferRef.current = streamBuffer;
+    const twinStreamBuffer = createStreamBuffer((action) => twinDispatch(action));
 
     const activeConversationNow = () => {
       const current = stateRef.current;
@@ -354,37 +373,62 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
         if (event.type === 'error') setLastError(event.message);
         return;
       }
+      const isTwinEvent = event.conversationId === DIGITAL_TWIN_CONVERSATION_ID;
+      const targetStreamBuffer = isTwinEvent ? twinStreamBuffer : streamBuffer;
+      const targetDispatch = isTwinEvent ? twinDispatch : dispatch;
       if (event.type === 'text' || event.type === 'reasoning') {
-        streamBuffer.push(event);
+        targetStreamBuffer.push(event);
         return;
       }
       // 其余事件顺序敏感（工具步、审批、一轮结束…）：先把缓冲里的文字落地
-      streamBuffer.flush();
+      targetStreamBuffer.flush();
       switch (event.type) {
         case 'reply-start':
-          dispatch({
+          targetDispatch({
             type: 'replyStart',
             conversationKey: event.conversationId,
             messageKey: nextMessageKey('ai'),
           });
           break;
+        case 'user-message':
+          targetDispatch({
+            type: 'append',
+            conversationKey: event.conversationId,
+            messages: [
+              {
+                key: nextMessageKey('remote-user'),
+                role: 'user',
+                content: event.text,
+                createdAt: Date.now(),
+                status: 'done',
+              },
+            ],
+          });
+          break;
         case 'tool':
-          dispatch({
+          targetDispatch({
             type: 'upsertStep',
             conversationKey: event.conversationId,
             step: event.step,
           });
           break;
         case 'approval':
-          dispatch({
+          targetDispatch({
             type: 'setApproval',
             conversationKey: event.conversationId,
             approval: event.approval,
           });
+          if (isTwinEvent) {
+            targetDispatch({
+              type: 'requestResolved',
+              conversationKey: event.conversationId,
+              requestId: event.approval.id,
+            });
+          }
           break;
         case 'approval-error':
           // 回传被拒：把这条审批退回 pending 让用户能重试，原因走全局提示
-          dispatch({
+          targetDispatch({
             type: 'approvalError',
             conversationKey: event.conversationId,
             approvalId: event.approvalId,
@@ -392,14 +436,21 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
           setLastError(event.message);
           break;
         case 'user-input':
-          dispatch({
+          targetDispatch({
             type: 'setUserInput',
             conversationKey: event.conversationId,
             userInput: event.userInput,
           });
+          if (isTwinEvent) {
+            targetDispatch({
+              type: 'requestResolved',
+              conversationKey: event.conversationId,
+              requestId: event.userInput.id,
+            });
+          }
           break;
         case 'user-input-error':
-          dispatch({
+          targetDispatch({
             type: 'userInputError',
             conversationKey: event.conversationId,
             requestId: event.requestId,
@@ -407,19 +458,21 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
           setLastError(event.message);
           break;
         case 'request-resolved':
-          dispatch({
+          targetDispatch({
             type: 'requestResolved',
             conversationKey: event.conversationId,
             requestId: event.requestId,
           });
           break;
         case 'media': {
-          const conversation = stateRef.current.conversations.find(
-            (item) => item.key === event.conversationId,
-          );
+          const conversation = isTwinEvent
+            ? undefined
+            : stateRef.current.conversations.find((item) => item.key === event.conversationId);
           const owner =
             conversation?.agent ||
-            (event.conversationId === stateRef.current.activeKey ? agentRef.current : '') ||
+            (isTwinEvent || event.conversationId === stateRef.current.activeKey
+              ? agentRef.current
+              : '') ||
             undefined;
           const media = event.media.map((item) => {
             const filePath =
@@ -427,18 +480,22 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
             if (!filePath || typeof item.metadata?.agent === 'string' || !owner) return item;
             return { ...item, metadata: { ...item.metadata, agent: owner } };
           });
-          dispatch({
+          targetDispatch({
             type: 'setMedia',
             conversationKey: event.conversationId,
             media,
           });
-          if (event.origin === 'live' && event.conversationId === stateRef.current.activeKey) {
+          if (
+            !isTwinEvent &&
+            event.origin === 'live' &&
+            event.conversationId === stateRef.current.activeKey
+          ) {
             onLiveMediaRef.current?.(media, event.conversationId, owner);
           }
           break;
         }
         case 'sources':
-          dispatch({
+          targetDispatch({
             type: 'setSources',
             conversationKey: event.conversationId,
             sources: event.sources,
@@ -446,14 +503,14 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
           break;
         case 'usage':
           // 用量只更新面板：不影响正文、不结束流式
-          dispatch({
+          targetDispatch({
             type: 'usage',
             conversationKey: event.conversationId,
             usage: event.usage,
           });
           break;
         case 'history':
-          dispatch({
+          targetDispatch({
             type: 'history',
             conversationKey: event.conversationId,
             threads: event.threads,
@@ -463,7 +520,7 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
           });
           break;
         case 'replay':
-          dispatch({
+          targetDispatch({
             type: 'replayTurn',
             conversationKey: event.conversationId,
             turnId: event.turnId,
@@ -472,13 +529,15 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
           });
           break;
         case 'reply-done':
-          dispatch({ type: 'finish', conversationKey: event.conversationId });
-          uiEventBatchInFlightRef.current = false;
-          flushAutoBatch();
+          targetDispatch({ type: 'finish', conversationKey: event.conversationId });
+          if (!isTwinEvent) {
+            uiEventBatchInFlightRef.current = false;
+            flushAutoBatch();
+          }
           break;
         case 'session-bound':
           // 草稿落库了：记下 sessionID，刷新会话列表时靠它认领列表里的自己
-          dispatch({
+          targetDispatch({
             type: 'bind',
             conversationKey: event.conversationId,
             sessionId: event.sessionId,
@@ -492,16 +551,22 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
             uiEventBatchInFlightRef.current = false;
             clearWaitConfirms();
           }
-          dispatch({ type: 'remove', key: event.conversationId });
+          targetDispatch({ type: 'remove', key: event.conversationId });
           break;
         case 'session-delete-error':
           finishDeletingConversation(event.conversationId);
           setLastError(event.message);
           break;
         case 'error':
-          dispatch({ type: 'fail', conversationKey: event.conversationId, message: event.message });
-          uiEventBatchInFlightRef.current = false;
-          flushAutoBatch();
+          targetDispatch({
+            type: 'fail',
+            conversationKey: event.conversationId,
+            message: event.message,
+          });
+          if (!isTwinEvent) {
+            uiEventBatchInFlightRef.current = false;
+            flushAutoBatch();
+          }
           break;
         default:
           break;
@@ -601,7 +666,11 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
       };
       setSessionsHasMore(page.hasMore);
       setSessionsLoading(false);
-      dispatch({ type: 'sessions', items: page.items, mode: sessionsModeRef.current });
+      dispatch({
+        type: 'sessions',
+        items: page.items.filter((item) => !isDigitalTwinSession(item.sessionId)),
+        mode: sessionsModeRef.current,
+      });
     });
 
     const offSkills = transport.onSkills((result) => {
@@ -635,6 +704,7 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
       clearWaitConfirms();
       setUIEventCaptureEnabled(false);
       streamBuffer.cancel();
+      twinStreamBuffer.cancel();
       streamBufferRef.current = null;
       transport.disconnect();
       transportRef.current = null;
@@ -706,6 +776,7 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
     () => activeConversation.messages.some((message) => message.status === 'streaming'),
     [activeConversation],
   );
+  const twinConversation = twinState.conversations[0];
 
   /**
    * 连上之后把当前会话的历史补齐：
@@ -753,6 +824,7 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
 
   /** 提交一条用户消息，同时插入一条空的助手消息等待流式填充 */
   const send = useCallback((text: string, attachments?: AgentMessage['attachments']) => {
+    if (executorDesiredRef.current) return;
     const question = text.trim();
     if (!question) return;
 
@@ -1119,6 +1191,7 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
     digitalTwin,
     executorEnabled,
     executorStatus,
+    twinMessages: twinConversation.messages,
     executorMessage,
     setExecutorEnabled,
     agent,

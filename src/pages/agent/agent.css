@@ -369,6 +369,46 @@
   overflow: hidden;
 }
 
+.agent-twin-waiting {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 32px 24px;
+  text-align: center;
+}
+
+.agent-twin-waiting-icon {
+  background: linear-gradient(135deg, #1677ff 0%, #36cfc9 100%);
+}
+
+.agent-twin-waiting-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.88);
+}
+
+.agent-twin-waiting-desc {
+  max-width: 420px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.agent-user-message-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.agent-twin-source {
+  margin-inline-end: 0;
+}
+
 /* 「加载更早的消息」：固定在消息区顶部，不跟着内容滚 */
 .agent-history-bar {
   flex: 0 0 auto;

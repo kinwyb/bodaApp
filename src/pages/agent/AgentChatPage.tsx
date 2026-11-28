@@ -12,7 +12,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { App as AntdApp, Avatar, Button, Tag } from 'antd';
 import { Bubble } from '@ant-design/x';
 import type { BubbleItemType } from '@ant-design/x';
-import { PaperClipOutlined, ReloadOutlined, RobotOutlined, UserOutlined } from '@ant-design/icons';
+import {
+  CloudServerOutlined,
+  PaperClipOutlined,
+  ReloadOutlined,
+  RobotOutlined,
+  UserOutlined,
+} from '@ant-design/icons';
 
 import { formatFileSize } from '@/utils';
 import type {
@@ -223,6 +229,9 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
   const { messages } = chat.activeConversation;
   const isEmpty = messages.length === 0;
   const hasHumanMessage = messages.some((message) => message.role === 'user');
+  const observerMode = chat.executorEnabled;
+  const displayMessages = observerMode ? chat.twinMessages : messages;
+  const displayIsEmpty = displayMessages.length === 0;
   /** 抽出来单独持有：下面的 useMemo 只依赖它，不必依赖整个 chat 对象 */
   const { clearError, replayTurn } = chat;
 
@@ -252,7 +261,8 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
    * 同一审批的后续流式帧不会把它再顶开；换一条新审批（id 不同）则自动弹出。
    */
   const [dismissedApprovalId, setDismissedApprovalId] = useState('');
-  const approvalModalOpen = pendingApproval !== null && pendingApproval.id !== dismissedApprovalId;
+  const approvalModalOpen =
+    !observerMode && pendingApproval !== null && pendingApproval.id !== dismissedApprovalId;
   const showApproval = useCallback(() => setDismissedApprovalId(''), []);
   const dismissApproval = useCallback(() => {
     setDismissedApprovalId(pendingApproval?.id ?? '');
@@ -260,8 +270,11 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
 
   /** roles 引用要稳定，审批回调都是 useCallback，这里随其变化才重建 */
   const bubbleRoles = useMemo(
-    () => createBubbleRoles(respondApproval, showApproval, respondUserInput),
-    [respondApproval, showApproval, respondUserInput],
+    () =>
+      observerMode
+        ? createBubbleRoles()
+        : createBubbleRoles(respondApproval, showApproval, respondUserInput),
+    [observerMode, respondApproval, showApproval, respondUserInput],
   );
 
   // 连接级错误（投不到具体会话的那种）用全局提示，避免悄悄失败
@@ -274,7 +287,7 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
   /** 组装 Bubble.List 的数据，content / status 都由消息状态派生 */
   const bubbleItems = useMemo<BubbleItemType[]>(
     () =>
-      messages.map((item) => {
+      displayMessages.map((item) => {
         const streaming = item.status === 'streaming';
         const answer = item.role === 'assistant' ? assistantContentOf(item) : null;
 
@@ -290,49 +303,62 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
         // 用户消息带上附件时，放在气泡上方
         if (item.role === 'user' && item.attachments && item.attachments.length > 0) {
           base.header = (
-            <div className="agent-user-files">
-              {item.attachments.map((file) => {
-                // 实时附件用文件服务地址；历史附件只有容器路径 + agent，换工作区 URL 打开
-                const href =
-                  resolveAgentFileUrl(file.url) ??
-                  (file.filePath && file.agent
-                    ? workspaceFileUrl(file.agent, file.filePath)
-                    : undefined);
-                const openUrl = file.url ?? href;
-                return (
-                  <Tag
-                    key={file.uid}
-                    icon={<PaperClipOutlined />}
-                    className="agent-file-tag"
-                    title={`${file.name}${file.size ? ` · ${formatFileSize(file.size)}` : ''}`}
-                  >
-                    {href ? (
-                      <a
-                        className="agent-file-link"
-                        href={href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={
-                          preview && openUrl
-                            ? (event) => {
-                                event.preventDefault();
-                                preview.openFile({ url: openUrl, name: file.name });
-                              }
-                            : undefined
-                        }
-                      >
-                        {file.name}
-                      </a>
-                    ) : (
-                      file.name
-                    )}
-                    {file.size > 0 ? (
-                      <span className="agent-file-size">{formatFileSize(file.size)}</span>
-                    ) : null}
-                  </Tag>
-                );
-              })}
+            <div className="agent-user-message-header">
+              {observerMode ? (
+                <Tag color="blue" className="agent-twin-source">
+                  企业微信任务
+                </Tag>
+              ) : null}
+              <div className="agent-user-files">
+                {item.attachments.map((file) => {
+                  // 实时附件用文件服务地址；历史附件只有容器路径 + agent，换工作区 URL 打开
+                  const href =
+                    resolveAgentFileUrl(file.url) ??
+                    (file.filePath && file.agent
+                      ? workspaceFileUrl(file.agent, file.filePath)
+                      : undefined);
+                  const openUrl = file.url ?? href;
+                  return (
+                    <Tag
+                      key={file.uid}
+                      icon={<PaperClipOutlined />}
+                      className="agent-file-tag"
+                      title={`${file.name}${file.size ? ` · ${formatFileSize(file.size)}` : ''}`}
+                    >
+                      {href ? (
+                        <a
+                          className="agent-file-link"
+                          href={href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={
+                            preview && openUrl
+                              ? (event) => {
+                                  event.preventDefault();
+                                  preview.openFile({ url: openUrl, name: file.name });
+                                }
+                              : undefined
+                          }
+                        >
+                          {file.name}
+                        </a>
+                      ) : (
+                        file.name
+                      )}
+                      {file.size > 0 ? (
+                        <span className="agent-file-size">{formatFileSize(file.size)}</span>
+                      ) : null}
+                    </Tag>
+                  );
+                })}
+              </div>
             </div>
+          );
+        } else if (observerMode && item.role === 'user') {
+          base.header = (
+            <Tag color="blue" className="agent-twin-source">
+              企业微信任务
+            </Tag>
           );
         }
 
@@ -356,7 +382,7 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
 
         return base;
       }),
-    [messages, replayTurn, preview],
+    [displayMessages, observerMode, replayTurn, preview],
   );
 
   const confirmClear = useCallback(() => {
@@ -378,8 +404,8 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
     <div className="agent-page">
       <section className="agent-main">
         <AgentHeader
-          title={chat.activeConversation.label}
-          messageCount={messages.length}
+          title={observerMode ? '数字分身观测台' : chat.activeConversation.label}
+          messageCount={displayMessages.length}
           agent={chat.agent}
           agents={chat.agents}
           onAgentChange={chat.setAgent}
@@ -415,6 +441,7 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
           executorMessage={chat.executorMessage}
           onExecutorChange={chat.setExecutorEnabled}
           onOpenFiles={onOpenFiles}
+          observerMode={observerMode}
         />
 
         <div className="agent-body">
@@ -424,7 +451,7 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
             onReconnect={chat.reconnect}
           />
           <div className="agent-chat-surface">
-            {chat.hasMore || chat.historyLoading ? (
+            {!observerMode && (chat.hasMore || chat.historyLoading) ? (
               <div className="agent-history-bar">
                 <Button size="small" type="text" loading={chat.historyLoading} onClick={chat.loadMore}>
                   加载更早的消息
@@ -433,7 +460,23 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
             ) : null}
 
             <div className="agent-messages">
-              {isEmpty ? (
+              {observerMode && displayIsEmpty ? (
+                <div className="agent-twin-waiting">
+                  <Avatar
+                    className="agent-twin-waiting-icon"
+                    size={52}
+                    icon={<CloudServerOutlined />}
+                  />
+                  <div className="agent-twin-waiting-title">
+                    {chat.executorStatus === 'readying' ? '数字分身正在上线' : '数字分身已开启'}
+                  </div>
+                  <div className="agent-twin-waiting-desc">
+                    {chat.executorStatus === 'readying'
+                      ? '正在建立页面执行通道，请稍候。'
+                      : '等待来自企业微信的查询任务，执行过程会实时显示在这里。'}
+                  </div>
+                </div>
+              ) : displayIsEmpty ? (
                 <AgentWelcome onPick={(text) => composerRef.current?.fill(text)} />
               ) : (
                 <Bubble.List
@@ -448,23 +491,25 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
           </div>
         </div>
 
-        <AgentComposer
-          ref={composerRef}
-          streaming={chat.streaming}
-          mode={chat.mode}
-          connection={chat.connection}
-          latency={chat.latency}
-          usage={chat.usage}
-          skills={chat.skills}
-          skillsLoading={chat.skillsLoading}
-          uiFollow={chat.uiFollow}
-          canFollow={hasHumanMessage}
-          onUIFollowChange={chat.setUIFollow}
-          compact={embedded}
-          onSend={chat.send}
-          onSteer={chat.steer}
-          onAbort={chat.abort}
-        />
+        {observerMode ? null : (
+          <AgentComposer
+            ref={composerRef}
+            streaming={chat.streaming}
+            mode={chat.mode}
+            connection={chat.connection}
+            latency={chat.latency}
+            usage={chat.usage}
+            skills={chat.skills}
+            skillsLoading={chat.skillsLoading}
+            uiFollow={chat.uiFollow}
+            canFollow={hasHumanMessage}
+            onUIFollowChange={chat.setUIFollow}
+            compact={embedded}
+            onSend={chat.send}
+            onSteer={chat.steer}
+            onAbort={chat.abort}
+          />
+        )}
       </section>
 
       <AgentSettingsDrawer

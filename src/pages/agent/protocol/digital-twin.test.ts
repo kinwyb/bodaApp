@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { CLIENT_TYPE, ERROR_CODE, SYSTEM_TYPE } from './envelope.ts';
+import { AGENT_EVENT, CLIENT_TYPE, ERROR_CODE, KIND, SYSTEM_TYPE } from './envelope.ts';
 import { parseHello } from './downlink/system.ts';
+import { mapLifecycleEvent } from './downlink/lifecycle.ts';
+import { DIGITAL_TWIN_CONVERSATION_ID, isDigitalTwinSession } from './digital-twin.ts';
 import { buildExecutorReady } from './uplink/executor-ready.ts';
 import { buildExecutorUnready } from './uplink/executor-unready.ts';
 
@@ -49,5 +51,45 @@ describe('digital twin protocol', () => {
     assert.equal(SYSTEM_TYPE.executorRevoked, 'executor.revoked');
     assert.equal(ERROR_CODE.executorBusy, 'executor_busy');
     assert.equal(ERROR_CODE.digitalTwinDisabled, 'digital_twin_disabled');
+  });
+
+  it('routes remote user messages only into the digital twin observer feed', () => {
+    const envelope = {
+      v: 1,
+      id: 'evt-1',
+      kind: KIND.agent,
+      type: AGENT_EVENT.userMessageCompleted,
+      eventID: 'item-1',
+      ts: Date.now(),
+      data: {
+        event: AGENT_EVENT.userMessageCompleted,
+        role: 'user',
+        content: '查询今天的预订单',
+      },
+    };
+
+    assert.deepEqual(mapLifecycleEvent(envelope.type, envelope.data, 'conv-1', envelope), []);
+    assert.deepEqual(
+      mapLifecycleEvent(
+        envelope.type,
+        envelope.data,
+        DIGITAL_TWIN_CONVERSATION_ID,
+        envelope,
+        { includeUserMessages: true },
+      ),
+      [
+        {
+          type: 'user-message',
+          conversationId: DIGITAL_TWIN_CONVERSATION_ID,
+          text: '查询今天的预订单',
+          eventId: 'item-1',
+        },
+      ],
+    );
+  });
+
+  it('recognizes server digital twin sessions', () => {
+    assert.equal(isDigitalTwinSession('ws_Emp001_twin_tab-7'), true);
+    assert.equal(isDigitalTwinSession('ws_Emp001_conv-7'), false);
   });
 });

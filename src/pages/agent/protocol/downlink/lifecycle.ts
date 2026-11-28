@@ -7,9 +7,15 @@
  */
 
 import type { AgentEventHandler } from '../events';
-import { AGENT_EVENT } from '../envelope';
+import { AGENT_EVENT } from '../envelope.ts';
 
-export const mapLifecycleEvent: AgentEventHandler = (name, data, conversationId) => {
+export const mapLifecycleEvent: AgentEventHandler = (
+  name,
+  data,
+  conversationId,
+  envelope,
+  context,
+) => {
   switch (name) {
     case AGENT_EVENT.error:
       return [
@@ -24,8 +30,18 @@ export const mapLifecycleEvent: AgentEventHandler = (name, data, conversationId)
       return [{ type: 'reply-done', conversationId }];
 
     case AGENT_EVENT.userMessageStart:
-    case AGENT_EVENT.userMessageCompleted:
       return [];
+
+    case AGENT_EVENT.userMessageCompleted:
+      if (!context?.includeUserMessages || !data.content) return [];
+      return [
+        {
+          type: 'user-message',
+          conversationId,
+          text: data.content,
+          eventId: envelope.eventID,
+        },
+      ];
 
     default:
       return undefined;
