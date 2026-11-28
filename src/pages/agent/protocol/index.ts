@@ -33,6 +33,7 @@ export {
 export type { UIEventBatch, UIEventNotice } from './ui-event';
 export type {
   UIAction,
+  UIActionEffect,
   UIActionParam,
   UIActionReturn,
   UIColumn,

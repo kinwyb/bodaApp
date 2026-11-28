@@ -67,6 +67,9 @@ export type UIActionParamType = UIFieldType | 'object';
  */
 export type UIActionReturn = 'result' | 'patch' | 'full';
 
+/** 动作副作用等级：只读 / 仅页面状态 / 业务写操作。 */
+export type UIActionEffect = 'read' | 'state' | 'write';
+
 /** 命令参数说明：模型据此构造 ui_act 的 params，不用去猜字段名 */
 export type UIActionParam = {
   /** 参数名，就是 ui_act 的 params 里的键 */
@@ -88,6 +91,8 @@ export type UIAction = {
   /** 命令所在位置：工具栏 / 筛选区 / 表单内 / 行内 */
   group?: 'toolbar' | 'filter' | 'form' | 'row';
   danger?: boolean;
+  /** 动作副作用等级；业务动作省略时按 write 保守处理。 */
+  effect?: UIActionEffect;
   disabled?: boolean;
   /**
    * 执行后**停在用户确认**，不会立刻生效。
