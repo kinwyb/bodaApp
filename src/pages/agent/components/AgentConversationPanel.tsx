@@ -9,7 +9,13 @@
 
 import React, { useCallback, useMemo, useState } from 'react';
 import { Button, Empty, Popconfirm, Popover, Tooltip } from 'antd';
-import { DeleteOutlined, LoadingOutlined, MessageOutlined, PlusOutlined } from '@ant-design/icons';
+import {
+  CloudServerOutlined,
+  DeleteOutlined,
+  LoadingOutlined,
+  MessageOutlined,
+  PlusOutlined,
+} from '@ant-design/icons';
 import dayjs from 'dayjs';
 import type { AgentConversation } from '../types';
 import { useI18n } from '@/i18n/context';
@@ -35,6 +41,10 @@ export const AgentConversationPanel: React.FC<{
   hasMore: boolean;
   /** 正在等待服务端确认删除的会话 key */
   deletingKeys: string[];
+  /** 数字分身在线时只允许查看历史，不允许新建或删除。 */
+  readOnly?: boolean;
+  /** 从历史列表返回数字分身观测台。 */
+  onShowTwin?: () => void;
   /** 打开 / 关闭浮层（打开时外层去刷新列表） */
   onOpenChange?: (open: boolean) => void;
   onSwitch: (key: string) => void;
@@ -47,6 +57,8 @@ export const AgentConversationPanel: React.FC<{
   loading,
   hasMore,
   deletingKeys,
+  readOnly = false,
+  onShowTwin,
   onOpenChange,
   onSwitch,
   onCreate,
@@ -86,9 +98,18 @@ export const AgentConversationPanel: React.FC<{
 
   const content = (
     <div className="agent-conv-panel">
-      <Button block className="agent-conv-new" icon={<PlusOutlined />} onClick={handleCreate}>
-        {t('新建对话')}
-      </Button>
+      {onShowTwin ? (
+        <Button block className="agent-conv-new" icon={<CloudServerOutlined />} onClick={() => {
+          onShowTwin();
+          handleOpenChange(false);
+        }}>
+          {t('数字分身观测台')}
+        </Button>
+      ) : (
+        <Button block className="agent-conv-new" icon={<PlusOutlined />} onClick={handleCreate}>
+          {t('新建对话')}
+        </Button>
+      )}
 
       <div className="agent-conv-list">
         {items.length === 0 ? (
@@ -96,7 +117,7 @@ export const AgentConversationPanel: React.FC<{
         ) : (
           items.map(({ conversation, time }) => {
             // 只有已落库、能定位到 thread 的会话才能软删除；本地新建草稿没有可删记录。
-            const deletable = Boolean(conversation.threadId);
+            const deletable = !readOnly && Boolean(conversation.threadId);
             const deleting = deletable && deletingKeys.includes(conversation.key);
             return (
               <div

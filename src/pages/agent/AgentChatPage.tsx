@@ -27,7 +27,7 @@ import type {
   AgentConnectionStatus,
   AgentMedia,
 } from './types';
-import { assistantContentOf, hasRenderableContent, timelineOf } from './types';
+import { assistantContentOf, hasRenderableContent, taskSourceLabel, timelineOf } from './types';
 import { AGENT_MAX_AUTO_RETRY } from './constants';
 import {
   resolveAgentFileUrl,
@@ -35,7 +35,7 @@ import {
   workspaceFileUrl,
 } from './files';
 import type { AgentFilePreviewTarget } from './files';
-import { mediaKeyOf } from './protocol';
+import { isDigitalTwinSession, mediaKeyOf } from './protocol';
 import { useAgentChat } from './chat/use-agent-chat';
 import { AgentAnswer } from './components/AgentAnswer';
 import { AgentApprovalModal } from './components/AgentApproval';
@@ -223,6 +223,8 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
   }, [chat.agent, onAgentChange]);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  /** 数字分身在线时临时查看的历史会话；空表示停留在观测台。 */
+  const [twinHistoryView, setTwinHistoryView] = useState({ observerMode: false, key: '' });
   /** 欢迎页快捷指令点选 → 填充输入框（不直接发送），给用户留出修改措辞的余地 */
   const composerRef = useRef<AgentComposerApi>(null);
 
@@ -230,8 +232,25 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
   const isEmpty = messages.length === 0;
   const hasHumanMessage = messages.some((message) => message.role === 'user');
   const observerMode = chat.executorEnabled;
-  const displayMessages = observerMode ? chat.twinMessages : messages;
+  const visibleConversations = chat.conversations.filter((conversation) => {
+    const isTwin = isDigitalTwinSession(conversation.sessionId ?? '');
+    return observerMode ? isTwin : !isTwin;
+  });
+  const twinHistoryKey = twinHistoryView.observerMode === observerMode ? twinHistoryView.key : '';
+  const setTwinHistoryKey = (key: string) => setTwinHistoryView({ observerMode, key });
+  const twinHistoryConversation = observerMode
+    ? visibleConversations.find((conversation) => conversation.key === twinHistoryKey)
+    : undefined;
+  const viewingTwin = observerMode && !twinHistoryConversation;
+  const displayMessages = observerMode
+    ? twinHistoryConversation?.messages ?? chat.twinMessages
+    : messages;
   const displayIsEmpty = displayMessages.length === 0;
+  const displayHasMore = observerMode ? Boolean(twinHistoryConversation?.hasMore) : chat.hasMore;
+  const displayHistoryLoading = observerMode
+    ? Boolean(twinHistoryConversation?.historyLoading)
+    : chat.historyLoading;
+
   /** 抽出来单独持有：下面的 useMemo 只依赖它，不必依赖整个 chat 对象 */
   const { clearError, replayTurn } = chat;
 
@@ -290,6 +309,10 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
       displayMessages.map((item) => {
         const streaming = item.status === 'streaming';
         const answer = item.role === 'assistant' ? assistantContentOf(item) : null;
+        const sourceLabel =
+          item.role === 'user' && (item.source || observerMode)
+            ? taskSourceLabel(item.source)
+            : '';
 
         const base: BubbleItemType = {
           key: item.key,
@@ -304,9 +327,9 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
         if (item.role === 'user' && item.attachments && item.attachments.length > 0) {
           base.header = (
             <div className="agent-user-message-header">
-              {observerMode ? (
+              {sourceLabel ? (
                 <Tag color="blue" className="agent-twin-source">
-                  企业微信任务
+                  {sourceLabel}
                 </Tag>
               ) : null}
               <div className="agent-user-files">
@@ -354,10 +377,10 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
               </div>
             </div>
           );
-        } else if (observerMode && item.role === 'user') {
+        } else if (sourceLabel) {
           base.header = (
             <Tag color="blue" className="agent-twin-source">
-              企业微信任务
+              {sourceLabel}
             </Tag>
           );
         }
@@ -404,7 +427,11 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
     <div className="agent-page">
       <section className="agent-main">
         <AgentHeader
-          title={observerMode ? '数字分身观测台' : chat.activeConversation.label}
+          title={
+            viewingTwin
+              ? '数字分身观测台'
+              : twinHistoryConversation?.label ?? chat.activeConversation.label
+          }
           messageCount={displayMessages.length}
           agent={chat.agent}
           agents={chat.agents}
@@ -416,16 +443,21 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
           compact={embedded}
           conversationSlot={
             <AgentConversationPanel
-              conversations={chat.conversations}
-              activeKey={chat.activeKey}
+              conversations={visibleConversations}
+              activeKey={twinHistoryConversation?.key ?? (observerMode ? '' : chat.activeKey)}
               loading={chat.sessionsLoading}
               hasMore={chat.sessionsHasMore}
               deletingKeys={chat.deletingConversationKeys}
+              readOnly={observerMode}
+              onShowTwin={observerMode ? () => setTwinHistoryKey('') : undefined}
               // 打开浮层时刷新一次：别的端刚聊过的对话也能看到
               onOpenChange={(open) => {
                 if (open) chat.refreshSessions();
               }}
-              onSwitch={chat.switchConversation}
+              onSwitch={(key) => {
+                if (observerMode) setTwinHistoryKey(key);
+                chat.switchConversation(key);
+              }}
               onCreate={chat.createConversation}
               onDelete={chat.deleteConversation}
               onLoadMore={chat.loadMoreSessions}
@@ -451,16 +483,16 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
             onReconnect={chat.reconnect}
           />
           <div className="agent-chat-surface">
-            {!observerMode && (chat.hasMore || chat.historyLoading) ? (
+            {(!observerMode || twinHistoryConversation) && (displayHasMore || displayHistoryLoading) ? (
               <div className="agent-history-bar">
-                <Button size="small" type="text" loading={chat.historyLoading} onClick={chat.loadMore}>
+                <Button size="small" type="text" loading={displayHistoryLoading} onClick={chat.loadMore}>
                   加载更早的消息
                 </Button>
               </div>
             ) : null}
 
             <div className="agent-messages">
-              {observerMode && displayIsEmpty ? (
+              {viewingTwin && displayIsEmpty ? (
                 <div className="agent-twin-waiting">
                   <Avatar
                     className="agent-twin-waiting-icon"

@@ -200,6 +200,28 @@ export type AgentAssistantContent = {
 
 export type AgentMessageStatus = 'streaming' | 'done' | 'error' | 'aborted';
 
+/** 数字分身任务来源，服务端按受信任的 Delegation.Origin 下发。 */
+export type AgentTaskSource = {
+  channel: string;
+  accountID?: string;
+};
+
+const TASK_SOURCE_LABELS: Record<string, string> = {
+  wxcom: '企业微信',
+  feishu: '飞书',
+  telegram: 'Telegram',
+  whatsapp: 'WhatsApp',
+  cli: 'CLI',
+};
+
+/** 数字分身来源标签；未知渠道保留原始类型，避免新接入点被误标成企业微信。 */
+export function taskSourceLabel(source?: AgentTaskSource): string {
+  if (!source?.channel) return '数字分身任务';
+  const [kind, account] = source.channel.split(':', 2);
+  const label = TASK_SOURCE_LABELS[kind] ?? kind;
+  return account ? `${label} · ${account}` : label;
+}
+
 export type AgentMessage = {
   key: string;
   role: AgentRole;
@@ -208,6 +230,8 @@ export type AgentMessage = {
   createdAt: number;
   status: AgentMessageStatus;
   attachments?: AgentAttachment[];
+  /** 仅数字分身远端用户消息携带。 */
+  source?: AgentTaskSource;
   /** 历史消息对应后端的轮次 id，用于 turn.replay 补全过程 */
   turnId?: string;
   /** 该轮的过程被服务端截断（可用 replay 拉完整版） */
@@ -406,6 +430,8 @@ export type AgentHistoryTurn = {
   /** 毫秒时间戳 */
   createdAt: number;
   completedAt?: number;
+	/** 本轮任务的来源；普通 Web 轮次为空。 */
+	source?: AgentTaskSource;
   /**
    * 本轮 token 用量：只有 `last`（本轮）与 `contextWindow` 有值，`total` 恒为 0。
    * 对话累计看 AgentHistoryThread.usage；老数据没记录时为 undefined。

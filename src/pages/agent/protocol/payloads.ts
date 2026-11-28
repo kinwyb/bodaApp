@@ -36,6 +36,12 @@ export type DigitalTwinStateData = {
   mode?: string;
 };
 
+/** protocol.TaskSourceData：数字分身任务的动态来源。 */
+export type TaskSourceData = {
+  channel?: string;
+  accountID?: string;
+};
+
 /** protocol.AgentData：kind=agent 的 data */
 export type AgentEventData = {
   event?: string;
@@ -47,6 +53,7 @@ export type AgentEventData = {
   reasoning?: string;
   toolCalls?: AgentToolCall[];
   media?: AgentMedia[];
+  source?: TaskSourceData;
   approval?: { id?: string; content?: string; extra?: Record<string, unknown> };
   /** 结构化提问，仅 user_input 事件携带 */
   userInput?: UserInputData;

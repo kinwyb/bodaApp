@@ -257,6 +257,7 @@ export function historyMessagesOf(
       key: `h-${turn.seq}-u`,
       role: 'user',
       content: question,
+      source: turn.source,
       createdAt: turn.createdAt,
       status: 'done',
       attachments,

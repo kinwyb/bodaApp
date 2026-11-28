@@ -49,7 +49,13 @@ export type AgentStreamEvent =
       done?: boolean;
     }
   /** 数字分身任务来自远端渠道，由服务端 user_message_completed 帧还原成用户气泡。 */
-  | { type: 'user-message'; conversationId: string; text: string; eventId?: string }
+  | {
+      type: 'user-message';
+      conversationId: string;
+      text: string;
+      eventId?: string;
+      source?: import('../types').AgentTaskSource;
+    }
   /** 工具调用的一步（tool_start → loading，tool_completed → success/error） */
   | { type: 'tool'; conversationId: string; step: AgentToolStep }
   | { type: 'approval'; conversationId: string; approval: AgentApproval }

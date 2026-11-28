@@ -180,7 +180,7 @@ export const AgentHeader: React.FC<{
           </Tooltip>
         ) : null}
         {/* 会话记录入口（新建 / 历史），由 AgentConversationPanel 提供 */}
-        {temporary || observerMode ? null : conversationSlot}
+        {temporary ? null : conversationSlot}
         {/*
           断开入口：idle（未连接）、error（连接异常）、failed（自动重连已停手）都必须有，
           而且紧凑形态也要给 —— 缩成纯图标（约 32px）就不会把 60px 的顶栏挤换行。

@@ -399,6 +399,7 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
                 key: nextMessageKey('remote-user'),
                 role: 'user',
                 content: event.text,
+                source: event.source,
                 createdAt: Date.now(),
                 status: 'done',
               },
@@ -573,6 +574,16 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
       }
     });
 
+    const leaveTwinHistory = () => {
+      const current = stateRef.current;
+      const active = current.conversations.find((item) => item.key === current.activeKey);
+      if (!active || !isDigitalTwinSession(active.sessionId ?? '')) return;
+      const fallback = current.conversations.find(
+        (item) => !isDigitalTwinSession(item.sessionId ?? ''),
+      );
+      if (fallback) dispatch({ type: 'switch', key: fallback.key });
+    };
+
     const offStatus = transport.onStatusChange((status) => {
       connectionRef.current = status;
       setConnection(status);
@@ -591,10 +602,12 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
           setExecutorMessage('当前标签页正在接收数字分身任务');
           break;
         case 'unready':
+          leaveTwinHistory();
           setExecutorStatus('off');
           setExecutorMessage('');
           break;
         case 'revoked':
+          leaveTwinHistory();
           executorDesiredRef.current = false;
           writeExecutorDesired(false);
           setExecutorEnabledState(false);
@@ -602,6 +615,7 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
           setExecutorMessage('已被另一个标签页接管');
           break;
         case 'error':
+          leaveTwinHistory();
           executorDesiredRef.current = false;
           writeExecutorDesired(false);
           setExecutorEnabledState(false);
@@ -668,7 +682,7 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
       setSessionsLoading(false);
       dispatch({
         type: 'sessions',
-        items: page.items.filter((item) => !isDigitalTwinSession(item.sessionId)),
+        items: page.items,
         mode: sessionsModeRef.current,
       });
     });
@@ -724,6 +738,14 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
     writeExecutorDesired(enabled);
     setExecutorEnabledState(enabled);
     if (!enabled) {
+      const current = stateRef.current;
+      const active = current.conversations.find((item) => item.key === current.activeKey);
+      if (active && isDigitalTwinSession(active.sessionId ?? '')) {
+        const fallback = current.conversations.find(
+          (item) => !isDigitalTwinSession(item.sessionId ?? ''),
+        );
+        if (fallback) dispatch({ type: 'switch', key: fallback.key });
+      }
       setExecutorStatus('off');
       setExecutorMessage('');
       if (transport && connectionRef.current === 'connected') transport.unreadyExecutor();

@@ -40,6 +40,9 @@ export const mapLifecycleEvent: AgentEventHandler = (
           conversationId,
           text: data.content,
           eventId: envelope.eventID,
+          source: data.source?.channel
+            ? { channel: data.source.channel, accountID: data.source.accountID }
+            : undefined,
         },
       ];
 

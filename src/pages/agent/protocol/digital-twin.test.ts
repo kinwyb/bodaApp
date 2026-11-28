@@ -6,6 +6,7 @@ import { mapLifecycleEvent } from './downlink/lifecycle.ts';
 import { DIGITAL_TWIN_CONVERSATION_ID, isDigitalTwinSession } from './digital-twin.ts';
 import { buildExecutorReady } from './uplink/executor-ready.ts';
 import { buildExecutorUnready } from './uplink/executor-unready.ts';
+import { taskSourceLabel } from '../types.ts';
 
 describe('digital twin protocol', () => {
   it('parses digitalTwin state from hello with defaults', () => {
@@ -65,6 +66,7 @@ describe('digital twin protocol', () => {
         event: AGENT_EVENT.userMessageCompleted,
         role: 'user',
         content: '查询今天的预订单',
+        source: { channel: 'wxcom:work', accountID: 'bot-1' },
       },
     };
 
@@ -83,9 +85,17 @@ describe('digital twin protocol', () => {
           conversationId: DIGITAL_TWIN_CONVERSATION_ID,
           text: '查询今天的预订单',
           eventId: 'item-1',
+          source: { channel: 'wxcom:work', accountID: 'bot-1' },
         },
       ],
     );
+  });
+
+  it('labels task sources without assuming every channel is WeCom', () => {
+    assert.equal(taskSourceLabel({ channel: 'wxcom:work' }), '企业微信 · work');
+    assert.equal(taskSourceLabel({ channel: 'feishu:main' }), '飞书 · main');
+    assert.equal(taskSourceLabel({ channel: 'custom:prod' }), 'custom · prod');
+    assert.equal(taskSourceLabel(undefined), '数字分身任务');
   });
 
   it('recognizes server digital twin sessions', () => {
