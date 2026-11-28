@@ -396,7 +396,7 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
             conversationKey: event.conversationId,
             messages: [
               {
-                key: nextMessageKey('remote-user'),
+                key: event.eventId ? `remote-user-${event.eventId}` : nextMessageKey('remote-user'),
                 role: 'user',
                 content: event.text,
                 source: event.source,

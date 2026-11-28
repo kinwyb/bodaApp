@@ -3,11 +3,31 @@
  *
  * - error：这一轮失败（data.error.message 或 data.content）
  * - finished：一轮结束，界面据此把「正在生成」收尾
- * - user_message_start / user_message_completed：用户消息由前端自己插入，忽略即可
+ * - user_message_start / user_message_completed：普通聊天忽略；数字分身观测台还原远端用户消息
  */
 
 import type { AgentEventHandler } from '../events';
 import { AGENT_EVENT } from '../envelope.ts';
+
+const remoteUserMessage = (
+  data: import('../payloads').AgentEventData,
+  conversationId: string,
+  eventId: string | undefined,
+  include: boolean | undefined,
+) =>
+  include && data.content
+    ? [
+        {
+          type: 'user-message' as const,
+          conversationId,
+          text: data.content,
+          eventId,
+          source: data.source?.channel
+            ? { channel: data.source.channel, accountID: data.source.accountID }
+            : undefined,
+        },
+      ]
+    : [];
 
 export const mapLifecycleEvent: AgentEventHandler = (
   name,
@@ -30,21 +50,10 @@ export const mapLifecycleEvent: AgentEventHandler = (
       return [{ type: 'reply-done', conversationId }];
 
     case AGENT_EVENT.userMessageStart:
-      return [];
+      return remoteUserMessage(data, conversationId, envelope.eventID, context?.includeUserMessages);
 
     case AGENT_EVENT.userMessageCompleted:
-      if (!context?.includeUserMessages || !data.content) return [];
-      return [
-        {
-          type: 'user-message',
-          conversationId,
-          text: data.content,
-          eventId: envelope.eventID,
-          source: data.source?.channel
-            ? { channel: data.source.channel, accountID: data.source.accountID }
-            : undefined,
-        },
-      ];
+      return remoteUserMessage(data, conversationId, envelope.eventID, context?.includeUserMessages);
 
     default:
       return undefined;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { AGENT_EVENT, CLIENT_TYPE, ERROR_CODE, KIND, SYSTEM_TYPE } from './envelope.ts';
+import { AGENT_EVENT, CLIENT_TYPE, ERROR_CODE, KIND, SYSTEM_TYPE, conversationIdOf } from './envelope.ts';
 import { parseHello } from './downlink/system.ts';
 import { mapLifecycleEvent } from './downlink/lifecycle.ts';
 import { DIGITAL_TWIN_CONVERSATION_ID, isDigitalTwinSession } from './digital-twin.ts';
@@ -89,6 +89,30 @@ describe('digital twin protocol', () => {
         },
       ],
     );
+
+    const started = {
+      ...envelope,
+      type: AGENT_EVENT.userMessageStart,
+      data: { ...envelope.data, event: AGENT_EVENT.userMessageStart },
+    };
+    assert.deepEqual(
+      mapLifecycleEvent(
+        started.type,
+        started.data,
+        DIGITAL_TWIN_CONVERSATION_ID,
+        started,
+        { includeUserMessages: true },
+      ),
+      [
+        {
+          type: 'user-message',
+          conversationId: DIGITAL_TWIN_CONVERSATION_ID,
+          text: '查询今天的预订单',
+          eventId: 'item-1',
+          source: { channel: 'wxcom:work', accountID: 'bot-1' },
+        },
+      ],
+    );
   });
 
   it('labels task sources without assuming every channel is WeCom', () => {
@@ -101,5 +125,9 @@ describe('digital twin protocol', () => {
   it('recognizes server digital twin sessions', () => {
     assert.equal(isDigitalTwinSession('ws_Emp001_twin_tab-7'), true);
     assert.equal(isDigitalTwinSession('ws_Emp001_conv-7'), false);
+    assert.equal(
+      conversationIdOf('ws_Emp001_twin_tab-7', new Map(), { userId: 'Emp001' }),
+      DIGITAL_TWIN_CONVERSATION_ID,
+    );
   });
 });

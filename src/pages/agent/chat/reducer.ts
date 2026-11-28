@@ -239,14 +239,18 @@ export function chatReducer(state: AgentChatState, action: AgentChatAction): Age
 
     case 'append': {
       const { conversationKey, messages, autoLabel } = action;
-      return withConversation(state, conversationKey, (conversation) => ({
-        ...conversation,
-        messages: [...conversation.messages, ...messages],
-        updatedAt: Date.now(),
-        // 首次提问时用问题前 20 字当标题，省得用户再手动改名
-        label:
-          autoLabel && conversation.label === DEFAULT_LABEL ? autoLabel.slice(0, 20) : conversation.label,
-      }));
+      return withConversation(state, conversationKey, (conversation) => {
+        const byKey = new Map(conversation.messages.map((message) => [message.key, message]));
+        messages.forEach((message) => byKey.set(message.key, message));
+        return {
+          ...conversation,
+          messages: [...byKey.values()],
+          updatedAt: Date.now(),
+          // 首次提问时用问题前 20 字当标题，省得用户再手动改名
+          label:
+            autoLabel && conversation.label === DEFAULT_LABEL ? autoLabel.slice(0, 20) : conversation.label,
+        };
+      });
     }
 
     case 'setUIFollow':

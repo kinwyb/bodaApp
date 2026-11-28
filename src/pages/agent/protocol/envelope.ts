@@ -6,6 +6,8 @@
  * - 未知 kind 与未知 type 一律忽略，服务端可平滑扩展
  */
 
+import { DIGITAL_TWIN_CONVERSATION_ID, isDigitalTwinSession } from './digital-twin.ts';
+
 export type AgentEnvelope = {
   v: number;
   id: string;
@@ -200,6 +202,7 @@ export function conversationIdOf(
   identity?: { userId?: string },
 ): string {
   if (!sessionID) return '';
+  if (isDigitalTwinSession(sessionID)) return DIGITAL_TWIN_CONVERSATION_ID;
 
   const mapped = sessions.get(sessionID);
   if (mapped) return mapped;
