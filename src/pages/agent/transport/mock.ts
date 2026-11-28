@@ -20,7 +20,7 @@ import { buildMockHistory } from '../mock/history';
 import { buildMockScript } from '../mock/scripts';
 import { sleep, splitText } from '../mock/util';
 import { isSteerMessage } from '../commands';
-import type { AgentHello, AgentTransport, AgentUIRequest } from './types';
+import type { AgentExecutorEvent, AgentHello, AgentTransport, AgentUIRequest } from './types';
 
 /** 演示用的 agent 列表（结构与 hello 下发的 AgentInfo 一致） */
 const MOCK_AGENTS: AgentInfo[] = [
@@ -85,6 +85,7 @@ export function createMockTransport(): AgentTransport {
   const skillListeners = new Set<(result: AgentSkillList) => void>();
   const latencyListeners = new Set<(ms: number) => void>();
   const uiListeners = new Set<(request: AgentUIRequest) => void>();
+  const executorListeners = new Set<(event: AgentExecutorEvent) => void>();
 
   let status: import('../types').AgentConnectionStatus = 'idle';
   let cancelled = false;
@@ -423,6 +424,16 @@ export function createMockTransport(): AgentTransport {
       }
     },
 
+    readyExecutor() {
+      executorListeners.forEach((listener) =>
+        listener({ type: 'error', code: 'digital_twin_disabled', message: '演示模式未启用数字分身' }),
+      );
+    },
+
+    unreadyExecutor() {
+      executorListeners.forEach((listener) => listener({ type: 'unready' }));
+    },
+
     onEvent(listener) {
       eventListeners.add(listener);
       return () => {
@@ -473,6 +484,13 @@ export function createMockTransport(): AgentTransport {
       uiListeners.add(listener);
       return () => {
         uiListeners.delete(listener);
+      };
+    },
+
+    onExecutorChange(listener) {
+      executorListeners.add(listener);
+      return () => {
+        executorListeners.delete(listener);
       };
     },
   };

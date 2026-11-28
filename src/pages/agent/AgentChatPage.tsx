@@ -409,6 +409,11 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
           onClear={confirmClear}
           onCreate={chat.createConversation}
           onReconnect={chat.reconnect}
+          digitalTwinEnabled={chat.digitalTwin.enabled}
+          executorEnabled={chat.executorEnabled}
+          executorStatus={chat.executorStatus}
+          executorMessage={chat.executorMessage}
+          onExecutorChange={chat.setExecutorEnabled}
           onOpenFiles={onOpenFiles}
         />
 

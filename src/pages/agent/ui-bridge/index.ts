@@ -22,6 +22,7 @@ export {
   currentRev,
   emitActiveUIEvent,
   emitUIEvent,
+  isUIWorkbenchReady,
   registerUIEventSink,
   setUIEventCaptureEnabled,
 } from './store';

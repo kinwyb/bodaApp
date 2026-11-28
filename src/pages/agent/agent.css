@@ -241,6 +241,28 @@
   cursor: pointer;
 }
 
+.agent-twin-control {
+  flex: 0 0 auto;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: #f5f5f5;
+}
+
+.agent-twin-icon {
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.agent-twin-label {
+  font-size: 12px;
+  line-height: 1;
+  color: rgba(0, 0, 0, 0.72);
+  white-space: nowrap;
+}
+
 .agent-model-select {
   width: 148px;
 }
@@ -267,6 +289,20 @@
 
 .agent-model-select-compact {
   width: 108px;
+}
+
+.agent-header-compact .agent-twin-control {
+  width: auto;
+  padding: 0 6px;
+  gap: 4px;
+}
+
+.agent-header-compact .agent-twin-icon {
+  display: none;
+}
+
+.agent-header-compact .agent-twin-label {
+  font-size: 11px;
 }
 
 /* ---------------- 消息区 ---------------- */

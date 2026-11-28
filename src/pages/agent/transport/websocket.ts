@@ -22,6 +22,8 @@ import {
   buildChatUserInput,
   buildChatCancel,
   buildChatSend,
+  buildExecutorReady,
+  buildExecutorUnready,
   buildPing,
   buildSessionDelete,
   buildSessionHistory,
@@ -41,12 +43,22 @@ import {
   toReplayEvent,
   uid,
 } from '../protocol';
-import type { AgentSessionPage, AgentSkillList, UIResponsePayload } from '../protocol';
-import type { AgentHello, AgentTransport, AgentUIRequest } from './types';
+import type { AgentSessionPage, AgentSkillList, ExecutorRevokedData, UIResponsePayload } from '../protocol';
+import type { AgentExecutorEvent, AgentHello, AgentTransport, AgentUIRequest } from './types';
 import { installFrameTrace, traceIncoming, traceUplink } from './frame-trace';
 
 /** 上行请求的类别：决定响应回来时用哪种方式解析 */
-type PendingKind = 'chat' | 'history' | 'replay' | 'sessions' | 'skills' | 'delete' | 'approval' | 'user-input';
+type PendingKind =
+  | 'chat'
+  | 'history'
+  | 'replay'
+  | 'sessions'
+  | 'skills'
+  | 'delete'
+  | 'approval'
+  | 'user-input'
+  | 'executor-ready'
+  | 'executor-unready';
 
 /**
  * 重连退避：1s → 2s → 4s → 8s → 15s（封顶），最多自动重试 AGENT_MAX_AUTO_RETRY 次。
@@ -113,6 +125,7 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
   const skillListeners = new Set<(result: AgentSkillList) => void>();
   const latencyListeners = new Set<(ms: number) => void>();
   const uiListeners = new Set<(request: AgentUIRequest) => void>();
+  const executorListeners = new Set<(event: AgentExecutorEvent) => void>();
 
   /** 上行信封 id → 请求上下文（ack / error / 历史 / 回放 靠 replyTo 找回） */
   const pending = new Map<
@@ -273,6 +286,23 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
       case SYSTEM_TYPE.ack: {
         const data = parseAck(envelope.data);
         const request = envelope.replyTo ? pending.get(envelope.replyTo) : undefined;
+        if (request?.kind === 'executor-ready' || request?.kind === 'executor-unready') {
+          if (envelope.replyTo) pending.delete(envelope.replyTo);
+          if (data.ok) {
+            executorListeners.forEach((listener) =>
+              listener(
+                request.kind === 'executor-ready'
+                  ? { type: 'ready', sessionId: data.sessionID }
+                  : { type: 'unready' },
+              ),
+            );
+          } else {
+            executorListeners.forEach((listener) =>
+              listener({ type: 'error', message: data.message || '执行器请求未被受理' }),
+            );
+          }
+          break;
+        }
         if (request && data.sessionID) {
           rememberSession(data.sessionID);
           // 登记后，下行 agent 事件靠 sessionID 就能定位会话
@@ -428,12 +458,26 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
           });
           break;
         }
+        if (request?.kind === 'executor-ready' || request?.kind === 'executor-unready') {
+          executorListeners.forEach((listener) =>
+            listener({ type: 'error', code: data.code, message: data.message }),
+          );
+          break;
+        }
         emit({
           type: 'error',
           // 找不到归属会话时作为连接级错误
           conversationId: request?.conversationId ?? '',
           message: data.message,
         });
+        break;
+      }
+
+      case SYSTEM_TYPE.executorRevoked: {
+        const data = (envelope.data ?? {}) as ExecutorRevokedData;
+        executorListeners.forEach((listener) =>
+          listener({ type: 'revoked', reason: data.reason || 'another_tab_ready' }),
+        );
         break;
       }
 
@@ -466,6 +510,7 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
     if (envelope.type !== UI_TYPE.request) return; // 未知 ui 类型按协议忽略
     const payload = parseUIRequest(envelope.data);
     if (!payload) return;
+    if (payload.targetID && payload.targetID !== viewerID) return;
 
     const respond = (body: UIResponsePayload) => {
       const reply = buildUIResponse(body, { replyTo: envelope.id, sessionID: envelope.sessionID });
@@ -784,6 +829,22 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
       );
     },
 
+    readyExecutor() {
+      postEnvelope(
+        buildExecutorReady({
+          targetID: viewerID,
+          mode: 'read',
+          uiReady: true,
+          bridgeVersion: 1,
+        }),
+        { conversationId: '', kind: 'executor-ready' },
+      );
+    },
+
+    unreadyExecutor() {
+      postEnvelope(buildExecutorUnready(), { conversationId: '', kind: 'executor-unready' });
+    },
+
     onEvent(listener) {
       eventListeners.add(listener);
       return () => {
@@ -831,6 +892,13 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
       uiListeners.add(listener);
       return () => {
         uiListeners.delete(listener);
+      };
+    },
+
+    onExecutorChange(listener) {
+      executorListeners.add(listener);
+      return () => {
+        executorListeners.delete(listener);
       };
     },
   };

@@ -6,16 +6,17 @@
  */
 
 import React, { useMemo } from 'react';
-import { Button, Dropdown, Select, Space, Tag, Tooltip, Typography } from 'antd';
+import { Button, Dropdown, Select, Space, Switch, Tag, Tooltip, Typography } from 'antd';
 import {
   ClearOutlined,
+  CloudServerOutlined,
   EllipsisOutlined,
   FolderOpenOutlined,
   PlusOutlined,
   ReloadOutlined,
   SettingOutlined,
 } from '@ant-design/icons';
-import type { AgentConnectionStatus, AgentInfo } from '../types';
+import type { AgentConnectionStatus, AgentExecutorStatus, AgentInfo } from '../types';
 import { CONNECTION_HINT, CONNECTION_META, FALLBACK_AGENT_OPTIONS, RECONNECTABLE_STATUSES } from '../constants';
 import { useI18n } from '@/i18n/context';
 
@@ -39,6 +40,11 @@ export const AgentHeader: React.FC<{
   onClear: () => void;
   onCreate: () => void;
   onReconnect: () => void;
+  digitalTwinEnabled: boolean;
+  executorEnabled: boolean;
+  executorStatus: AgentExecutorStatus;
+  executorMessage: string;
+  onExecutorChange: (enabled: boolean) => void;
   /** 打开工作台文件浏览面板（仅工作台嵌入时提供） */
   onOpenFiles?: () => void;
 }> = ({
@@ -57,6 +63,11 @@ export const AgentHeader: React.FC<{
   onClear,
   onCreate,
   onReconnect,
+  digitalTwinEnabled,
+  executorEnabled,
+  executorStatus,
+  executorMessage,
+  onExecutorChange,
   onOpenFiles,
 }) => {
   const { t } = useI18n();
@@ -101,6 +112,17 @@ export const AgentHeader: React.FC<{
     .filter(Boolean)
     .join(' · ');
 
+  const executorText = (() => {
+    if (executorStatus === 'online') return t('分身在线');
+    if (executorStatus === 'readying') return t('分身启动中');
+    if (executorStatus === 'revoked') return t('分身已被接管');
+    if (executorStatus === 'error') return t('分身启用失败');
+    return t('开启数字分身');
+  })();
+  const executorHint = executorMessage || executorText;
+  const executorDisabled =
+    !digitalTwinEnabled || (connection !== 'connected' && !executorEnabled);
+
   return (
     <header className={`agent-header${compact ? ' agent-header-compact' : ''}`}>
       <div className="agent-header-left">
@@ -138,6 +160,22 @@ export const AgentHeader: React.FC<{
             {statusTag.text}
           </Tag>
         </Tooltip>
+        {digitalTwinEnabled ? (
+          <Tooltip title={executorHint}>
+            <span className="agent-twin-control">
+              <CloudServerOutlined className="agent-twin-icon" />
+              <span className="agent-twin-label">{compact ? t('数字分身') : executorText}</span>
+              <Switch
+                size="small"
+                checked={executorEnabled}
+                loading={executorStatus === 'readying'}
+                disabled={executorDisabled}
+                onChange={onExecutorChange}
+                aria-label={executorText}
+              />
+            </span>
+          </Tooltip>
+        ) : null}
         {/* 会话记录入口（新建 / 历史），由 AgentConversationPanel 提供 */}
         {temporary ? null : conversationSlot}
         {/*
