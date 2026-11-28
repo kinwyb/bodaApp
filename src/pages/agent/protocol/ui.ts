@@ -67,6 +67,9 @@ export type UIActionParamType = UIFieldType | 'object';
  */
 export type UIActionReturn = 'result' | 'patch' | 'full';
 
+/** 动作副作用等级：只读 / 仅页面状态 / 业务写操作。 */
+export type UIActionEffect = 'read' | 'state' | 'write';
+
 /** 命令参数说明：模型据此构造 ui_act 的 params，不用去猜字段名 */
 export type UIActionParam = {
   /** 参数名，就是 ui_act 的 params 里的键 */
@@ -88,6 +91,8 @@ export type UIAction = {
   /** 命令所在位置：工具栏 / 筛选区 / 表单内 / 行内 */
   group?: 'toolbar' | 'filter' | 'form' | 'row';
   danger?: boolean;
+  /** 动作副作用等级；业务动作省略时按 write 保守处理。 */
+  effect?: UIActionEffect;
   disabled?: boolean;
   /**
    * 执行后**停在用户确认**，不会立刻生效。
@@ -513,6 +518,10 @@ export type UIRequestOp = 'observe' | 'act' | 'navigate';
 /** 服务端下发的请求载荷 */
 export type UIRequestPayload = {
   op: UIRequestOp;
+  /** 数字分身任务的目标执行器；普通 Web 本地请求为空 */
+  targetID?: string;
+  /** 数字分身页面操作模式；普通 Web 本地请求为空 */
+  mode?: 'read' | 'write';
   /** act 的命令 ID，必须来自最近一次快照的 actions[].id */
   cmd?: string;
   params?: Record<string, unknown>;
@@ -559,6 +568,8 @@ export function parseUIRequest(data: unknown): UIRequestPayload | null {
   if (raw.op !== 'observe' && raw.op !== 'act' && raw.op !== 'navigate') return null;
 
   const payload: UIRequestPayload = { op: raw.op };
+  if (typeof raw.targetID === 'string' && raw.targetID) payload.targetID = raw.targetID;
+  if (raw.mode === 'read' || raw.mode === 'write') payload.mode = raw.mode;
   if (typeof raw.cmd === 'string' && raw.cmd) payload.cmd = raw.cmd;
   if (raw.params && typeof raw.params === 'object') {
     payload.params = raw.params as Record<string, unknown>;

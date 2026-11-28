@@ -29,6 +29,13 @@ export type TokenUsageData = {
   modelContextWindow?: number;
 };
 
+/** protocol.DigitalTwinState：当前连接可见的数字分身能力状态 */
+export type DigitalTwinStateData = {
+  enabled?: boolean;
+  activeTargetID?: string;
+  mode?: string;
+};
+
 /** protocol.AgentData：kind=agent 的 data */
 export type AgentEventData = {
   event?: string;
@@ -99,6 +106,8 @@ export type HelloData = {
   defaultAgent?: string;
   /** 心跳间隔（秒） */
   heartbeat?: number;
+  /** 数字分身能力状态；未配置时服务端可省略 */
+  digitalTwin?: DigitalTwinStateData;
 };
 
 /** protocol.AgentSkillInfo */
@@ -132,6 +141,24 @@ export type AckData = {
 export type PongData = {
   clientTS?: number;
   serverTS?: number;
+};
+
+/** protocol.ExecutorReadyData（上行：当前标签页声明成为执行器） */
+export type ExecutorReadyData = {
+  targetID: string;
+  mode?: 'read' | 'write';
+  /** 页面桥 runtime 与 ui.request handler 已注册 */
+  uiReady: boolean;
+  bridgeVersion: number;
+  capabilities?: string[];
+};
+
+/** protocol.ExecutorUnreadyData（上行：取消当前标签页执行器） */
+export type ExecutorUnreadyData = Record<string, never>;
+
+/** protocol.ExecutorRevokedData（下行：执行器被服务端撤销） */
+export type ExecutorRevokedData = {
+  reason?: string;
 };
 
 /** protocol.ErrorBody */

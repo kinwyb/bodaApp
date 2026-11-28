@@ -6,8 +6,15 @@
  */
 
 import type { AgentInfo } from '../../types';
-import type { AckData, ErrorBody, PongData } from '../payloads';
+import type { AckData, DigitalTwinStateData, ErrorBody, PongData } from '../payloads';
 import type { HelloData } from '../payloads';
+
+/** hello 里的数字分身能力状态（字段都有兜底值） */
+export type DigitalTwinInfo = {
+  enabled: boolean;
+  activeTargetID: string;
+  mode: string;
+};
 
 /** hello 归一化后的结构（字段都有兜底值） */
 export type HelloInfo = {
@@ -27,6 +34,7 @@ export type HelloInfo = {
   defaultAgent: string;
   /** 心跳间隔（秒） */
   heartbeat: number;
+  digitalTwin: DigitalTwinInfo;
 };
 
 export function parseHello(data: unknown): HelloInfo {
@@ -42,6 +50,15 @@ export function parseHello(data: unknown): HelloInfo {
     agents: Array.isArray(raw.agents) ? raw.agents : [],
     defaultAgent: raw.defaultAgent ?? '',
     heartbeat: raw.heartbeat ?? 30,
+    digitalTwin: parseDigitalTwin(raw.digitalTwin),
+  };
+}
+
+function parseDigitalTwin(raw: DigitalTwinStateData | undefined): DigitalTwinInfo {
+  return {
+    enabled: raw?.enabled === true,
+    activeTargetID: raw?.activeTargetID ?? '',
+    mode: raw?.mode ?? '',
   };
 }
 

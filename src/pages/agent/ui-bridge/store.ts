@@ -135,6 +135,11 @@ export function getWorkbenchHost(): UIWorkbenchHost | null {
   return workbenchGetter ? workbenchGetter() : null;
 }
 
+/** 工作台级界面桥是否已经注册且可读取。 */
+export function isUIWorkbenchReady(): boolean {
+  return getWorkbenchHost() !== null;
+}
+
 /** 注册弹窗层宿主（弹窗打开时注册，关闭时注销），返回注销函数 */
 export function registerDialogHost(view: string, getter: () => UIDialogHost | null): () => void {
   dialogHosts.set(view, getter);

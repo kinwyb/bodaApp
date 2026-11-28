@@ -307,6 +307,16 @@ export type AgentConversation = {
  */
 export type AgentConnectionStatus = 'idle' | 'connecting' | 'connected' | 'error' | 'failed';
 
+/** 当前浏览器标签页作为数字分身执行器的状态。 */
+export type AgentExecutorStatus = 'unavailable' | 'off' | 'readying' | 'online' | 'revoked' | 'error';
+
+/** 服务端 hello 下发的数字分身能力状态。 */
+export type AgentDigitalTwinState = {
+  enabled: boolean;
+  activeTargetID: string;
+  mode: string;
+};
+
 /** 后端 hello 下发的 agent 信息 */
 export type AgentInfo = {
   name: string;

@@ -11,6 +11,8 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import type {
   AgentConnectionStatus,
   AgentConversation,
+  AgentDigitalTwinState,
+  AgentExecutorStatus,
   AgentInfo,
   AgentMedia,
   AgentMessage,
@@ -24,6 +26,7 @@ import {
   clearWaitConfirms,
   consumeWaitConfirm,
   createUIRequestHandler,
+  isUIWorkbenchReady,
   registerUIEventSink,
   setUIEventCaptureEnabled,
 } from '../ui-bridge';
@@ -40,6 +43,27 @@ import {
   UI_EVENT_BATCH_THRESHOLD,
   type BufferedUIEvent,
 } from './ui-event-buffer';
+
+const EXECUTOR_DESIRED_STORAGE_KEY = 'buibui.agent.executor-enabled';
+
+function readExecutorDesired(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.sessionStorage.getItem(EXECUTOR_DESIRED_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function writeExecutorDesired(enabled: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (enabled) window.sessionStorage.setItem(EXECUTOR_DESIRED_STORAGE_KEY, 'true');
+    else window.sessionStorage.removeItem(EXECUTOR_DESIRED_STORAGE_KEY);
+  } catch {
+    // 隐私模式下不能持久化，不影响本次连接。
+  }
+}
 
 /**
  * 发送时使用的 agent。
@@ -99,6 +123,15 @@ export type AgentChatApi = {
   serverChatId: string;
   /** 当前页面是否为同一用户的后续临时会话 */
   temporary: boolean;
+  /** 服务端下发的数字分身能力 */
+  digitalTwin: AgentDigitalTwinState;
+  /** 用户是否希望当前标签页作为数字分身执行器 */
+  executorEnabled: boolean;
+  /** 当前标签页执行器状态 */
+  executorStatus: AgentExecutorStatus;
+  /** 执行器状态说明（用于按钮提示） */
+  executorMessage: string;
+  setExecutorEnabled: (enabled: boolean) => void;
   /** 当前选中的 agent */
   agent: string;
   setAgent: (name: string) => void;
@@ -161,6 +194,14 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
   const [viewerId, setViewerId] = useState('');
   const [serverChatId, setServerChatId] = useState('');
   const [temporary, setTemporary] = useState(false);
+  const [digitalTwin, setDigitalTwin] = useState<AgentDigitalTwinState>({
+    enabled: false,
+    activeTargetID: '',
+    mode: '',
+  });
+  const [executorEnabled, setExecutorEnabledState] = useState(readExecutorDesired);
+  const [executorStatus, setExecutorStatus] = useState<AgentExecutorStatus>('off');
+  const [executorMessage, setExecutorMessage] = useState('');
   const [latency, setLatency] = useState<number | undefined>(undefined);
   const [lastError, setLastError] = useState('');
   const [sessionsLoading, setSessionsLoading] = useState(false);
@@ -187,6 +228,8 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
   /** 事件 sink 不应依赖 React 渲染闭包 */
   const connectionRef = useRef<AgentConnectionStatus>('idle');
   const temporaryRef = useRef(false);
+  const digitalTwinRef = useRef(digitalTwin);
+  const executorDesiredRef = useRef(executorEnabled);
   const deletingKeysRef = useRef(new Set<string>());
   const onLiveMediaRef = useRef(options.onLiveMedia);
 
@@ -470,6 +513,36 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
       setConnection(status);
       if (status !== 'connected') {
         uiEventBatchInFlightRef.current = false;
+        if (executorDesiredRef.current) {
+          setExecutorStatus('off');
+          setExecutorMessage('连接断开，恢复后自动重新上线');
+        }
+      }
+    });
+    const offExecutor = transport.onExecutorChange((event) => {
+      switch (event.type) {
+        case 'ready':
+          setExecutorStatus('online');
+          setExecutorMessage('当前标签页正在接收数字分身任务');
+          break;
+        case 'unready':
+          setExecutorStatus('off');
+          setExecutorMessage('');
+          break;
+        case 'revoked':
+          executorDesiredRef.current = false;
+          writeExecutorDesired(false);
+          setExecutorEnabledState(false);
+          setExecutorStatus('revoked');
+          setExecutorMessage('已被另一个标签页接管');
+          break;
+        case 'error':
+          executorDesiredRef.current = false;
+          writeExecutorDesired(false);
+          setExecutorEnabledState(false);
+          setExecutorStatus('error');
+          setExecutorMessage(event.message || '执行器启用失败');
+          break;
       }
     });
     const offLatency = transport.onLatency(setLatency);
@@ -481,6 +554,28 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
       setServerChatId(hello.chatId);
       setTemporary(hello.temporary);
       temporaryRef.current = hello.temporary;
+      digitalTwinRef.current = hello.digitalTwin;
+      setDigitalTwin(hello.digitalTwin);
+
+      if (!hello.digitalTwin.enabled) {
+        executorDesiredRef.current = false;
+        writeExecutorDesired(false);
+        setExecutorEnabledState(false);
+        setExecutorStatus('unavailable');
+        setExecutorMessage('');
+      } else if (executorDesiredRef.current) {
+        if (!isUIWorkbenchReady()) {
+          setExecutorStatus('error');
+          setExecutorMessage('页面桥尚未就绪，请进入工作台后再开启');
+        } else {
+          setExecutorStatus('readying');
+          setExecutorMessage('正在向服务端注册执行器');
+          transport.readyExecutor();
+        }
+      } else {
+        setExecutorStatus('off');
+        setExecutorMessage('');
+      }
 
       /*
        * 普通页面首屏保持新对话，不认领 hello 带回的历史 sessionID ——
@@ -527,6 +622,7 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
     return () => {
       offEvent();
       offStatus();
+      offExecutor();
       offLatency();
       offHello();
       offSessions();
@@ -544,6 +640,34 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
       transportRef.current = null;
     };
   }, [finishDeletingConversation]);
+
+  const setExecutorEnabled = useCallback((enabled: boolean) => {
+    const transport = transportRef.current;
+    if (enabled && !digitalTwinRef.current.enabled) return;
+    if (enabled && !isUIWorkbenchReady()) {
+      setExecutorStatus('error');
+      setExecutorMessage('页面桥尚未就绪，请进入工作台后再开启');
+      return;
+    }
+
+    executorDesiredRef.current = enabled;
+    writeExecutorDesired(enabled);
+    setExecutorEnabledState(enabled);
+    if (!enabled) {
+      setExecutorStatus('off');
+      setExecutorMessage('');
+      if (transport && connectionRef.current === 'connected') transport.unreadyExecutor();
+      return;
+    }
+    if (!transport || connectionRef.current !== 'connected') {
+      setExecutorStatus('off');
+      setExecutorMessage('等待连接恢复后自动上线');
+      return;
+    }
+    setExecutorStatus('readying');
+    setExecutorMessage('正在向服务端注册执行器');
+    transport.readyExecutor();
+  }, []);
 
   useEffect(() => {
     const transport = transportRef.current;
@@ -992,6 +1116,11 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
     viewerId,
     serverChatId,
     temporary,
+    digitalTwin,
+    executorEnabled,
+    executorStatus,
+    executorMessage,
+    setExecutorEnabled,
     agent,
     setAgent,
     uiFollow: Boolean(activeConversation.uiFollow),

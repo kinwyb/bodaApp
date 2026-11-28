@@ -13,6 +13,12 @@ import type {
 } from '../protocol';
 import type { AppLocale } from '@/i18n';
 
+export type AgentExecutorEvent =
+  | { type: 'ready'; sessionId?: string }
+  | { type: 'unready' }
+  | { type: 'revoked'; reason: string }
+  | { type: 'error'; code?: string; message: string };
+
 export type AgentSendPayload = {
   /** 前端会话 key；会话还没落库时它就当后端 chatID 用 */
   conversationId: string;
@@ -143,6 +149,10 @@ export type AgentTransport = {
   approve(query: AgentApprovalQuery): void;
   /** 回传结构化提问的作答（chat.user_input）；结果经 ack / user-input-error 事件回到状态层 */
   answerUserInput(query: AgentUserInputQuery): void;
+  /** 声明当前标签页为数字分身执行器；页面桥就绪后才可调用 */
+  readyExecutor(): void;
+  /** 取消当前标签页的数字分身执行器身份 */
+  unreadyExecutor(): void;
   onEvent(listener: (event: AgentStreamEvent) => void): () => void;
   onStatusChange(listener: (status: AgentConnectionStatus) => void): () => void;
   onHello(listener: (hello: AgentHello) => void): () => void;
@@ -151,4 +161,6 @@ export type AgentTransport = {
   onLatency(listener: (ms: number) => void): () => void;
   /** 订阅界面操作请求（见 AgentUIRequest） */
   onUIRequest(listener: (request: AgentUIRequest) => void): () => void;
+  /** 订阅执行器 ready/unready/revoked/error 结果 */
+  onExecutorChange(listener: (event: AgentExecutorEvent) => void): () => void;
 };

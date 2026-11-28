@@ -46,6 +46,7 @@ import {
 import type { RevContext } from './store';
 import type { UIBridgeHost, UIDialogHost, UIWorkbenchHost } from './types';
 import { encodeSnapshot, encodePatch } from './encoder';
+import { applyActionMode, writeActionBlocked } from './action-policy';
 
 /** 没有业务页面时快照里的 view 标识（对应 MainLayout 的工作台页签） */
 const HOME_VIEW = 'home';
@@ -89,6 +90,7 @@ export function createUIRequestHandler(): (request: AgentUIRequest) => void {
 
 async function answer(request: AgentUIRequest): Promise<void> {
   const workbench = getWorkbenchHost();
+  const mode = request.payload.mode;
   if (!workbench) {
     request.respond({ ok: false, error: '界面桥没有接入工作台（MainLayout 未注册）' });
     return;
@@ -97,7 +99,7 @@ async function answer(request: AgentUIRequest): Promise<void> {
   try {
     if (request.payload.op === 'observe') {
       const view = currentViewOf(workbench);
-      const snapshot = composeSnapshot(workbench, view);
+      const snapshot = composeSnapshot(workbench, view, mode);
       // 整页快照发出去就等于重新锚定：之后所有补丁都以这一份为基准
       rememberFull(view, snapshot);
       request.respond({
@@ -110,7 +112,7 @@ async function answer(request: AgentUIRequest): Promise<void> {
 
     if (request.payload.op === 'navigate') {
       const outcome = await runNavigate(workbench, request.payload);
-      const snapshot = composeSnapshot(workbench, outcome.view);
+      const snapshot = composeSnapshot(workbench, outcome.view, mode);
       rememberFull(outcome.view, snapshot);
       request.respond({
         ok: true,
@@ -130,7 +132,7 @@ async function answer(request: AgentUIRequest): Promise<void> {
           '请先用 ui_navigate 打开目标页面',
       );
     }
-    const outcome = await runAction(workbench, view, request.payload, request.id);
+    const outcome = await runAction(workbench, view, request.payload, request.id, mode);
     /*
      * 命令显式声明了 `returns: 'result'`（纯读）就到此为止：**不推版本、不等落定、不回状态**。
      *
@@ -161,7 +163,7 @@ async function answer(request: AgentUIRequest): Promise<void> {
       await settleBeforeSnapshot();
     });
     const base = { ok: true as const, rev: currentRev(view), result: outcome.value ?? null };
-    const receipt = decideReceipt(view, composeSnapshot(workbench, view), outcome.declared);
+    const receipt = decideReceipt(view, composeSnapshot(workbench, view, mode), outcome.declared);
 
     if (receipt.mode === 'full') {
       request.respond({ ...base, snapshot: encodeSnapshot(receipt.snapshot) });
@@ -183,7 +185,7 @@ async function answer(request: AgentUIRequest): Promise<void> {
      */
     const latest = getWorkbenchHost() ?? workbench;
     const view = currentViewOf(latest);
-    const patch = buildSnapshotPatch(latest, view);
+    const patch = buildSnapshotPatch(latest, view, mode);
     request.respond({
       ok: false,
       error: error instanceof Error ? error.message : String(error),
@@ -201,9 +203,9 @@ async function answer(request: AgentUIRequest): Promise<void> {
 }
 
 /** 尽力而为地取快照：任何异常都吞掉，返回 undefined（回执优先） */
-function trySnapshot(workbench: UIWorkbenchHost, view: string): UISnapshot | undefined {
+function trySnapshot(workbench: UIWorkbenchHost, view: string, mode: UIRequestPayload['mode']): UISnapshot | undefined {
   try {
-    return composeSnapshot(workbench, view);
+    return composeSnapshot(workbench, view, mode);
   } catch {
     return undefined;
   }
@@ -218,8 +220,9 @@ function trySnapshot(workbench: UIWorkbenchHost, view: string): UISnapshot | und
 function buildSnapshotPatch(
   workbench: UIWorkbenchHost,
   view: string,
+  mode: UIRequestPayload['mode'],
 ): UISnapshotPatch | undefined {
-  const snapshot = trySnapshot(workbench, view);
+  const snapshot = trySnapshot(workbench, view, mode);
   if (!snapshot) return undefined;
   const patch = toSnapshotPatch(snapshot, structureKey(snapshot));
   // 补丁发出去就算重新锚定：模型会把它合并进手里那份，下一次 diff 以这份全量投影为基准
@@ -581,7 +584,7 @@ function currentViewOf(workbench: UIWorkbenchHost): string {
  * 导航只在「没有业务页面」时给：已经在某个业务页里时，模型要的是这页能做什么，
  * 而不是再列一遍菜单（token 花在这上面不值）。
  */
-function composeSnapshot(workbench: UIWorkbenchHost, view: string): UISnapshot {
+function composeSnapshot(workbench: UIWorkbenchHost, view: string, mode: UIRequestPayload['mode']): UISnapshot {
   const base = baseSnapshot(workbench, view);
   const dialog = getDialogHost(view);
   /*
@@ -594,6 +597,7 @@ function composeSnapshot(workbench: UIWorkbenchHost, view: string): UISnapshot {
       rev: currentRev(base.view),
       ts: Date.now(),
       ...base,
+      actions: applyActionMode(base.actions, mode),
     };
     return { ...content, fp: structureKey(content) };
   }
@@ -611,7 +615,7 @@ function composeSnapshot(workbench: UIWorkbenchHost, view: string): UISnapshot {
     title: base.title,
     mode: 'form',
     guide: dialog.guide ?? base.guide,
-    actions: dialog.actions(),
+    actions: applyActionMode(dialog.actions(), mode),
     query: [],
     tables: [],
     form: dialog.snapshot(),
@@ -691,6 +695,7 @@ async function runAction(
   view: string,
   payload: UIRequestPayload,
   requestId: string,
+  mode: UIRequestPayload['mode'],
 ): Promise<{ declared: UIActionReturn | null; value: unknown }> {
   const cmd = payload.cmd ?? '';
   if (!cmd) {
@@ -708,7 +713,10 @@ async function runAction(
   if (!action) {
     throw new Error(`命令不可用：${cmd}。请以最近一次 ui_observe 返回的 actions[].id 为准`);
   }
-  assertRevFresh(workbench, view, payload.rev, action.id, action.returns);
+  if (writeActionBlocked(action, mode)) {
+    throw new Error(`命令 ${cmd} 不可执行：只读数字分身不能执行写操作`);
+  }
+  assertRevFresh(workbench, view, payload.rev, action.id, action.returns, mode);
   if (action.disabled) {
     throw new Error(`命令 ${cmd} 当前不可执行：${action.disabledReason ?? '页面状态不允许'}`);
   }
@@ -744,12 +752,13 @@ function assertRevFresh(
   rev: number | undefined,
   cmd: string,
   declared: UIActionReturn | undefined,
+  mode: UIRequestPayload['mode'],
 ): void {
   if (rev === undefined) return;
   const current = currentRev(view);
   if (rev === current) return;
   if (declared === 'result') return;
-  if (IDEMPOTENT_WRITE.test(cmd) && revStillMatches(workbench, view, rev)) return;
+  if (IDEMPOTENT_WRITE.test(cmd) && revStillMatches(workbench, view, rev, mode)) return;
   /*
    * 其余命令（submit / delete / 新增这类）每执行一次都算一次：旧 rev 下不给「换个数重试」，
    * 因为模型手里那份状态可能已经不对了（例如选中行被换过），必须重新 observe。
@@ -760,10 +769,10 @@ function assertRevFresh(
 }
 
 /** 模型报上来的那个 rev 与此刻是不是同一套视野（结构 + 写目标） */
-function revStillMatches(workbench: UIWorkbenchHost, view: string, rev: number): boolean {
+function revStillMatches(workbench: UIWorkbenchHost, view: string, rev: number, mode: UIRequestPayload['mode']): boolean {
   const seen = revContextOf(view, rev);
   if (!seen) return false;
-  const snapshot = composeSnapshot(workbench, view);
+  const snapshot = composeSnapshot(workbench, view, mode);
   const now = revContextOfSnapshot(snapshot, structureKey(snapshot));
   return seen.structure === now.structure && seen.target === now.target;
 }

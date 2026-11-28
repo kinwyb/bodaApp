@@ -54,5 +54,6 @@ export type {
   AgentSessionDeleteQuery,
   AgentTransport,
   AgentUIRequest,
+  AgentExecutorEvent,
 } from './types';
 export type { TokenSource } from './websocket';
