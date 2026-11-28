@@ -57,6 +57,10 @@ export const CLIENT_TYPE = {
   ping: 'ping',
   agentList: 'agent.list',
   agentSkills: 'agent.skills',
+  /** 当前浏览器标签页声明可作为数字分身执行器 */
+  executorReady: 'executor.ready',
+  /** 当前浏览器标签页取消数字分身执行器 */
+  executorUnready: 'executor.unready',
 } as const;
 
 /** 下行控制消息（kind=system） */
@@ -76,6 +80,8 @@ export const SYSTEM_TYPE = {
   turnReplay: 'session.turn.replay',
   /** agent 技能列表响应与上行同名 */
   agentSkills: 'agent.skills',
+  /** 当前 Web 执行器被同一用户的另一个标签页接管 */
+  executorRevoked: 'executor.revoked',
 } as const;
 
 /**
@@ -138,6 +144,13 @@ export const ERROR_CODE = {
   uploadFailed: 'upload_failed',
   /** 上传未带文件字段 */
   fileRequired: 'file_required',
+  digitalTwinDisabled: 'digital_twin_disabled',
+  executorNotReady: 'executor_not_ready',
+  executorTargetMismatch: 'executor_target_mismatch',
+  executorBusy: 'executor_busy',
+  executorNotFound: 'executor_not_found',
+  identityMismatch: 'identity_mismatch',
+  delegationDenied: 'delegation_denied',
 } as const;
 
 export function uid(): string {

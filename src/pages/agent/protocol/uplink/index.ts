@@ -26,3 +26,6 @@ export { buildTurnReplay } from './turn-replay';
 export { buildPing } from './ping';
 export type { AgentSkillsInput } from './agent-skills';
 export { buildAgentSkills } from './agent-skills';
+export type { ExecutorReadyInput } from './executor-ready';
+export { buildExecutorReady } from './executor-ready';
+export { buildExecutorUnready } from './executor-unready';

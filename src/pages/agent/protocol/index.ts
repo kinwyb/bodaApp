@@ -67,7 +67,11 @@ export type {
   ChatApprovalData,
   ChatCancelData,
   ChatSendData,
+  DigitalTwinStateData,
   ErrorBody,
+  ExecutorReadyData,
+  ExecutorRevokedData,
+  ExecutorUnreadyData,
   FileErrorData,
   FileInfoData,
   FileListData,
@@ -109,3 +113,4 @@ export {
   toToolStep,
 } from './downlink';
 export type { AgentSessionPage, AgentSkillList, HelloInfo, HistoryMode } from './downlink';
+export type { DigitalTwinInfo } from './downlink/system';
