@@ -53,6 +53,7 @@ export type AgentStreamEvent =
       type: 'user-message';
       conversationId: string;
       text: string;
+      media?: import('../types').AgentMedia[];
       eventId?: string;
       source?: import('../types').AgentTaskSource;
     }

@@ -8,6 +8,7 @@
 
 import type { AgentEventHandler } from '../events';
 import { AGENT_EVENT } from '../envelope.ts';
+import { normalizeMedia } from './attachments.ts';
 
 const remoteUserMessage = (
   data: import('../payloads').AgentEventData,
@@ -21,6 +22,7 @@ const remoteUserMessage = (
           type: 'user-message' as const,
           conversationId,
           text: data.content,
+          ...(data.media?.length ? { media: data.media.map(normalizeMedia) } : {}),
           eventId,
           source: data.source?.channel
             ? { channel: data.source.channel, accountID: data.source.accountID }

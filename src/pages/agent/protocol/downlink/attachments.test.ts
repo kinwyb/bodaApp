@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import {
   mapEnvelopeAttachments,
   mediaKeyOf,
+  mediaUrlOf,
   SEND_FILE_TOOL,
   sendFileMediaOf,
 } from './attachments.ts';
@@ -10,6 +11,19 @@ import {
 const localParams = JSON.stringify({
   file_path: '/tmp/报价分析报告_2026年7月.md',
   caption: '2026年7月报价汇总分析报告 - 完整详细版',
+});
+
+describe('mediaUrlOf', () => {
+  it('内联 base64 图片还原成 data URL', () => {
+    assert.equal(
+      mediaUrlOf({ type: 'image', base64: 'iVBORw0KGgo=', mimetype: 'image/png' }),
+      'data:image/png;base64,iVBORw0KGgo=',
+    );
+  });
+
+  it('已有 url 时原样返回', () => {
+    assert.equal(mediaUrlOf({ type: 'image', url: '/ws/files/f1' }), '/ws/files/f1');
+  });
 });
 
 describe('sendFileMediaOf', () => {

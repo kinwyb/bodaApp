@@ -60,6 +60,15 @@ export function normalizeMedia(media: AgentMedia): AgentMedia {
   };
 }
 
+/** 统一取出可访问地址：优先 url，其次把内联 base64 还原成 data URL。 */
+export function mediaUrlOf(media: AgentMedia): string | undefined {
+  if (media.url) return media.url;
+  if (media.base64) {
+    return `data:${media.mimetype || 'application/octet-stream'};base64,${media.base64}`;
+  }
+  return undefined;
+}
+
 /**
  * 媒体去重 key。
  *
@@ -69,6 +78,9 @@ export function normalizeMedia(media: AgentMedia): AgentMedia {
 export function mediaKeyOf(media: AgentMedia): string {
   if (media.fileId) return `file:${media.fileId}`;
   if (media.url) return `url:${media.url}`;
+  if (media.base64) {
+    return `base64:${media.mimetype ?? ''}:${media.base64.length}:${media.base64.slice(0, 32)}`;
+  }
   const agent = typeof media.metadata?.agent === 'string' ? media.metadata.agent : '';
   const filePath = typeof media.metadata?.filePath === 'string' ? media.metadata.filePath : '';
   if (filePath) return `path:${agent}:${filePath}`;

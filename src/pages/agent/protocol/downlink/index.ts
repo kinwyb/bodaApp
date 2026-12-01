@@ -52,6 +52,7 @@ export function mapAgentEnvelope(
 export {
   mapEnvelopeAttachments,
   mediaKeyOf,
+  mediaUrlOf,
   readSources,
   sendFileMediaOf,
   SEND_FILE_TOOL,

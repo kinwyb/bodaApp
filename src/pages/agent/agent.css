@@ -1002,6 +1002,24 @@ body .ant-modal-root.agent-approval-modal-root .ant-modal {
   justify-content: flex-end;
 }
 
+.agent-user-image {
+  display: block;
+  width: 180px;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid #ebedf0;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.agent-user-image img {
+  display: block;
+  width: 100%;
+  max-height: 180px;
+  object-fit: contain;
+  background: #fafafa;
+}
+
 .agent-file-tag {
   max-width: 240px;
   overflow: hidden;

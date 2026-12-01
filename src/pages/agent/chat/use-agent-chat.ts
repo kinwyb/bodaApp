@@ -16,6 +16,7 @@ import type {
   AgentInfo,
   AgentMedia,
   AgentMessage,
+  AgentAttachment,
   AgentSkill,
   AgentTokenUsage,
 } from '../types';
@@ -35,6 +36,7 @@ import {
   composeUIEventMessage,
   DIGITAL_TWIN_CONVERSATION_ID,
   isDigitalTwinSession,
+  mediaUrlOf,
 } from '../protocol';
 import { composeSteerMessage, steerGuidanceOf } from '../commands';
 import { createInitialConversations } from '../mock/fixtures';
@@ -390,7 +392,30 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
             messageKey: nextMessageKey('ai'),
           });
           break;
-        case 'user-message':
+        case 'user-message': {
+          const attachments = event.media?.map((media, index) => {
+            const url = mediaUrlOf(media) ?? '';
+            const direct = /^(https?:|data:|blob:)/i.test(url);
+            const name =
+              media.name ||
+              (url.startsWith('data:')
+                ? '图片附件'
+                : url.split(/[?#]/)[0].split(/[/\\]/).pop()) ||
+              `附件 ${index + 1}`;
+            const attachment: AgentAttachment = {
+              uid: `${event.eventId ?? nextMessageKey('remote-user')}-${index}`,
+              name,
+              size: media.size ?? 0,
+              type: media.mimetype,
+              status: 'done',
+            };
+            if (direct) attachment.url = url;
+            else if (url) {
+              attachment.filePath = url;
+              attachment.agent = agentRef.current;
+            }
+            return attachment;
+          });
           targetDispatch({
             type: 'append',
             conversationKey: event.conversationId,
@@ -399,6 +424,7 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
                 key: event.eventId ? `remote-user-${event.eventId}` : nextMessageKey('remote-user'),
                 role: 'user',
                 content: event.text,
+                attachments: attachments?.length ? attachments : undefined,
                 source: event.source,
                 createdAt: Date.now(),
                 status: 'done',
@@ -406,6 +432,7 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
             ],
           });
           break;
+        }
         case 'tool':
           targetDispatch({
             type: 'upsertStep',

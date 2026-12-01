@@ -15,6 +15,7 @@ import {
   mapAgentEnvelope,
   mapEnvelopeAttachments,
   mediaKeyOf,
+  mediaUrlOf,
   parseUIEventMessage,
   sendFileMediaOf,
   SEND_FILE_TOOL,
@@ -201,10 +202,14 @@ export function userAttachmentsOf(
     for (const event of mapEnvelopeAttachments(frame, '')) {
       if (event.type !== 'media') continue;
       return event.media.map((m, index) => {
-        const url = m.url ?? '';
-        const remote = /^https?:\/\//i.test(url);
+        const url = mediaUrlOf(m) ?? '';
+        const direct = /^(https?:|data:|blob:)/i.test(url);
         const name =
-          m.name || url.split(/[?#]/)[0].split(/[/\\]/).pop() || `附件 ${index + 1}`;
+          m.name ||
+          (url.startsWith('data:')
+            ? '图片附件'
+            : url.split(/[?#]/)[0].split(/[/\\]/).pop()) ||
+          `附件 ${index + 1}`;
         const attachment: AgentAttachment = {
           uid: `h-${seq}-u-${index}`,
           name,
@@ -212,7 +217,7 @@ export function userAttachmentsOf(
           type: m.mimetype,
           status: 'done',
         };
-        if (remote) attachment.url = url;
+        if (direct) attachment.url = url;
         else if (url) {
           attachment.filePath = url;
           attachment.agent = agent;

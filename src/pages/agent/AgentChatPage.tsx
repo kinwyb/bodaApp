@@ -341,6 +341,28 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
                       ? workspaceFileUrl(file.agent, file.filePath)
                       : undefined);
                   const openUrl = file.url ?? href;
+                  if (file.type?.startsWith('image/') && href) {
+                    return (
+                      <a
+                        key={file.uid}
+                        className="agent-user-image"
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={file.name}
+                        onClick={
+                          preview && openUrl
+                            ? (event) => {
+                                event.preventDefault();
+                                preview.openFile({ url: openUrl, name: file.name });
+                              }
+                            : undefined
+                        }
+                      >
+                        <img src={href} alt={file.name} />
+                      </a>
+                    );
+                  }
                   return (
                     <Tag
                       key={file.uid}

@@ -21,7 +21,7 @@ import { blocksOf, splitAnswerBlocks } from '../timeline';
 import type { AnswerSplit, TimelineBlock } from '../timeline';
 import { resolveAgentFileUrl, useAgentFilePreview, workspaceFileUrl } from '../files';
 import type { AgentFilePreviewApi } from '../files';
-import { mediaKeyOf } from '../protocol';
+import { mediaKeyOf, mediaUrlOf } from '../protocol';
 import { AgentApprovalCard } from './AgentApproval';
 import { AgentStepChain } from './AgentStepChain';
 import { AgentUserInputCard } from './AgentUserInput';
@@ -215,14 +215,18 @@ export const AgentAnswer: React.FC<{
   const mediaItems = (content.media ?? []).map((media, index) => {
     const filePath = typeof media.metadata?.filePath === 'string' ? media.metadata.filePath : '';
     const fileAgent = typeof media.metadata?.agent === 'string' ? media.metadata.agent : '';
+    const mediaUrl = mediaUrlOf(media);
     const href =
-      resolveAgentFileUrl(media.url) ??
+      resolveAgentFileUrl(mediaUrl) ??
       (filePath && fileAgent ? workspaceFileUrl(fileAgent, filePath) : undefined);
     // 交给面板的地址：实时用原始相对地址（面板负责补 token / download），
     // 历史没有相对地址，直接用解析好的工作区 URL
-    const openUrl = media.url ?? href;
+    const openUrl = mediaUrl ?? href;
     const name =
-      media.name || fileNameOf(media.url) || fileNameOf(filePath) || `附件 ${index + 1}`;
+      media.name ||
+      fileNameOf(mediaUrl?.startsWith('data:') ? undefined : mediaUrl) ||
+      fileNameOf(filePath) ||
+      (media.base64 ? '图片附件' : `附件 ${index + 1}`);
     const type = href
       ? (fileCardType(media.type) ?? (IMAGE_NAME.test(name) ? 'image' : 'file'))
       : 'file';

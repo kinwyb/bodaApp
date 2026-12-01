@@ -122,6 +122,59 @@ describe('digital twin protocol', () => {
     assert.equal(taskSourceLabel(undefined), '数字分身任务');
   });
 
+  it('keeps user image media on remote observer messages', () => {
+    const envelope = {
+      v: 1,
+      id: 'evt-img',
+      kind: KIND.agent,
+      type: AGENT_EVENT.userMessageCompleted,
+      eventID: 'item-img',
+      ts: Date.now(),
+      data: {
+        event: AGENT_EVENT.userMessageCompleted,
+        role: 'user',
+        content: '看图',
+        media: [
+          {
+            type: 'image',
+            base64: 'iVBORw0KGgo=',
+            mimetype: 'image/png',
+          },
+        ],
+        source: { channel: 'wxcom:work', accountID: 'bot-1' },
+      },
+    };
+
+    assert.deepEqual(
+      mapLifecycleEvent(
+        envelope.type,
+        envelope.data,
+        DIGITAL_TWIN_CONVERSATION_ID,
+        envelope,
+        { includeUserMessages: true },
+      ),
+      [
+        {
+          type: 'user-message',
+          conversationId: DIGITAL_TWIN_CONVERSATION_ID,
+          text: '看图',
+          media: [
+            {
+              type: 'image',
+              base64: 'iVBORw0KGgo=',
+              mimetype: 'image/png',
+              name: undefined,
+              size: undefined,
+              fileId: undefined,
+            },
+          ],
+          eventId: 'item-img',
+          source: { channel: 'wxcom:work', accountID: 'bot-1' },
+        },
+      ],
+    );
+  });
+
   it('recognizes server digital twin sessions', () => {
     assert.equal(isDigitalTwinSession('ws_Emp001_twin_tab-7'), true);
     assert.equal(isDigitalTwinSession('ws_Emp001_conv-7'), false);

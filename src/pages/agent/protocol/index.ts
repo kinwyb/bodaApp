@@ -101,6 +101,7 @@ export {
   mapAgentEnvelope,
   mapEnvelopeAttachments,
   mediaKeyOf,
+  mediaUrlOf,
   parseAck,
   parseAgentSkills,
   parseError,
