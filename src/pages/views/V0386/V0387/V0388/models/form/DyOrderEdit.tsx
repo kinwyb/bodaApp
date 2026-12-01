@@ -25,6 +25,8 @@ import {
     type DyOrderOptionSource,
 } from './dyOrderEditBridge';
 import type {DyOrderInfo, DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
+import {usePageI18n} from '@/i18n/context';
+
 
 type Props = {
     /** 本页签的完整 View：弹窗桥按它索引（列表与详情共用这一个弹窗组件） */
@@ -68,6 +70,7 @@ export const DyOrderEdit: React.FC<Props> = ({
                                                  onSaved,
                                              }) => {
     const {message} = App.useApp();
+    const {t} = usePageI18n();
     const {userInfo} = useAuth();
     const [form] = Form.useForm<Record<string, unknown>>();
     const [loading, setLoading] = useState(false);
@@ -174,7 +177,7 @@ export const DyOrderEdit: React.FC<Props> = ({
                 setAttachmentName(detail.ExtendFileName ?? '');
                 setImageUrl(detail.Image ?? '');
             } catch (error) {
-                const reason = ErrorMessage(error, '加载打样单失败');
+                const reason = ErrorMessage(error, t('加载打样单失败'));
                 // 桥要据此回答 agent「为什么字段是空的」，不能只有一个 toast
                 setLoadError(reason);
                 void message.error(reason);
@@ -184,7 +187,7 @@ export const DyOrderEdit: React.FC<Props> = ({
                 setDataReady(true);
             }
         })();
-    }, [open, mode, row, form, message]);
+    }, [open, mode, row, form, message, t]);
 
     /** 业务员失焦时用工号回填：姓名是自由输入，后端只认工号 */
     const resolveYwyNo = useCallback(async () => {
@@ -193,11 +196,11 @@ export const DyOrderEdit: React.FC<Props> = ({
         try {
             const employeeNo = await findEmployeeNoByName(name);
             if (employeeNo) form.setFieldValue('YwyNo', employeeNo);
-            else void message.error('姓名错误或员工不存在');
+            else void message.error(t("姓名错误或员工不存在"));
         } catch {
-            void message.error('姓名错误或员工不存在');
+            void message.error(t("姓名错误或员工不存在"));
         }
-    }, [form, message]);
+    }, [form, message, t]);
 
     const productTypeOptions = useMemo<DyOrderOptionPair[]>(
         () => productTypes.filter(Boolean).map((item) => ({label: item, value: item})),
@@ -220,12 +223,12 @@ export const DyOrderEdit: React.FC<Props> = ({
         }
         if (source === 'productTypes') return productTypeOptions;
         if (source === 'dyUsers') return employees.map((item) => ({label: item.employee, value: item.employee}));
-        if (source === 'workPlaces') return WORK_PLACES.map((item) => ({label: item, value: item}));
+        if (source === 'workPlaces') return WORK_PLACES.map((item) => ({label: t(item), value: item}));
         return [
-            {label: '常规款', value: '1'},
-            {label: '精品款', value: '2'},
+            {label: t("常规款"), value: '1'},
+            {label: t("精品款"), value: '2'},
         ];
-    }, [simpleTypes, productTypeOptions, employees]);
+    }, [simpleTypes, productTypeOptions, employees, t]);
 
     /**
      * 字段此刻为什么改不了（null = 可以改）。
@@ -295,7 +298,7 @@ export const DyOrderEdit: React.FC<Props> = ({
         setSaving(true);
         try {
             await dyOrderApi.save(payload);
-            void message.success('保存成功');
+            void message.success(t("保存成功"));
             onSaved();
             return {
                 ok: true,
@@ -304,13 +307,13 @@ export const DyOrderEdit: React.FC<Props> = ({
                     : '已保存（新增），列表会重新拉取；新单据的主键由后端生成',
             };
         } catch (err) {
-            const reason = ErrorMessage(err, '保存失败');
+            const reason = ErrorMessage(err, t('保存失败'));
             void message.error(reason);
             return {ok: false, message: `保存失败：${reason}`};
         } finally {
             setSaving(false);
         }
-    }, [form, userInfo, message, mode, row, onSaved]);
+    }, [form, userInfo, message, mode, row, onSaved, t]);
 
     /**
      * 交给弹窗桥的状态与能力：字段表、动作表、提交语义都在 `dyOrderEditBridge.ts`。
@@ -319,7 +322,7 @@ export const DyOrderEdit: React.FC<Props> = ({
      * 所以宿主不必跟着每次渲染重建。
      */
     const bridgeContext = useMemo<DyOrderEditBridgeContext>(() => ({
-        title: TITLES[mode],
+        title: t(TITLES[mode]),
         mode,
         recordId: mode === 'edit' ? (row?.DyOrderID ?? null) : null,
         form,
@@ -336,7 +339,7 @@ export const DyOrderEdit: React.FC<Props> = ({
             return await handleSave();
         },
         close: onCancel,
-    }), [mode, row?.DyOrderID, form, dataReady, loadError, fieldLock, optionsOf, itemsLock, handleSave, onCancel]);
+    }), [mode, row?.DyOrderID, form, dataReady, loadError, fieldLock, optionsOf, itemsLock, handleSave, onCancel, t]);
     const dialogBridge = useMemo(() => createDyOrderEditBridge(() => bridgeContext), [bridgeContext]);
     /*
      * 弹窗自己注册到界面桥：打开期间顶掉页面的工具栏动作、查询条件与列表数据，guide 也换成表单那份；
@@ -351,7 +354,7 @@ export const DyOrderEdit: React.FC<Props> = ({
                 <Select
                     allowClear
                     showSearch={Boolean(field.showSearch)}
-                    placeholder={field.placeholder ?? '请选择'}
+                    placeholder={t(field.placeholder ?? '请选择')}
                     options={field.optionSource ? optionsOf(field.optionSource) : []}
                 />
             );
@@ -360,7 +363,7 @@ export const DyOrderEdit: React.FC<Props> = ({
         return (
             <Input
                 allowClear
-                placeholder={field.placeholder}
+                placeholder={field.placeholder ? t(field.placeholder) : undefined}
                 // 业务员是自由输入 + 失焦查工号（与界面上的操作同一条路）
                 onBlur={field.id === 'Ywy' ? () => void resolveYwyNo() : undefined}
             />
@@ -377,7 +380,7 @@ export const DyOrderEdit: React.FC<Props> = ({
     const renderStackField = (field: DyOrderFormField) => {
         if (field.control === 'colorMatrix') {
             return (
-                <Form.Item key={field.id} label={field.label} required>
+                <Form.Item key={field.id} label={t(field.label)} required>
                     {dataReady && (
                         <Form.Item name={field.id} noStyle>
                             <ColorSizeMatrix ref={colorSizeRef}/>
@@ -388,7 +391,7 @@ export const DyOrderEdit: React.FC<Props> = ({
         }
         if (field.control === 'sewItems') {
             return (
-                <Form.Item key={field.id} label={field.label}>
+                <Form.Item key={field.id} label={t(field.label)}>
                     {dataReady && (
                         <Form.Item name={field.id} noStyle>
                             <SewItemsTable ref={sewItemsRef}/>
@@ -399,7 +402,7 @@ export const DyOrderEdit: React.FC<Props> = ({
         }
         if (field.control === 'imageUpload') {
             return (
-                <Form.Item key={field.id} label={field.label}>
+                <Form.Item key={field.id} label={t(field.label)}>
                     <Upload
                         name="file"
                         action={UPLOAD_URL}
@@ -415,16 +418,16 @@ export const DyOrderEdit: React.FC<Props> = ({
                                 form.setFieldValue('Image', response.data);
                                 setImageUrl(response.data ?? '');
                             } else {
-                                void message.error('图片上传失败');
+                                void message.error(t("图片上传失败"));
                             }
                         }}
                     >
                         {imageUrl
-                            ? <img src={imageUrl} alt="样品图" style={{width: '100%'}}/>
+                            ? <img src={imageUrl} alt={t('样品图')} style={{width: '100%'}}/>
                             : (
                                 <div>
                                     <PlusOutlined/>
-                                    <div style={{marginTop: 4, fontSize: 12}}>上传</div>
+                                    <div style={{marginTop: 4, fontSize: 12}}>{t("上传")}</div>
                                 </div>
                             )}
                     </Upload>
@@ -433,10 +436,9 @@ export const DyOrderEdit: React.FC<Props> = ({
         }
         if (field.control === 'fileUpload') {
             return (
-                <Form.Item key={field.id} label={field.label}>
+                <Form.Item key={field.id} label={t(field.label)}>
                     <div style={{color: '#cf1322', fontSize: 12, marginBottom: 6}}>
-                        友情提示：除打色筒布，颜色样，面料样，测试样不需要上传附件外，其余样品类别必须上传附件，保证打样单完整性记录。
-                    </div>
+                        {t("友情提示：除打色筒布，颜色样，面料样，测试样不需要上传附件外，其余样品类别必须上传附件，保证打样单完整性记录。")}</div>
                     <Space>
                         <Upload
                             name="file"
@@ -456,12 +458,12 @@ export const DyOrderEdit: React.FC<Props> = ({
                                         form.setFieldValue('ExtendFile', response.data);
                                         setAttachmentName(info.file.name);
                                     } else {
-                                        void message.error('附件上传失败');
+                                        void message.error(t("附件上传失败"));
                                     }
                                 }
                             }}
                         >
-                            <Button icon={<UploadOutlined/>}>点击上传</Button>
+                            <Button icon={<UploadOutlined/>}>{t("点击上传")}</Button>
                         </Upload>
                         {attachmentName ? <span style={{color: '#4b5563'}}>{attachmentName}</span> : null}
                     </Space>
@@ -477,8 +479,11 @@ export const DyOrderEdit: React.FC<Props> = ({
             );
         }
         return (
-            <Form.Item key={field.id} name={field.id} label={field.label}>
-                <Input.TextArea rows={field.rows ?? 2} placeholder={field.placeholder}/>
+            <Form.Item key={field.id} name={field.id} label={t(field.label)}>
+                <Input.TextArea
+                    rows={field.rows ?? 2}
+                    placeholder={field.placeholder ? t(field.placeholder) : undefined}
+                />
             </Form.Item>
         );
     };
@@ -486,7 +491,7 @@ export const DyOrderEdit: React.FC<Props> = ({
     return (
         <Modal
             open={open}
-            title={TITLES[mode]}
+            title={t(TITLES[mode])}
             width={1080}
             destroyOnHidden
             mask={{
@@ -495,8 +500,8 @@ export const DyOrderEdit: React.FC<Props> = ({
             onCancel={onCancel}
             footer={(
                 <Space>
-                    <Button onClick={onCancel}>取消</Button>
-                    <Button type="primary" loading={saving} onClick={() => void handleSave()}>保存</Button>
+                    <Button onClick={onCancel}>{t("取消")}</Button>
+                    <Button type="primary" loading={saving} onClick={() => void handleSave()}>{t("保存")}</Button>
                 </Space>
             )}
         >
@@ -516,9 +521,14 @@ export const DyOrderEdit: React.FC<Props> = ({
                             <Col span={field.span ?? 8} key={field.id}>
                                 <Form.Item
                                     name={field.id}
-                                    label={field.label}
+                                    label={t(field.label)}
                                     rules={field.required
-                                        ? [{required: true, message: field.requiredMessage ?? `请填写${field.label}`}]
+                                        ? [{
+                                            required: true,
+                                            message: field.requiredMessage
+                                                ? t(field.requiredMessage)
+                                                : t('请填写{label}', {vars: {label: t(field.label)}}),
+                                        }]
                                         : undefined}
                                 >
                                     {renderControl(field)}

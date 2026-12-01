@@ -4,6 +4,11 @@ import {YP_LEVEL_LABELS} from "@/pages/views/V0386/V0387/V0388/constants.ts";
 import type {DyOrderInfo} from "@/api/schemas/plm/dyOrder.ts";
 import {toStringOrEmpty} from "@/utils";
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 type Props = {
     detail: DyOrderInfo;
 };
@@ -32,50 +37,56 @@ export const DyOrderInfoMain: React.FC<Props> = ({detail}) => {
         <div id="dy-print-root" className="dy-detail-main">
             <div className="dy-head">
                 <div className="dy-head-fields">
-                    <Field label="打样单号" value={detail.StyleCode}/>
-                    <Field label="款式名称" value={detail.ProductName}/>
-                    <Field label="开单日期" value={toDayText(detail.SubmitTime ?? detail.CreateTime)}/>
-                    <Field label="样品类别" value={detail.SimpleTypeName}/>
-                    <Field label="样品等级"
-                           value={YP_LEVEL_LABELS[toStringOrEmpty(detail.YPLevel)] ?? ''}/>
-                    <Field label="生产基地" value={detail.WorkPlace}/>
-                    <Field label="产品类型" value={detail.ProductType}/>
-                    <Field label="客户代号" value={detail.Customer}/>
-                    <Field label="订单号" value={detail.OrderCode}/>
-                    <Field label="业务员" value={detail.Ywy}/>
-                    <Field label="打样师傅" value={detail.DyUser}/>
-                    <Field label="难度系数" value={detail.DiffcultyName}/>
-                    <Field label="样品交期" value={toDayText(detail.EndDate)}/>
-                    <Field label="研发计划交期" value={toDayText(detail.PlanEndDate)}/>
-                    <Field label="数量合计" value={totalQty(detail.ColorSize) || ''}/>
+                    <Field label={t("打样单号")} value={detail.StyleCode}/>
+                    <Field label={t("款式名称")} value={detail.ProductName}/>
+                    <Field label={t("开单日期")} value={toDayText(detail.SubmitTime ?? detail.CreateTime)}/>
+                    <Field label={t("样品类别")} value={detail.SimpleTypeName}/>
+                    <Field label={t("样品等级")}
+                           value={t(YP_LEVEL_LABELS[toStringOrEmpty(detail.YPLevel)] ?? '')}/>
+                    <Field label={t("生产基地")} value={t(String(detail.WorkPlace ?? ''))}/>
+                    <Field label={t("产品类型")} value={detail.ProductType}/>
+                    <Field label={t("客户代号")} value={detail.Customer}/>
+                    <Field label={t("订单号")} value={detail.OrderCode}/>
+                    <Field label={t("业务员")} value={detail.Ywy}/>
+                    <Field label={t("打样师傅")} value={detail.DyUser}/>
+                    <Field label={t("难度系数")} value={detail.DiffcultyName}/>
+                    <Field label={t("样品交期")} value={toDayText(detail.EndDate)}/>
+                    <Field label={t("研发计划交期")} value={toDayText(detail.PlanEndDate)}/>
+                    <Field label={t("数量合计")} value={totalQty(detail.ColorSize) || ''}/>
                 </div>
                 <div className="dy-head-image">
                     {detail.Image
-                        ? <img src={detail.Image} alt={String(detail.ProductName ?? '样品图')}/>
-                        : '暂无图片'}
+                        ? <img src={detail.Image} alt={String(detail.ProductName ?? t('样品图'))}/>
+                        : t('暂无图片')}
                 </div>
             </div>
 
             <div className="dy-block">
-                <div className="dy-block-title">客户要求</div>
+                <div className="dy-block-title">{t("客户要求")}</div>
                 <div className="dy-block-body">{detail.CustomerMemo || '—'}</div>
             </div>
 
             <div className="dy-block">
-                <div className="dy-block-title">染色要求</div>
+                <div className="dy-block-title">{t("染色要求")}</div>
                 <div className="dy-block-body">{detail.DyeMemo || '—'}</div>
             </div>
 
             <div className="dy-block">
-                <div className="dy-block-title">染色师傅意见</div>
+                <div className="dy-block-title">{t("染色师傅意见")}</div>
                 <div className="dy-block-body">
                     {dyeChecks.length === 0
-                        ? <span className="dy-empty">未填写</span>
+                        ? <span className="dy-empty">{t("未填写")}</span>
                         : dyeChecks.map((row, index) => (
                             <div key={row.DyOrderDyeCheckDataID ?? index}>
-                                {`${index + 1}、${row.Question ?? ''}：${row.IsSucc === 0 ? '否' : row.IsSucc === 1 ? '是' : '未答'}`}
+                                {t('{index}、{question}：{answer}', {
+                                    vars: {
+                                        index: index + 1,
+                                        question: t(row.Question ?? ''),
+                                        answer: row.IsSucc === 0 ? t('否') : row.IsSucc === 1 ? t('是') : t('未答'),
+                                    },
+                                })}
                                 {row.IsSucc === 0 && row.LevelMemo
-                                    ? <span>{`　等级评估：${row.LevelMemo}`}</span>
+                                    ? <span>{`　${t('等级评估：{value}', {vars: {value: row.LevelMemo}})}`}</span>
                                     : null}
                             </div>
                         ))}
@@ -83,16 +94,16 @@ export const DyOrderInfoMain: React.FC<Props> = ({detail}) => {
             </div>
 
             <div className="dy-block">
-                <div className="dy-block-title">样衣颜色、尺码、数量</div>
+                <div className="dy-block-title">{t("样衣颜色、尺码、数量")}</div>
                 {matrix.colors.length === 0
-                    ? <span className="dy-empty">没有颜色尺码数据</span>
+                    ? <span className="dy-empty">{t("没有颜色尺码数据")}</span>
                     : (
                         <table className="dy-matrix">
                             <thead>
                             <tr>
-                                <th>颜色</th>
+                                <th>{t("颜色")}</th>
                                 {matrix.sizes.map((size) => <th key={size}>{size}</th>)}
-                                <th>小计</th>
+                                <th>{t("小计")}</th>
                             </tr>
                             </thead>
                             <tbody>
@@ -112,7 +123,7 @@ export const DyOrderInfoMain: React.FC<Props> = ({detail}) => {
                                 );
                             })}
                             <tr>
-                                <td className="dy-color-cell">合计</td>
+                                <td className="dy-color-cell">{t("合计")}</td>
                                 {matrix.sizes.map((size) => (
                                     <td key={size}>
                                         {matrix.colors.reduce(
@@ -129,24 +140,24 @@ export const DyOrderInfoMain: React.FC<Props> = ({detail}) => {
             </div>
 
             <div className="dy-block">
-                <div className="dy-block-title">打样备注<span
-                    className="dy-empty">（备注是重要内容信息，研发部必须重视）</span></div>
+                <div className="dy-block-title">{t("打样备注")}<span
+                    className="dy-empty">{t("（备注是重要内容信息，研发部必须重视）")}</span></div>
                 <div className="dy-block-body">
                     {detail.Memo || '—'}
                 </div>
             </div>
 
             <div className="dy-block">
-                <div className="dy-block-title">缝制辅料</div>
+                <div className="dy-block-title">{t("缝制辅料")}</div>
                 {sewItems.length === 0
-                    ? <span className="dy-empty">没有辅料</span>
+                    ? <span className="dy-empty">{t("没有辅料")}</span>
                     : (
                         <div>
                             <div className="dy-sew-head">
-                                <div className="dy-sew-cell dy-sew-c1">辅料类别</div>
-                                <div className="dy-sew-cell dy-sew-c2">辅料颜色</div>
-                                <div className="dy-sew-cell dy-sew-c3">指定供应商</div>
-                                <div className="dy-sew-cell dy-sew-c4">备注</div>
+                                <div className="dy-sew-cell dy-sew-c1">{t("辅料类别")}</div>
+                                <div className="dy-sew-cell dy-sew-c2">{t("辅料颜色")}</div>
+                                <div className="dy-sew-cell dy-sew-c3">{t("指定供应商")}</div>
+                                <div className="dy-sew-cell dy-sew-c4">{t("备注")}</div>
                             </div>
                             {sewItems.map((item, index) => (
                                 <div className="dy-sew-row" key={index}>
@@ -161,17 +172,17 @@ export const DyOrderInfoMain: React.FC<Props> = ({detail}) => {
             </div>
 
             <div className="dy-block">
-                <div className="dy-block-title">缝制工艺</div>
+                <div className="dy-block-title">{t("缝制工艺")}</div>
                 <div className="dy-block-body">{detail.SewMemo || '—'}</div>
             </div>
 
             <div className="dy-footer">
-                <span>业务员：{detail.Ywy ?? ''}</span>
-                <span>开单日期：{toDayText(detail.SubmitTime ?? detail.CreateTime)}</span>
-                <span>业务经理：{detail.AuditUser ?? ''}</span>
-                <span>审核日期：{toDayText(detail.AuditTime)}</span>
-                <span>研发经理：{detail.SignUser ?? ''}</span>
-                <span>签字日期：{toDayText(detail.SignTime)}</span>
+                <span>{t("业务员：")}{detail.Ywy ?? ''}</span>
+                <span>{t("开单日期：")}{toDayText(detail.SubmitTime ?? detail.CreateTime)}</span>
+                <span>{t("业务经理：")}{detail.AuditUser ?? ''}</span>
+                <span>{t("审核日期：")}{toDayText(detail.AuditTime)}</span>
+                <span>{t("研发经理：")}{detail.SignUser ?? ''}</span>
+                <span>{t("签字日期：")}{toDayText(detail.SignTime)}</span>
             </div>
         </div>
     );

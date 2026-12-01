@@ -2,6 +2,11 @@ import {CalendarOutlined} from '@ant-design/icons';
 import {isSuperAdminOrHasRole, ROLE_ID} from '@/services/dyOrder';
 import type {DyOrderListCommandFactory} from '../types';
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 /**
  * 研发计划交期。
  *
@@ -13,7 +18,7 @@ export const planDateCommand: DyOrderListCommandFactory = ({activeRow, userInfo,
 
     return {
         key: 'planDate',
-        label: '研发计划交期',
+        label: t("研发计划交期"),
         icon: <CalendarOutlined/>,
         disabled: !activeRow,
         onClick: () => openDialog('planDate'),

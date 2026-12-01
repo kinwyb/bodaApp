@@ -5,6 +5,11 @@ import {ErrorMessage} from '@/api/request';
 import {formatDateTime} from '@/utils';
 import type {DyOrderList, DyOrderProduceWork} from "@/api/schemas/plm/dyOrder.ts";
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 type Props = {
     open: boolean;
     row: DyOrderList | null;
@@ -31,7 +36,7 @@ export const WorkPriceModal: React.FC<Props> = ({open, row, onClose, onSaved}) =
             const res = await dyOrderAuxApi.produceWork(row.DyOrderID);
             setRows(res.data ?? []);
         } catch (error) {
-            void message.error(ErrorMessage(error, '加载工序失败'));
+            void message.error(ErrorMessage(error, t('加载工序失败')));
         } finally {
             setLoading(false);
         }
@@ -49,10 +54,10 @@ export const WorkPriceModal: React.FC<Props> = ({open, row, onClose, onSaved}) =
         setSaving(true);
         try {
             await dyOrderAuxApi.saveProduceWork(rows);
-            void message.success('保存成功');
+            void message.success(t("保存成功"));
             onSaved();
         } catch (error) {
-            void message.error(ErrorMessage(error, '保存失败'));
+            void message.error(ErrorMessage(error, t('保存失败')));
         } finally {
             setSaving(false);
         }
@@ -61,7 +66,7 @@ export const WorkPriceModal: React.FC<Props> = ({open, row, onClose, onSaved}) =
     return (
         <Modal
             open={open}
-            title="维护工价"
+            title={t("维护工价")}
             /*
              * 列宽合计 850（序号 60 / 编码 80 / 工序名称 130 / 三个输入 110 / 更新人 90 / 更新时间 160），
              * 820 的弹窗减去左右内边距只剩 772，最后一列会被横向滚动裁掉 ——
@@ -72,8 +77,8 @@ export const WorkPriceModal: React.FC<Props> = ({open, row, onClose, onSaved}) =
             confirmLoading={saving}
             onOk={() => void handleOk()}
             onCancel={onClose}
-            okText="保存"
-            cancelText="取消"
+            okText={t("保存")}
+            cancelText={t("取消")}
         >
             <Table<DyOrderProduceWork>
                 size="small"
@@ -83,13 +88,13 @@ export const WorkPriceModal: React.FC<Props> = ({open, row, onClose, onSaved}) =
                 rowKey={(_, index) => String(index)}
                 dataSource={rows}
                 scroll={{y: 420}}
-                locale={{emptyText: '这张单还没有工序'}}
+                locale={{emptyText: t('这张单还没有工序')}}
                 columns={[
-                    {title: '序号', dataIndex: 'WorkSerial', width: 60},
-                    {title: '编码', dataIndex: 'WorkCode', width: 80},
-                    {title: '工序名称', dataIndex: 'WorkName', width: 130},
+                    {title: t("序号"), dataIndex: 'WorkSerial', width: 60},
+                    {title: t("编码"), dataIndex: 'WorkCode', width: 80},
+                    {title: t("工序名称"), dataIndex: 'WorkName', width: 130},
                     {
-                        title: '工价',
+                        title: t("工价"),
                         dataIndex: 'WorkMmy',
                         width: 110,
                         render: (value, _row, index) => (
@@ -103,7 +108,7 @@ export const WorkPriceModal: React.FC<Props> = ({open, row, onClose, onSaved}) =
                         ),
                     },
                     {
-                        title: '倍率',
+                        title: t("倍率"),
                         dataIndex: 'Rate',
                         width: 110,
                         render: (value, _row, index) => (
@@ -117,7 +122,7 @@ export const WorkPriceModal: React.FC<Props> = ({open, row, onClose, onSaved}) =
                         ),
                     },
                     {
-                        title: '工时(S)',
+                        title: t("工时(S)"),
                         dataIndex: 'WorkTime',
                         width: 110,
                         render: (value, _row, index) => (
@@ -130,9 +135,9 @@ export const WorkPriceModal: React.FC<Props> = ({open, row, onClose, onSaved}) =
                             />
                         ),
                     },
-                    {title: '更新人', dataIndex: 'UpdateUser', width: 90},
+                    {title: t("更新人"), dataIndex: 'UpdateUser', width: 90},
                     {
-                        title: '更新时间',
+                        title: t("更新时间"),
                         dataIndex: 'UpdateTime',
                         width: 160,
                         // 统一成 `YYYY-MM-DD HH:mm:ss`：后端可能给 ISO（带 T），直接 String 会露出来
@@ -141,8 +146,7 @@ export const WorkPriceModal: React.FC<Props> = ({open, row, onClose, onSaved}) =
                 ]}
             />
             <Space style={{marginTop: 8, color: '#9ca3af', fontSize: 12}}>
-                工价与倍率由后端计算，这里只负责录入
-            </Space>
+                {t("工价与倍率由后端计算，这里只负责录入")}</Space>
         </Modal>
     );
 };

@@ -1,6 +1,11 @@
 import {HddOutlined} from '@ant-design/icons';
 import type {DyOrderDetailCommandFactory} from '../detailTypes';
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 /**
  * 更新辅料（详情页专属）。
  *
@@ -10,17 +15,17 @@ import type {DyOrderDetailCommandFactory} from '../detailTypes';
  */
 export const updateSewItemsCommand: DyOrderDetailCommandFactory = ({activeRow, openDialog, message}) => ({
     key: 'updateSewItems',
-    label: '更新辅料',
+    label: t("更新辅料"),
     icon: <HddOutlined/>,
     disabled: !activeRow || !activeRow.IsAudit,
-    disabledReason: activeRow && !activeRow.IsAudit ? '打样单未审核，不能更新辅料' : undefined,
+    disabledReason: activeRow && !activeRow.IsAudit ? t('打样单未审核，不能更新辅料') : undefined,
     onClick: () => {
         if (!activeRow) {
-            void message.warning('这张单的详情还没加载完');
+            void message.warning(t("这张单的详情还没加载完"));
             return;
         }
         if (!activeRow.IsAudit) {
-            void message.warning('打样单未审核，不能更新辅料');
+            void message.warning(t("打样单未审核，不能更新辅料"));
             return;
         }
         openDialog('updateSewItems');

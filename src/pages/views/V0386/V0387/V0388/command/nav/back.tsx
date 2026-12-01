@@ -1,6 +1,11 @@
 import {ArrowLeftOutlined} from '@ant-design/icons';
 import type {DyOrderDetailCommandFactory} from '../detailTypes';
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 /**
  * 返回列表页签。
  *
@@ -8,7 +13,7 @@ import type {DyOrderDetailCommandFactory} from '../detailTypes';
  */
 export const backCommand: DyOrderDetailCommandFactory = ({back}) => ({
     key: 'back',
-    label: '返回列表',
+    label: t("返回列表"),
     icon: <ArrowLeftOutlined/>,
     onClick: () => back(),
 });

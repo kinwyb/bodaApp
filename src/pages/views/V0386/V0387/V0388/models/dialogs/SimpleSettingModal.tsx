@@ -4,6 +4,11 @@ import {dyDictApi, dyOrderFlowApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
 import type {DyMLType, DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 export type SimpleSettingKind = 'category' | 'tdPlate' | 'special' | 'fabric';
 
 type Props = {
@@ -73,10 +78,10 @@ export const SimpleSettingModal: React.FC<Props> = ({open, kind, row, onClose, o
             } else {
                 await dyOrderFlowApi.saveMlType(row.DyOrderID, values.mlTypeID ?? '');
             }
-            void message.success('设置成功');
+            void message.success(t("设置成功"));
             onSaved();
         } catch (error) {
-            void message.error(ErrorMessage(error, '设置失败'));
+            void message.error(ErrorMessage(error, t('设置失败')));
         } finally {
             setSaving(false);
         }
@@ -87,39 +92,38 @@ export const SimpleSettingModal: React.FC<Props> = ({open, kind, row, onClose, o
     return (
         <Modal
             open={open}
-            title={TITLES[kind]}
+            title={t(TITLES[kind])}
             width={520}
             destroyOnHidden
             confirmLoading={saving}
             onOk={() => void handleOk()}
             onCancel={onClose}
-            okText="保存"
-            cancelText="取消"
+            okText={t("保存")}
+            cancelText={t("取消")}
         >
             <Form form={form} labelCol={{flex: '100px'}} colon={false}>
                 {kind === 'category' && (
-                    <Form.Item name="level" label="款式分类" rules={[{required: true, message: '请选择分类'}]}>
+                    <Form.Item name="level" label={t("款式分类")} rules={[{required: true, message: t("请选择分类")}]}>
                         <Radio.Group>
-                            <Radio value="A">简单类(A)</Radio>
-                            <Radio value="B">复杂类(B)</Radio>
-                            <Radio value="C">特殊类(C)</Radio>
+                            <Radio value="A">{t("简单类(A)")}</Radio>
+                            <Radio value="B">{t("复杂类(B)")}</Radio>
+                            <Radio value="C">{t("特殊类(C)")}</Radio>
                         </Radio.Group>
                     </Form.Item>
                 )}
                 {kind === 'tdPlate' && (
-                    <Form.Item name="memo" label="制版说明" rules={[{required: true, message: '请填写说明'}]}>
-                        <Input.TextArea rows={4} placeholder="请具体描述"/>
+                    <Form.Item name="memo" label={t("制版说明")} rules={[{required: true, message: t("请填写说明")}]}>
+                        <Input.TextArea rows={4} placeholder={t("请具体描述")}/>
                     </Form.Item>
                 )}
                 {kind === 'special' && (
                     <div style={{color: '#4b5563'}}>
-                        将把这张单标记为特殊件（固定难度系数与打样师），确定继续吗？
-                    </div>
+                        {t("将把这张单标记为特殊件（固定难度系数与打样师），确定继续吗？")}</div>
                 )}
                 {kind === 'fabric' && (
-                    <Form.Item name="mlTypeID" label="面料类型" rules={[{required: true, message: '请选择面料类型'}]}>
+                    <Form.Item name="mlTypeID" label={t("面料类型")} rules={[{required: true, message: t("请选择面料类型")}]}>
                         <Select
-                            placeholder="请选择"
+                            placeholder={t("请选择")}
                             showSearch
                             filterOption={(input, option) =>
                                 String(option?.label ?? '').includes(input)}

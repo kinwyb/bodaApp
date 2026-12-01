@@ -5,6 +5,11 @@ import {fetchEmployeesByRole} from '@/services/employee';
 import type {EmployeeOption} from '@/services/employee';
 import type {DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 type Props = {
     open: boolean;
     /** 勾选的行（指派 TD 是唯一按批量处理的命令） */
@@ -47,11 +52,11 @@ export const AssignTdModal: React.FC<Props> = ({open, rows, onClose, onSaved}) =
 
     const handleOk = async () => {
         if (!td) {
-            void message.warning('选择TD');
+            void message.warning(t("选择TD"));
             return;
         }
         if (rows.length === 0) {
-            void message.warning('未选择数据');
+            void message.warning(t("未选择数据"));
             return;
         }
         setSaving(true);
@@ -66,9 +71,11 @@ export const AssignTdModal: React.FC<Props> = ({open, rows, onClose, onSaved}) =
         }
         setSaving(false);
         if (failed === 0) {
-            void message.success('保存成功');
+            void message.success(t("保存成功"));
         } else {
-            void message.warning(`已完成 ${rows.length - failed} 单，${failed} 单失败`);
+            void message.warning(t('已完成 {done} 单，{failed} 单失败', {
+                vars: {done: rows.length - failed, failed},
+            }));
         }
         onSaved();
     };
@@ -76,14 +83,14 @@ export const AssignTdModal: React.FC<Props> = ({open, rows, onClose, onSaved}) =
     return (
         <Modal
             open={open}
-            title={`指派 TD（已选 ${rows.length} 单）`}
+            title={t('指派 TD（已选 {count} 单）', {vars: {count: rows.length}})}
             width={460}
             destroyOnHidden
             confirmLoading={saving}
             onOk={() => void handleOk()}
             onCancel={onClose}
-            okText="保存"
-            cancelText="取消"
+            okText={t("保存")}
+            cancelText={t("取消")}
         >
             <Select
                 style={{width: '100%'}}
@@ -91,13 +98,12 @@ export const AssignTdModal: React.FC<Props> = ({open, rows, onClose, onSaved}) =
                     optionFilterProp: "label"
                 }}
                 value={td || undefined}
-                placeholder="请选择 TD"
+                placeholder={t("请选择 TD")}
                 options={options}
                 onChange={(next) => setTd(next)}
             />
             <div style={{marginTop: 8, color: '#9ca3af', fontSize: 12}}>
-                将对勾选的 {rows.length} 张单逐张指派，失败的单据不会中断其余
-            </div>
+                {t('将对勾选的 {count} 张单逐张指派，失败的单据不会中断其余', {vars: {count: rows.length}})}</div>
         </Modal>
     );
 };

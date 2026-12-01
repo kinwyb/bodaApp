@@ -5,6 +5,9 @@ import {ErrorMessage} from '@/api/request';
 import {isDebugEnv} from '@/utils';
 import {CHECK_TYPE} from '../../constants';
 import type {DyOrderCheckData, DyOrderErrData, DyOrderInfo} from '@/api/schemas/plm/dyOrder.ts';
+import {createPageTranslator} from '@/i18n';
+
+const t = createPageTranslator('V0386_V0387_V0388');
 
 export type DyOrderDetailData = {
     detail: DyOrderInfo | null;
@@ -69,7 +72,7 @@ export function useDyOrderDetail(dyOrderID: string): DyOrderDetailData {
             setCustomerRecords(pickRecords('客户确认', customer));
             setErrorRecords(pickRecords('异常', errors));
         } catch (err) {
-            const text = ErrorMessage(err, '加载打样单详情失败');
+            const text = ErrorMessage(err, t('加载打样单详情失败'));
             setError(text);
             void message.error(text);
         } finally {

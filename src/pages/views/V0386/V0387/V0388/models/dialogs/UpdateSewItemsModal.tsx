@@ -6,6 +6,11 @@ import type {DyOrderList, DyOrderSewItem} from '@/api/schemas/plm/dyOrder.ts';
 import {SewItemsTable} from '../form/SewItemsTable';
 import {SEWITEM_NOTIFY_EMPLOYEES} from "@/pages/views/V0386/V0387/V0388/constants.ts";
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 type Props = {
     open: boolean;
     row: DyOrderList | null;
@@ -45,18 +50,23 @@ export const UpdateSewItemsModal: React.FC<Props> = ({open, row, onClose, onSave
             // 通知失败不影响保存结果——旧系统也是两个独立的 notify
             try {
                 await notifyApi.send({
-                    msg: `消息标题：辅料更新消息通知\n款号：${row.StyleCode ?? ''}\n`
-                        + `样品类别：${row.SimpleTypeName ?? ''}\n`
-                        + `请您前往PLM系统，查看最新的辅料信息(业务员：${row.Ywy ?? ''})`,
+                    msg: [
+                        t('消息标题：辅料更新消息通知'),
+                        t('款号：{value}', {vars: {value: row.StyleCode ?? ''}}),
+                        t('样品类别：{value}', {vars: {value: row.SimpleTypeName ?? ''}}),
+                        t('请您前往PLM系统，查看最新的辅料信息(业务员：{value})', {
+                            vars: {value: row.Ywy ?? ''},
+                        }),
+                    ].join('\n'),
                     employeeNo: SEWITEM_NOTIFY_EMPLOYEES,
                 });
             } catch {
                 // 通知是附带动作，保存成功即可
             }
-            void message.success('保存成功');
+            void message.success(t("保存成功"));
             onSaved();
         } catch (error) {
-            void message.error(ErrorMessage(error, '保存失败'));
+            void message.error(ErrorMessage(error, t('保存失败')));
         } finally {
             setSaving(false);
         }
@@ -65,19 +75,19 @@ export const UpdateSewItemsModal: React.FC<Props> = ({open, row, onClose, onSave
     return (
         <Modal
             open={open}
-            title="更新辅料"
+            title={t("更新辅料")}
             width={880}
             destroyOnHidden
             onCancel={onClose}
             footer={(
                 <Space>
-                    <Button onClick={onClose}>取消</Button>
-                    <Button type="primary" loading={saving} onClick={() => void handleOk()}>保存</Button>
+                    <Button onClick={onClose}>{t("取消")}</Button>
+                    <Button type="primary" loading={saving} onClick={() => void handleOk()}>{t("保存")}</Button>
                 </Space>
             )}
         >
             <SewItemsTable value={items} onChange={setItems}/>
-            <div style={{marginTop: 16, fontWeight: 600}}>更新记录</div>
+            <div style={{marginTop: 16, fontWeight: 600}}>{t("更新记录")}</div>
             <Table<Record<string, unknown>>
                 size="small"
                 style={{marginTop: 8}}
@@ -85,24 +95,24 @@ export const UpdateSewItemsModal: React.FC<Props> = ({open, row, onClose, onSave
                 rowKey={(_, index) => String(index ?? 0)}
                 dataSource={logs}
                 scroll={{y: 220}}
-                locale={{emptyText: '暂无更新记录'}}
+                locale={{emptyText: t('暂无更新记录')}}
                 columns={[
                     {
-                        title: '提交人',
+                        title: t("提交人"),
                         dataIndex: 'CreateUser',
                         width: 110,
                         render: (value) => value || '-',
                     },
                     {
-                        title: '提交时间',
+                        title: t("提交时间"),
                         dataIndex: 'CreateTime',
                         width: 170,
                         render: (value) => value || '-',
                     },
                     {
-                        title: '变更内容',
+                        title: t("变更内容"),
                         dataIndex: 'Memo',
-                        render: (value) => value || <Tag>无描述</Tag>,
+                        render: (value) => value || <Tag>{t("无描述")}</Tag>,
                     },
                 ]}
             />

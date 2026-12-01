@@ -8,6 +8,8 @@ import {
     type GridTableMenuConfig
 } from '@/components/grid-table';
 import type {DyOrderSewItem} from "@/api/schemas/plm/dyOrder.ts";
+import {usePageI18n} from '@/i18n/context';
+
 
 type Props = {
     value?: DyOrderSewItem[];
@@ -71,14 +73,6 @@ const fromRows = (items: DyOrderSewItem[] | undefined): SewRow[] =>
         ExtendVal1: String(item.ExtendVal1 ?? ''),
     }));
 
-const COLUMNS: AppColumnDef[] = [
-    {field: 'ItemType', title: '辅料类别', width: 180},
-    {field: 'ItemColor', title: '辅料颜色', width: 140},
-    {field: 'ItemVendor', title: '指定供应商', width: 180},
-    // 备注给更大的 width：autoFillWidth 是按列宽比例放大，不写就会被压得很窄
-    {field: 'ExtendVal1', title: '备注', width: 360},
-];
-
 /** 一行辅料（不含内部的 __key）：界面桥读写的形状 */
 export type SewItemRow = {
     rowId: string;
@@ -124,6 +118,7 @@ export const SewItemsTable = React.forwardRef<SewItemsTableApi, Props>(function 
     {value, onChange, disabled},
     ref,
 ) {
+    const {t} = usePageI18n();
     const keySeed = useRef((value ?? []).length);
 
     const blankRow = useCallback((): SewRow => {
@@ -257,15 +252,23 @@ export const SewItemsTable = React.forwardRef<SewItemsTableApi, Props>(function 
         return map;
     }, [disabled]);
 
+    const columns = useMemo<AppColumnDef[]>(() => [
+        {field: 'ItemType', title: t('辅料类别'), width: 180},
+        {field: 'ItemColor', title: t('辅料颜色'), width: 140},
+        {field: 'ItemVendor', title: t('指定供应商'), width: 180},
+        // 备注给更大的 width：autoFillWidth 是按列宽比例放大，不写就会被压得很窄
+        {field: 'ExtendVal1', title: t('备注'), width: 360},
+    ], [t]);
+
     /** 行操作走右键菜单：GridTable 是 canvas 渲染，单元格里放不了按钮 */
     const menu = useMemo<GridTableMenuConfig | undefined>(() => (disabled ? undefined : {
         contextMenuItems: (ctx) => {
             if (!ctx.record || ctx.isSummaryRow) return [];
             return [
-                {text: '复制本行', menuKey: 'copyRow'},
-                {text: '在下方插入一行', menuKey: 'insertRow'},
+                {text: t('复制本行'), menuKey: 'copyRow'},
+                {text: t('在下方插入一行'), menuKey: 'insertRow'},
                 {type: 'split'},
-                {text: '删除本行', menuKey: 'deleteRow'},
+                {text: t('删除本行'), menuKey: 'deleteRow'},
             ];
         },
         onClick: (info) => {
@@ -275,13 +278,13 @@ export const SewItemsTable = React.forwardRef<SewItemsTableApi, Props>(function 
             else if (info.menuKey === 'insertRow') insertRowAfter(index);
             else if (info.menuKey === 'deleteRow') removeRowAt(index);
         },
-    }), [disabled, copyRow, insertRowAfter, removeRowAt]);
+    }), [disabled, copyRow, insertRowAfter, removeRowAt, t]);
 
     return (
         <div>
             {!disabled && (
                 <div style={{marginBottom: 8}}>
-                    <Button size="small" icon={<PlusOutlined/>} onClick={addBlankRow}>新增辅料</Button>
+                    <Button size="small" icon={<PlusOutlined/>} onClick={addBlankRow}>{t("新增辅料")}</Button>
                 </div>
             )}
             {/*
@@ -291,7 +294,7 @@ export const SewItemsTable = React.forwardRef<SewItemsTableApi, Props>(function 
              */}
             <div style={{height: heightFor(rows.length)}}>
                 <GridTable
-                    columns={COLUMNS}
+                    columns={columns}
                     records={rows as unknown as Array<Record<string, unknown>>}
                     rowKey="__key"
                     rowNumber={false}

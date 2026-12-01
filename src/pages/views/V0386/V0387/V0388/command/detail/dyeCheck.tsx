@@ -1,6 +1,11 @@
 import {MedicineBoxOutlined} from '@ant-design/icons';
 import type {DyOrderDetailCommandFactory} from '../detailTypes';
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 /**
  * 染色师傅意见（详情页专属）。
  *
@@ -8,13 +13,13 @@ import type {DyOrderDetailCommandFactory} from '../detailTypes';
  */
 export const dyeCheckCommand: DyOrderDetailCommandFactory = ({activeRow, openDialog, message}) => ({
     key: 'dyeCheck',
-    label: '染色师傅意见',
+    label: t("染色师傅意见"),
     icon: <MedicineBoxOutlined/>,
     disabled: !activeRow,
     dividerBefore: true,
     onClick: () => {
         if (!activeRow) {
-            void message.warning('这张单的详情还没加载完');
+            void message.warning(t("这张单的详情还没加载完"));
             return;
         }
         openDialog('dyeCheck');

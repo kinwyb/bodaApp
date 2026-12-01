@@ -1,6 +1,11 @@
 import {DollarCircleOutlined} from '@ant-design/icons';
 import type {DyOrderDetailCommandFactory} from '../detailTypes';
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 /**
  * 发起报价（详情页专属）。
  *
@@ -14,19 +19,19 @@ export const quotationCommand: DyOrderDetailCommandFactory = ({activeRow, openDi
     const available = Boolean(activeRow && String(activeRow.CreateTime ?? '') > QUOTATION_ENABLED_FROM);
     return {
         key: 'quotation',
-        label: '发起报价',
+        label: t("发起报价"),
         icon: <DollarCircleOutlined/>,
         disabled: !available,
         disabledReason: activeRow && !available
-            ? '该单据创建时间早于报价功能上线日期'
+            ? t('该单据创建时间早于报价功能上线日期')
             : undefined,
         onClick: () => {
             if (!activeRow) {
-                void message.warning('这张单的详情还没加载完');
+                void message.warning(t("这张单的详情还没加载完"));
                 return;
             }
             if (!available) {
-                void message.warning('该单据不支持发起报价');
+                void message.warning(t("该单据不支持发起报价"));
                 return;
             }
             openDialog('quotation');

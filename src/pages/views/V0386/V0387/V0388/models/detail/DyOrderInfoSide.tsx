@@ -4,6 +4,11 @@ import {CHECK_STATUS_LABELS} from '../../constants';
 import {toDayText, toMinuteText} from './detailMappers';
 import type {DyOrderCheckData, DyOrderErrData, DyOrderInfo} from "@/api/schemas/plm/dyOrder.ts";
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 type Props = {
     detail: DyOrderInfo;
     /**
@@ -84,9 +89,9 @@ export const DyOrderInfoSide: React.FC<Props> = ({
     return (
         <div className="dy-detail-side">
             <div className="dy-side-block">
-                <div className="dy-side-title">流程图</div>
+                <div className="dy-side-title">{t("流程图")}</div>
                 {produceWork.length === 0
-                    ? <span className="dy-empty">暂无节点</span>
+                    ? <span className="dy-empty">{t("暂无节点")}</span>
                     : (
                         <Timeline
                             items={produceWork.map((node, index) => ({
@@ -110,7 +115,9 @@ export const DyOrderInfoSide: React.FC<Props> = ({
 
             {changeLogs.length > 1 && (
                 <div className="dy-side-block">
-                    <div className="dy-side-title">{`客户要求变更记录（${changeLogs.length}）`}</div>
+                    <div className="dy-side-title">
+                        {t('客户要求变更记录（{count}）', {vars: {count: changeLogs.length}})}
+                    </div>
                     {changeLogs.map((log, index) => (
                         <LogRow
                             key={index}
@@ -120,24 +127,24 @@ export const DyOrderInfoSide: React.FC<Props> = ({
                              * DyOrderCustomerMemoLogSchema），于是每条都只剩一个标签和时间 ——
                              * 看起来像「只有人员和时间，没有内容」。
                              */
-                            tag="变更"
+                            tag={t('变更')}
                             time={log.CreateTime ?? undefined}
                             user={log.CreateUser ?? undefined}
                             preciseTime={true}
-                            text={String(log.CustomerMemo ?? '').trim() || '（本次变更没有填写内容）'}
+                            text={String(log.CustomerMemo ?? '').trim() || t('（本次变更没有填写内容）')}
                         />
                     ))}
                 </div>
             )}
 
             <div className="dy-side-block">
-                <div className="dy-side-title">核板记录</div>
+                <div className="dy-side-title">{t("核板记录")}</div>
                 {boardRecords.length === 0
-                    ? <span className="dy-empty">暂无记录</span>
+                    ? <span className="dy-empty">{t("暂无记录")}</span>
                     : boardRecords.map((item, index) => (
                         <LogRow
                             key={index}
-                            tag={CHECK_STATUS_LABELS[String(item.CheckStatus)] ?? '未判定'}
+                            tag={t(CHECK_STATUS_LABELS[String(item.CheckStatus)] ?? '未判定')}
                             tone={toneOf(item.CheckStatus)}
                             time={item.UpdateTime ?? undefined}
                             user={item.UpdateUser ?? undefined}
@@ -147,13 +154,13 @@ export const DyOrderInfoSide: React.FC<Props> = ({
             </div>
 
             <div className="dy-side-block">
-                <div className="dy-side-title">TD确认品质记录</div>
+                <div className="dy-side-title">{t("TD确认品质记录")}</div>
                 {tdRecords.length === 0
-                    ? <span className="dy-empty">暂无记录</span>
+                    ? <span className="dy-empty">{t("暂无记录")}</span>
                     : tdRecords.map((item, index) => (
                         <LogRow
                             key={index}
-                            tag={CHECK_STATUS_LABELS[String(item.CheckStatus)] ?? '未判定'}
+                            tag={t(CHECK_STATUS_LABELS[String(item.CheckStatus)] ?? '未判定')}
                             tone={toneOf(item.CheckStatus)}
                             time={item.UpdateTime ?? undefined}
                             user={item.UpdateUser ?? undefined}
@@ -163,13 +170,13 @@ export const DyOrderInfoSide: React.FC<Props> = ({
             </div>
 
             <div className="dy-side-block">
-                <div className="dy-side-title">客户确认品质记录</div>
+                <div className="dy-side-title">{t("客户确认品质记录")}</div>
                 {customerRecords.length === 0
-                    ? <span className="dy-empty">暂无记录</span>
+                    ? <span className="dy-empty">{t("暂无记录")}</span>
                     : customerRecords.map((item, index) => (
                         <LogRow
                             key={index}
-                            tag={CHECK_STATUS_LABELS[String(item.CheckStatus)] ?? '未判定'}
+                            tag={t(CHECK_STATUS_LABELS[String(item.CheckStatus)] ?? '未判定')}
                             tone={toneOf(item.CheckStatus)}
                             time={item.UpdateTime ?? undefined}
                             user={item.UpdateUser ?? undefined}
@@ -179,9 +186,9 @@ export const DyOrderInfoSide: React.FC<Props> = ({
             </div>
 
             <div className="dy-side-block">
-                <div className="dy-side-title">异常问题记录</div>
+                <div className="dy-side-title">{t("异常问题记录")}</div>
                 {errorRecords.length === 0
-                    ? <span className="dy-empty">暂无记录</span>
+                    ? <span className="dy-empty">{t("暂无记录")}</span>
                     : errorRecords.map((item, index) => (
                         <LogRow
                             key={index}
@@ -190,7 +197,7 @@ export const DyOrderInfoSide: React.FC<Props> = ({
                              * 这里以前读的 TDType / TDPart / Pass / TDMemo 是品质确认的字段，
                              * 这个接口不返回，读出来全是空。
                              */
-                            tag="异常"
+                            tag={t('异常')}
                             tone="error"
                             time={item.CreateTime ?? undefined}
                             user={item.CreateUser ?? undefined}

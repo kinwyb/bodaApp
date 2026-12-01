@@ -1,6 +1,11 @@
 import {PrinterOutlined} from '@ant-design/icons';
 import type {DyOrderDetailCommandFactory} from '../detailTypes';
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 /**
  * 打印当前单据。
  *
@@ -9,7 +14,7 @@ import type {DyOrderDetailCommandFactory} from '../detailTypes';
  */
 export const printCommand: DyOrderDetailCommandFactory = ({print, activeRow}) => ({
     key: 'print',
-    label: '打印',
+    label: t("打印"),
     icon: <PrinterOutlined/>,
     // 详情没加载完就没有可打印的内容
     disabled: !activeRow,

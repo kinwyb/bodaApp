@@ -18,7 +18,7 @@ import {useReloadOnTabActivate} from '@/store/tab-active-context';
 import {useTabs} from '@/store/tabs';
 import {formatDate, now, toDayjs} from '@/utils';
 import {createDyOrderBridge, type DyOrderBridgeContext} from './bridged';
-import {COLUMNS} from './columns';
+import {buildDyOrderColumns} from './columns';
 import {useDyOrderCommands} from './command';
 import type {DyOrderListCommandContext} from './command/types';
 import {DyOrderDetailPage} from './models/detail/DyOrderDetailPage.tsx';
@@ -26,6 +26,7 @@ import {DyOrderDialogHost} from './models/dialogs/DyOrderDialogHost';
 import {useDyOrderDialogState} from './models/dialogs/useDyOrderDialogState.ts';
 import type {DyOrderDialogKind, SearchValues} from './types';
 import type {DyOrderList, DySimpleType} from "@/api/schemas/plm/dyOrder.ts";
+import {usePageI18n} from '@/i18n/context';
 
 /**
  * V0386_V0387_V0388 生产管理 > 打样单
@@ -43,6 +44,7 @@ import type {DyOrderList, DySimpleType} from "@/api/schemas/plm/dyOrder.ts";
  */
 const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const {message, modal} = App.useApp();
+    const {t} = usePageI18n(view);
     const {userInfo} = useAuth();
     const {openView} = useTabs();
     const [form] = Form.useForm<SearchValues>();
@@ -90,11 +92,11 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
             activeRowRef.current = null;
             setActiveRow(null);
         } catch (error) {
-            void message.error(ErrorMessage(error, '加载打样单失败'));
+            void message.error(ErrorMessage(error, t('加载打样单失败')));
         } finally {
             setLoading(false);
         }
-    }, [message, query]);
+    }, [message, query, t]);
 
     useEffect(() => {
         void loadData();
@@ -155,7 +157,7 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
         if (kind === 'assignTD') {
             const picked = getSelectedRows();
             if (picked.length === 0) {
-                void message.warning('未选择数据');
+                void message.warning(t("未选择数据"));
                 return;
             }
             dialogs.openBatchDialog(kind, picked);
@@ -163,11 +165,11 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
         }
         const row = activeRowRef.current;
         if (!row) {
-            void message.warning('请先选中一条打样单');
+            void message.warning(t("请先选中一条打样单"));
             return;
         }
         dialogs.openDialog(kind, row);
-    }, [message, getSelectedRows, dialogs.openDialog, dialogs.openBatchDialog]);
+    }, [message, getSelectedRows, dialogs.openDialog, dialogs.openBatchDialog, t]);
 
     /** 产品类型候选：从当前列表派生，不额外造字典接口 */
     const productTypes = useMemo(
@@ -184,7 +186,7 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
      */
     const openDetail = useCallback((row: DyOrderList) => {
         if (!row.DyOrderID) return;
-        const title = `打样单详情 ${row.DyBillCode || row.DyOrderID}`;
+        const title = `${t('打样单详情')} ${row.DyBillCode || row.DyOrderID}`;
         openView(
             `${view}_${row.DyOrderID}`,
             {dyOrderID: row.DyOrderID, dyBillCode: row.DyBillCode ?? ''},
@@ -195,7 +197,9 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
              */
             {title, tabKey: row.DyOrderID},
         );
-    }, [openView, view]);
+    }, [openView, t, view]);
+
+    const columns = useMemo(() => buildDyOrderColumns(t), [t]);
 
     const commandContext = useMemo<DyOrderListCommandContext>(
         () => ({
@@ -244,7 +248,7 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
             query,
             commands,
             activeRow,
-            columns: COLUMNS,
+            columns,
             readTable: () => tableRef.current,
             simpleTypes,
             dyUsers: dyUsers.map((item) => item.employee),
@@ -282,7 +286,7 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
             },
         }),
         [
-            view, query, commands, activeRow, form,
+            view, query, commands, activeRow, columns, form,
             simpleTypes, dyUsers, tdCandidates, hideUnaudited, openDetail, waitForActiveRow,
         ],
     );
@@ -330,20 +334,20 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
                         });
                     }}
                 >
-                    <Form.Item name="dateRange" label="日期">
+                    <Form.Item name="dateRange" label={t("日期")}>
                         <DatePicker.RangePicker allowClear={true}/>
                     </Form.Item>
-                    <Form.Item name="styleCode" label="打样单号">
-                        <Input allowClear style={{width: 120}} placeholder="打样单号"/>
+                    <Form.Item name="styleCode" label={t("打样单号")}>
+                        <Input allowClear style={{width: 120}} placeholder={t("打样单号")}/>
                     </Form.Item>
-                    <Form.Item name="ywy" label="业务员">
-                        <Input allowClear style={{width: 100}} placeholder="业务员"/>
+                    <Form.Item name="ywy" label={t("业务员")}>
+                        <Input allowClear style={{width: 100}} placeholder={t("业务员")}/>
                     </Form.Item>
-                    <Form.Item name="dyUser" label="打样师">
+                    <Form.Item name="dyUser" label={t("打样师")}>
                         <Select
                             allowClear
                             style={{width: 110}}
-                            placeholder="打样师"
+                            placeholder={t("打样师")}
                             options={dyUsers.map((item) => ({label: item.employee, value: item.employee}))}
                         />
                     </Form.Item>
@@ -358,40 +362,40 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
                             }))}
                         />
                     </Form.Item>
-                    <Form.Item name="simpleTypeID" label="样品类别">
+                    <Form.Item name="simpleTypeID" label={t("样品类别")}>
                         <Select
                             allowClear
                             style={{width: 130}}
-                            placeholder="样品类别"
+                            placeholder={t("样品类别")}
                             options={simpleTypes.map((item) => ({
                                 label: String(item.SampleType ?? ''),
                                 value: String(item.TypeID ?? ''),
                             }))}
                         />
                     </Form.Item>
-                    <Form.Item name="orderCode" label="订单号">
-                        <Input allowClear style={{width: 120}} placeholder="订单号"/>
+                    <Form.Item name="orderCode" label={t("订单号")}>
+                        <Input allowClear style={{width: 120}} placeholder={t("订单号")}/>
                     </Form.Item>
                     {!hideUnaudited && (
                         <Form.Item name="unaudited" valuePropName="checked">
-                            <Checkbox>未审核</Checkbox>
+                            <Checkbox>{t("未审核")}</Checkbox>
                         </Form.Item>
                     )}
                     <Form.Item>
-                        <Button type="primary" htmlType="submit" icon={<SearchOutlined/>}>查询</Button>
+                        <Button type="primary" htmlType="submit" icon={<SearchOutlined/>}>{t("查询")}</Button>
                     </Form.Item>
                 </Form>
                 <FilterTable
                     ref={tableRef}
-                    columns={COLUMNS}
+                    columns={columns}
                     records={rows}
                     rowKey="DyOrderID"
                     frozenColCount={0}
                     multiSelect={true}
                     summary={summary}
                     loading={loading}
-                    exportName="打样数据"
-                    emptyTip="没有符合条件的打样单"
+                    exportName={t("打样数据")}
+                    emptyTip={t("没有符合条件的打样单")}
                     onSelectedChange={handleSelectedChange}
                     onCellDblClick={(info) => {
                         if (info.isSummaryRow) return;

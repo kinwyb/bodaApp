@@ -3,6 +3,11 @@ import {dyOrderFlowApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
 import type {DyOrderListCommandFactory} from '../types';
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 /**
  * 派工。
  *
@@ -11,29 +16,29 @@ import type {DyOrderListCommandFactory} from '../types';
  */
 export const dispatchCommand: DyOrderListCommandFactory = ({activeRow, message, reload}) => ({
     key: 'dispatch',
-    label: '派工',
+    label: t("派工"),
     icon: <ScheduleOutlined/>,
     disabled: !activeRow,
     dividerBefore: true,
     onClick: async () => {
         if (!activeRow) {
-            void message.warning('没选中数据');
+            void message.warning(t("没选中数据"));
             return;
         }
         if (!activeRow.DiffcultyName) {
-            void message.warning('维护难度系数');
+            void message.warning(t("维护难度系数"));
             return;
         }
         if (!activeRow.DyUser) {
-            void message.warning('维护打样师');
+            void message.warning(t("维护打样师"));
             return;
         }
         try {
             await dyOrderFlowApi.dispatch(activeRow.DyOrderID);
-            void message.success('派工成功');
+            void message.success(t("派工成功"));
             await reload();
         } catch (error) {
-            void message.error(ErrorMessage(error, '派工失败'));
+            void message.error(ErrorMessage(error, t('派工失败')));
         }
     },
 });

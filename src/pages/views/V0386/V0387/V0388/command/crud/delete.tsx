@@ -3,6 +3,11 @@ import {dyOrderApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
 import type {DyOrderListCommandFactory} from '../types';
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 /**
  * 删除。
  *
@@ -12,30 +17,32 @@ import type {DyOrderListCommandFactory} from '../types';
  */
 export const deleteCommand: DyOrderListCommandFactory = ({activeRow, message, modal, reload}) => ({
     key: 'delete',
-    label: '删除',
+    label: t("删除"),
     icon: <DeleteOutlined/>,
     danger: true,
     disabled: !activeRow,
     waitConfirm: true,
     onClick: () => {
         if (!activeRow) {
-            void message.warning('没选中数据');
+            void message.warning(t("没选中数据"));
             return;
         }
         const target = activeRow;
         modal.confirm({
-            title: '删除打样单',
-            content: `确定删除打样单「${target.StyleCode ?? ''}」吗？删除后不可恢复。`,
-            okText: '删除',
+            title: t("删除打样单"),
+            content: t('确定删除打样单「{code}」吗？删除后不可恢复。', {
+                vars: {code: target.StyleCode ?? ''},
+            }),
+            okText: t("删除"),
             okButtonProps: {danger: true},
-            cancelText: '取消',
+            cancelText: t("取消"),
             onOk: async () => {
                 try {
                     await dyOrderApi.del(target.DyOrderID);
-                    void message.success('删除成功');
+                    void message.success(t("删除成功"));
                     await reload();
                 } catch (error) {
-                    void message.error(ErrorMessage(error, '删除失败'));
+                    void message.error(ErrorMessage(error, t('删除失败')));
                 }
             },
         });

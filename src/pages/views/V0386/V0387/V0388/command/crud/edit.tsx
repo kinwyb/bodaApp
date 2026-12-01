@@ -1,6 +1,11 @@
 import {EditOutlined} from '@ant-design/icons';
 import type {DyOrderListCommandFactory} from '../types';
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 /**
  * 编辑。
  *
@@ -9,17 +14,17 @@ import type {DyOrderListCommandFactory} from '../types';
  */
 export const editCommand: DyOrderListCommandFactory = ({activeRow, openForm, message}) => ({
     key: 'edit',
-    label: '编辑',
+    label: t("编辑"),
     icon: <EditOutlined/>,
     disabled: !activeRow,
     dividerBefore: true,
     onClick: () => {
         if (!activeRow) {
-            void message.warning('没选中数据');
+            void message.warning(t("没选中数据"));
             return;
         }
         if (activeRow.IsAudit) {
-            void message.warning('打样单已审核，不可以编辑');
+            void message.warning(t("打样单已审核，不可以编辑"));
             return;
         }
         openForm('edit', activeRow);

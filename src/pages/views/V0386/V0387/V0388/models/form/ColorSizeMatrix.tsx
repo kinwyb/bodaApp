@@ -8,6 +8,8 @@ import {
     type GridTableMenuConfig
 } from '@/components/grid-table';
 import type {DyOrderColorSize} from "@/api/schemas/plm/dyOrder.ts";
+import {usePageI18n} from '@/i18n/context';
+
 
 type Props = {
     value?: DyOrderColorSize[];
@@ -145,6 +147,7 @@ export const ColorSizeMatrix = React.forwardRef<ColorSizeMatrixApi, Props>(funct
     {value, onChange, disabled},
     ref,
 ) {
+    const {t} = usePageI18n();
     const [matrix, setMatrix] = useState<Matrix>(() => fromRows(value));
     const {rows, sizes} = matrix;
     const keySeed = useRef(rows.length);
@@ -293,15 +296,15 @@ export const ColorSizeMatrix = React.forwardRef<ColorSizeMatrixApi, Props>(funct
     }, [rows, sizes, commit]);
 
     const columns = useMemo<AppColumnDef[]>(() => [
-        {field: 'Color', title: '颜色', width: 160},
+        {field: 'Color', title: t("颜色"), width: 160},
         ...sizes.map((size, index) => ({
             field: sizeField(index),
-            title: size || `尺码${index + 1}`,
+            title: size || t('尺码{n}', {vars: {n: index + 1}}),
             width: 96,
             dataType: 'int' as const,
             style: {textAlign: 'right' as const},
         })),
-    ], [sizes]);
+    ], [sizes, t]);
 
     /** 颜色列只读：不在可编辑字段里 */
     const editableFields = useMemo(() => {
@@ -328,10 +331,10 @@ export const ColorSizeMatrix = React.forwardRef<ColorSizeMatrixApi, Props>(funct
         contextMenuItems: (ctx) => {
             if (!ctx.record || ctx.isSummaryRow) return [];
             return [
-                {text: '复制本行', menuKey: 'copyRow'},
-                {text: '在下方插入一行', menuKey: 'insertRow'},
+                {text: t('复制本行'), menuKey: 'copyRow'},
+                {text: t('在下方插入一行'), menuKey: 'insertRow'},
                 {type: 'split'},
-                {text: '删除本行', menuKey: 'deleteRow'},
+                {text: t('删除本行'), menuKey: 'deleteRow'},
             ];
         },
         onClick: (info) => {
@@ -341,7 +344,7 @@ export const ColorSizeMatrix = React.forwardRef<ColorSizeMatrixApi, Props>(funct
             else if (info.menuKey === 'insertRow') insertRowAfter(index);
             else if (info.menuKey === 'deleteRow') removeRow(index);
         },
-    }), [disabled, copyRow, insertRowAfter, removeRow]);
+    }), [disabled, copyRow, insertRowAfter, removeRow, t]);
 
     return (
         <div>
@@ -355,22 +358,21 @@ export const ColorSizeMatrix = React.forwardRef<ColorSizeMatrixApi, Props>(funct
                             onClick={addRow}
                             style={{flex: 'none'}}
                         >
-                            增加颜色
-                        </Button>
+                            {t("增加颜色")}</Button>
                         {rows.map((row, index) => (
                             <Space.Compact key={row.__key}>
                                 <Input
                                     size="small"
                                     style={{width: 120}}
                                     value={row.Color}
-                                    placeholder={`颜色${index + 1}`}
+                                    placeholder={t('颜色{n}', {vars: {n: index + 1}})}
                                     onChange={(event) => setColorName(index, event.target.value)}
                                 />
                                 <Button
                                     size="small"
                                     icon={<DeleteOutlined/>}
                                     onClick={() => removeRow(index)}
-                                    title="删除这个颜色"
+                                    title={t("删除这个颜色")}
                                 />
                             </Space.Compact>
                         ))}
@@ -383,22 +385,21 @@ export const ColorSizeMatrix = React.forwardRef<ColorSizeMatrixApi, Props>(funct
                             onClick={addSize}
                             style={{flex: 'none'}}
                         >
-                            增加尺码
-                        </Button>
+                            {t("增加尺码")}</Button>
                         {sizes.map((size, index) => (
                             <Space.Compact key={index}>
                                 <Input
                                     size="small"
                                     style={{width: 90}}
                                     value={size}
-                                    placeholder={`尺码${index + 1}`}
+                                    placeholder={t('尺码{n}', {vars: {n: index + 1}})}
                                     onChange={(event) => setSizeName(index, event.target.value)}
                                 />
                                 <Button
                                     size="small"
                                     icon={<DeleteOutlined/>}
                                     onClick={() => removeSize(index)}
-                                    title="删除这个尺码"
+                                    title={t("删除这个尺码")}
                                 />
                             </Space.Compact>
                         ))}
@@ -408,8 +409,7 @@ export const ColorSizeMatrix = React.forwardRef<ColorSizeMatrixApi, Props>(funct
 
             {sizes.length === 0 && (
                 <div style={{color: '#9ca3af', fontSize: 12, marginBottom: 8}}>
-                    先增加一个尺码，表格才有数量列
-                </div>
+                    {t("先增加一个尺码，表格才有数量列")}</div>
             )}
 
             {/* 高度按行数算，与传下去的 rowHeight / headerRowHeight 用同一组常数 */}

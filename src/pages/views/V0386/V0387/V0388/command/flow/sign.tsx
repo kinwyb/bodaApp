@@ -4,6 +4,11 @@ import {ErrorMessage} from '@/api/request';
 import type {DyOrderListCommandFactory} from '../types';
 import {assertFlowable} from './guards';
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 /**
  * 签字 / 取消签字。
  *
@@ -16,21 +21,21 @@ export const signCommand: DyOrderListCommandFactory = ({activeRow, message, relo
         if (!assertFlowable(row, 'sign', message)) return;
         try {
             await dyOrderFlowApi.sign(row.DyOrderID, isSign);
-            void message.success(isSign ? '签字成功' : '取消签字成功');
+            void message.success(isSign ? t('签字成功') : t('取消签字成功'));
             await reload();
         } catch (error) {
-            void message.error(ErrorMessage(error, '操作失败'));
+            void message.error(ErrorMessage(error, t('操作失败')));
         }
     };
 
     return {
         key: 'sign',
-        label: '签字',
+        label: t("签字"),
         icon: <EditOutlined/>,
         disabled: !activeRow,
         children: [
-            {key: 'sign.confirm', label: '签字', icon: null, onClick: () => void run(true)},
-            {key: 'sign.cancel', label: '取消签字', icon: null, onClick: () => void run(false)},
+            {key: 'sign.confirm', label: t("签字"), icon: null, onClick: () => void run(true)},
+            {key: 'sign.cancel', label: t("取消签字"), icon: null, onClick: () => void run(false)},
         ],
     };
 };

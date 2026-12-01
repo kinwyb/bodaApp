@@ -1,6 +1,11 @@
 import {CopyOutlined} from '@ant-design/icons';
 import type {DyOrderListCommandFactory} from '../types';
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 /**
  * 复制打样单。
  *
@@ -9,12 +14,12 @@ import type {DyOrderListCommandFactory} from '../types';
  */
 export const copyCommand: DyOrderListCommandFactory = ({activeRow, openForm, message}) => ({
     key: 'copy',
-    label: '复制',
+    label: t("复制"),
     icon: <CopyOutlined/>,
     disabled: !activeRow,
     onClick: () => {
         if (!activeRow) {
-            void message.warning('没选中数据');
+            void message.warning(t("没选中数据"));
             return;
         }
         openForm('copy', activeRow);

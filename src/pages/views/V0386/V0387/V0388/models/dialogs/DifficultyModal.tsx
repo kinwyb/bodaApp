@@ -5,6 +5,11 @@ import {ErrorMessage} from '@/api/request';
 import {fetchEmployeesByRole} from '@/services/employee';
 import type {DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 type Props = {
     open: boolean;
     row: DyOrderList | null;
@@ -60,10 +65,10 @@ export const DifficultyModal: React.FC<Props> = ({open, row, onClose, onSaved}) 
         setSaving(true);
         try {
             await dyOrderFlowApi.saveDifficulty(row.DyOrderID, values.diffcultyID, values.dyUser);
-            void message.success('保存难度系数成功');
+            void message.success(t("保存难度系数成功"));
             onSaved();
         } catch (error) {
-            void message.error(ErrorMessage(error, '保存失败'));
+            void message.error(ErrorMessage(error, t('保存失败')));
         } finally {
             setSaving(false);
         }
@@ -72,28 +77,28 @@ export const DifficultyModal: React.FC<Props> = ({open, row, onClose, onSaved}) 
     return (
         <Modal
             open={open}
-            title="难度系数"
+            title={t("难度系数")}
             width={520}
             destroyOnHidden
             confirmLoading={saving}
             onOk={() => void handleOk()}
             onCancel={onClose}
-            okText="保存"
-            cancelText="取消"
+            okText={t("保存")}
+            cancelText={t("取消")}
         >
             <Form form={form} labelCol={{flex: '100px'}} colon={false}>
-                <Form.Item name="diffcultyID" label="难度系数" rules={[{required: true, message: '请选择难度系数'}]}>
+                <Form.Item name="diffcultyID" label={t("难度系数")} rules={[{required: true, message: t("请选择难度系数")}]}>
                     <Select
-                        placeholder="请选择"
+                        placeholder={t("请选择")}
                         options={difficulties.map((item) => ({
                             label: String(item.DifficultyLevel ?? ''),
                             value: String(item.ID ?? ''),
                         }))}
                     />
                 </Form.Item>
-                <Form.Item name="dyUser" label="指派打样师" rules={[{required: true, message: '请选择打样师'}]}>
+                <Form.Item name="dyUser" label={t("指派打样师")} rules={[{required: true, message: t("请选择打样师")}]}>
                     <Select
-                        placeholder="请选择"
+                        placeholder={t("请选择")}
                         showSearch
                         options={employees.map((item) => ({label: item, value: item}))}
                     />

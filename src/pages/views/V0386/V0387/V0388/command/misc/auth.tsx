@@ -1,6 +1,11 @@
 import {SafetyOutlined} from '@ant-design/icons';
 import type {DyOrderListCommandFactory} from '../types';
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 /**
  * 权限设置（旧站入口挂在打样单页，仅超管可见）。
  *
@@ -13,7 +18,7 @@ export const authCommand: DyOrderListCommandFactory = ({userInfo, openDialog}) =
 
     return {
         key: 'auth',
-        label: '权限设置',
+        label: t("权限设置"),
         icon: <SafetyOutlined/>,
         dividerBefore: true,
         onClick: () => openDialog('auth'),

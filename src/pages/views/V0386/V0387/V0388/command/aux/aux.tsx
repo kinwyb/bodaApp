@@ -12,6 +12,11 @@ import {isSuperAdminOrHasRole, ROLE_ID} from '@/services/dyOrder';
 import {SIMPLE_TYPE_ID, SPECIAL_SETTING_TYPE_IDS} from '../../constants';
 import type {DyOrderListCommandContext, DyOrderListCommandFactory} from '../types';
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 /**
  * 难度系数能不能改。
  *
@@ -20,19 +25,19 @@ import type {DyOrderListCommandContext, DyOrderListCommandFactory} from '../type
  */
 function assertCanEditDifficulty(row: DyOrderList | null, message: DyOrderListCommandContext['message']): boolean {
     if (!row) {
-        void message.warning('没选中数据');
+        void message.warning(t("没选中数据"));
         return false;
     }
     if (row.IsDispatch) {
-        void message.warning('打样单已派工,不可以编辑难度系数');
+        void message.warning(t("打样单已派工,不可以编辑难度系数"));
         return false;
     }
     if (row.SimpleTypeID === SIMPLE_TYPE_ID.SEW) {
-        void message.warning('缝制样,不需要编辑难度系数和师傅');
+        void message.warning(t("缝制样,不需要编辑难度系数和师傅"));
         return false;
     }
     if (row.SimpleTypeID === SIMPLE_TYPE_ID.DYE_MATERIAL) {
-        void message.warning('辅料染色样,不需要编辑难度系数和师傅');
+        void message.warning(t("辅料染色样,不需要编辑难度系数和师傅"));
         return false;
     }
     return true;
@@ -41,15 +46,15 @@ function assertCanEditDifficulty(row: DyOrderList | null, message: DyOrderListCo
 /** 特殊设置能不能用：未派工 + 样品类别在白名单内 */
 function assertCanSpecial(row: DyOrderList | null, message: DyOrderListCommandContext['message']): boolean {
     if (!row) {
-        void message.warning('没选中数据');
+        void message.warning(t("没选中数据"));
         return false;
     }
     if (row.IsDispatch) {
-        void message.warning('打样单已派工,不可以编辑难度系数');
+        void message.warning(t("打样单已派工,不可以编辑难度系数"));
         return false;
     }
     if (!SPECIAL_SETTING_TYPE_IDS.includes(String(row.SimpleTypeID ?? ''))) {
-        void message.warning('不可特殊处理');
+        void message.warning(t("不可特殊处理"));
         return false;
     }
     return true;
@@ -68,13 +73,13 @@ export const auxCommand: DyOrderListCommandFactory = ({activeRow, userInfo, mess
     const children = [
         {
             key: 'aux.uploadAttach',
-            label: '上传附件',
+            label: t("上传附件"),
             icon: <UploadOutlined/>,
             onClick: () => openDialog('uploadAttach'),
         },
         {
             key: 'aux.difficulty',
-            label: '难度系数',
+            label: t("难度系数"),
             icon: <ExperimentOutlined/>,
             onClick: () => {
                 if (assertCanEditDifficulty(activeRow, message)) openDialog('difficulty');
@@ -82,37 +87,37 @@ export const auxCommand: DyOrderListCommandFactory = ({activeRow, userInfo, mess
         },
         {
             key: 'aux.workPrice',
-            label: '维护工价',
+            label: t("维护工价"),
             icon: <DollarOutlined/>,
             onClick: () => openDialog('workPrice'),
         },
         {
             key: 'aux.boardCheck',
-            label: '打样核板',
+            label: t("打样核板"),
             icon: <FileProtectOutlined/>,
             onClick: () => openDialog('boardCheck'),
         },
         {
             key: 'aux.tdQuality',
-            label: 'TD确认品质',
+            label: t("TD确认品质"),
             icon: <ExperimentOutlined/>,
             onClick: () => openDialog('tdQuality'),
         },
         {
             key: 'aux.customerQuality',
-            label: '客户确认品质',
+            label: t("客户确认品质"),
             icon: <FileProtectOutlined/>,
             onClick: () => openDialog('customerQuality'),
         },
         {
             key: 'aux.category',
-            label: '设置分类',
+            label: t("设置分类"),
             icon: <AppstoreOutlined/>,
             onClick: () => openDialog('category'),
         },
         {
             key: 'aux.tdPlate',
-            label: 'TD/制版',
+            label: t("TD/制版"),
             icon: <FileProtectOutlined/>,
             onClick: () => openDialog('tdPlate'),
         },
@@ -120,7 +125,7 @@ export const auxCommand: DyOrderListCommandFactory = ({activeRow, userInfo, mess
         ...(canSpecial
             ? [{
                 key: 'aux.special',
-                label: '特殊设置',
+                label: t("特殊设置"),
                 icon: <SettingOutlined/>,
                 onClick: () => {
                     if (assertCanSpecial(activeRow, message)) openDialog('special');
@@ -129,7 +134,7 @@ export const auxCommand: DyOrderListCommandFactory = ({activeRow, userInfo, mess
             : []),
         {
             key: 'aux.fabric',
-            label: '面料设置',
+            label: t("面料设置"),
             icon: <BgColorsOutlined/>,
             onClick: () => openDialog('fabric'),
         },
@@ -137,7 +142,7 @@ export const auxCommand: DyOrderListCommandFactory = ({activeRow, userInfo, mess
             // 旧系统这里是个「查看报价申请」弹窗，但它是纯前端假数据（循环造 10 条），
             // 没有任何接口。先保留入口做占位，等后端给真实接口再补内容。
             key: 'aux.viewQuotation',
-            label: '查看报价申请',
+            label: t("查看报价申请"),
             icon: <DollarOutlined/>,
             onClick: () => openDialog('quotation'),
         },
@@ -145,7 +150,7 @@ export const auxCommand: DyOrderListCommandFactory = ({activeRow, userInfo, mess
 
     return {
         key: 'aux',
-        label: '辅助功能',
+        label: t("辅助功能"),
         icon: <SettingOutlined/>,
         disabled: !activeRow,
         dividerBefore: true,

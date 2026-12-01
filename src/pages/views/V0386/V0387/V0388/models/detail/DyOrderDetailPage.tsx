@@ -22,6 +22,11 @@ import {DyOrderInfoSide} from './DyOrderInfoSide.tsx';
 import {useDyOrderDetail} from './useDyOrderDetail';
 import './detail.css';
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 /**
  * 打样单详情页签。
  *
@@ -123,7 +128,7 @@ export const DyOrderDetailPage: React.FC<ViewPageProps> = ({view, trail, params}
     /** 单行弹窗：目标就是当前这张单（详情没有「勾选集合」这回事） */
     const openDialog = useCallback((kind: DyOrderDialogKind) => {
         if (!row) {
-            void message.warning('这张单的详情还没加载完');
+            void message.warning(t("这张单的详情还没加载完"));
             return;
         }
         if (kind === 'assignTD') {
@@ -190,7 +195,7 @@ export const DyOrderDetailPage: React.FC<ViewPageProps> = ({view, trail, params}
 
     /** 面包屑：详情没有自己的菜单节点，追加一项把「在看哪一张单」写在层级里 */
     const breadcrumb = useMemo(
-        () => [...(trail ?? []), {view, name: `单据详情 ${dyBillCode || dyOrderID}`}],
+        () => [...(trail ?? []), {view, name: `${t('单据详情')} ${dyBillCode || dyOrderID}`}],
         [trail, view, dyBillCode, dyOrderID],
     );
 
@@ -219,7 +224,7 @@ export const DyOrderDetailPage: React.FC<ViewPageProps> = ({view, trail, params}
                                     />
                                 </div>
                             )
-                            : <div style={{padding: 24, color: '#9ca3af'}}>暂无数据</div>}
+                            : <div style={{padding: 24, color: '#9ca3af'}}>{t("暂无数据")}</div>}
                     </Spin>
                 </div>
             </div>

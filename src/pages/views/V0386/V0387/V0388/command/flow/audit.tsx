@@ -4,6 +4,11 @@ import {ErrorMessage} from '@/api/request';
 import type {DyOrderListCommandFactory} from '../types';
 import {assertFlowable} from './guards';
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 /**
  * 审核 / 取消审核。
  *
@@ -16,22 +21,22 @@ export const auditCommand: DyOrderListCommandFactory = ({activeRow, message, rel
         if (!assertFlowable(row, 'audit', message)) return;
         try {
             await dyOrderFlowApi.audit(row.DyOrderID, isAudit);
-            void message.success(isAudit ? '审核成功' : '取消审核成功');
+            void message.success(isAudit ? t('审核成功') : t('取消审核成功'));
             await reload();
         } catch (error) {
-            void message.error(ErrorMessage(error, '操作失败'));
+            void message.error(ErrorMessage(error, t('操作失败')));
         }
     };
 
     return {
         key: 'audit',
-        label: '审核',
+        label: t("审核"),
         icon: <AuditOutlined/>,
         disabled: !activeRow,
         dividerBefore: true,
         children: [
-            {key: 'audit.confirm', label: '审核', icon: null, onClick: () => void run(true)},
-            {key: 'audit.cancel', label: '取消审核', icon: null, onClick: () => void run(false)},
+            {key: 'audit.confirm', label: t("审核"), icon: null, onClick: () => void run(true)},
+            {key: 'audit.cancel', label: t("取消审核"), icon: null, onClick: () => void run(false)},
         ],
     };
 };

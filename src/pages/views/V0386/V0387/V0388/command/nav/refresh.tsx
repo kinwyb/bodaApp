@@ -1,6 +1,11 @@
 import {ReloadOutlined} from '@ant-design/icons';
 import type {DyOrderDetailCommandFactory} from '../detailTypes';
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 /**
  * 刷新当前单据。
  *
@@ -9,7 +14,7 @@ import type {DyOrderDetailCommandFactory} from '../detailTypes';
  */
 export const refreshCommand: DyOrderDetailCommandFactory = ({reload}) => ({
     key: 'refresh',
-    label: '刷新',
+    label: t("刷新"),
     icon: <ReloadOutlined/>,
     dividerBefore: true,
     onClick: () => reload(),

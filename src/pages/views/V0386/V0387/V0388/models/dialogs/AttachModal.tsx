@@ -5,6 +5,11 @@ import {dyOrderAuxApi, UPLOAD_URL} from '@/api';
 import {ErrorMessage, getToken} from '@/api/request';
 import type {DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 type Props = {
     open: boolean;
     row: DyOrderList | null;
@@ -28,7 +33,7 @@ export const AttachModal: React.FC<Props> = ({open, row, onClose, onSaved}) => {
     const handleOk = async () => {
         if (!row) return;
         if (!fileUrl) {
-            void message.warning('请先上传附件');
+            void message.warning(t("请先上传附件"));
             return;
         }
         setSaving(true);
@@ -38,10 +43,10 @@ export const AttachModal: React.FC<Props> = ({open, row, onClose, onSaved}) => {
                 extendFile: fileUrl,
                 extendFileName: fileName,
             });
-            void message.success('保存成功');
+            void message.success(t("保存成功"));
             onSaved();
         } catch (error) {
-            void message.error(ErrorMessage(error, '保存失败'));
+            void message.error(ErrorMessage(error, t('保存失败')));
         } finally {
             setSaving(false);
         }
@@ -50,16 +55,16 @@ export const AttachModal: React.FC<Props> = ({open, row, onClose, onSaved}) => {
     return (
         <Modal
             open={open}
-            title="上传附件"
+            title={t("上传附件")}
             width={520}
             destroyOnHidden
             confirmLoading={saving}
             onOk={() => void handleOk()}
             onCancel={onClose}
-            okText="保存"
-            cancelText="取消"
+            okText={t("保存")}
+            cancelText={t("取消")}
         >
-            <div style={{marginBottom: 8}}>打样单附件</div>
+            <div style={{marginBottom: 8}}>{t("打样单附件")}</div>
             <Space orientation="vertical">
                 <Upload
                     name="file"
@@ -73,18 +78,19 @@ export const AttachModal: React.FC<Props> = ({open, row, onClose, onSaved}) => {
                         if (info.file.status === 'done') {
                             const response = info.file.response as { code?: number; data?: string } | undefined;
                             if (response?.code === 0) setFileUrl(response.data ?? '');
-                            else void message.error('上传失败');
+                            else void message.error(t("上传失败"));
                         }
                     }}
                 >
-                    <Button icon={<UploadOutlined/>}>点击上传</Button>
+                    <Button icon={<UploadOutlined/>}>{t("点击上传")}</Button>
                 </Upload>
                 <span style={{color: '#4b5563', fontSize: 12}}>
-                    {fileUrl ? `已上传：${fileName}` : '只能上传 xls / xlsx / docx'}
+                    {fileUrl
+                        ? t('已上传：{name}', {vars: {name: fileName}})
+                        : t('只能上传 xls / xlsx / docx')}
                 </span>
                 <span style={{color: '#6b7280', fontSize: 12}}>
-                    支持上传打样单：{row?.StyleCode ?? ''} {row?.ProductName ?? ''} 对应附件内容
-                </span>
+                    {t("支持上传打样单：")}{row?.StyleCode ?? ''} {row?.ProductName ?? ''} {t("对应附件内容")}</span>
             </Space>
         </Modal>
     );

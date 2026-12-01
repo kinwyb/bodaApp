@@ -4,6 +4,11 @@ import {ErrorMessage} from '@/api/request';
 import {isSuperAdminOrHasRole, ROLE_ID} from '@/services/dyOrder';
 import type {DyOrderListCommandFactory} from '../types';
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 /**
  * 打样加急 / 取消加急。
  *
@@ -15,27 +20,27 @@ export const urgentCommand: DyOrderListCommandFactory = ({activeRow, userInfo, m
 
     const run = async (isJJ: boolean) => {
         if (!activeRow) {
-            void message.warning('没选中数据');
+            void message.warning(t("没选中数据"));
             return;
         }
         try {
             await dyOrderFlowApi.urgent(activeRow.DyOrderID, isJJ);
-            void message.success(isJJ ? '加急成功' : '取消成功');
+            void message.success(isJJ ? t('加急成功') : t('取消成功'));
             await reload();
         } catch (error) {
-            void message.error(ErrorMessage(error, '操作失败'));
+            void message.error(ErrorMessage(error, t('操作失败')));
         }
     };
 
     return {
         key: 'urgent',
-        label: '打样加急',
+        label: t("打样加急"),
         icon: <ThunderboltOutlined/>,
         danger: true,
         disabled: !activeRow,
         children: [
-            {key: 'urgent.on', label: '加急', icon: null, onClick: () => void run(true)},
-            {key: 'urgent.off', label: '取消加急', icon: null, onClick: () => void run(false)},
+            {key: 'urgent.on', label: t("加急"), icon: null, onClick: () => void run(true)},
+            {key: 'urgent.off', label: t("取消加急"), icon: null, onClick: () => void run(false)},
         ],
     };
 };

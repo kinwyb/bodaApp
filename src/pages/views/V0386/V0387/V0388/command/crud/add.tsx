@@ -1,10 +1,15 @@
 import {PlusOutlined} from '@ant-design/icons';
 import type {DyOrderListCommandFactory} from '../types';
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 /** 新增打样单：不依赖选中行 */
 export const addCommand: DyOrderListCommandFactory = ({openForm}) => ({
     key: 'add',
-    label: '新增',
+    label: t("新增"),
     icon: <PlusOutlined/>,
     onClick: () => openForm('add', null),
 });

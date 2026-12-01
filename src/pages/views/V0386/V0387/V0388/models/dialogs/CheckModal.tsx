@@ -5,6 +5,11 @@ import {ErrorMessage} from '@/api/request';
 import {CHECK_TYPE} from '../../constants';
 import type {DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 type Props = {
     open: boolean;
     /** 1 = 打样核板，3 = 客户确认品质 */
@@ -38,7 +43,7 @@ export const CheckModal: React.FC<Props> = ({open, checkType, row, onClose, onSa
         if (!row) return;
         const values = await form.validateFields();
         if (values.isPass === 0 && !String(values.memo ?? '').trim()) {
-            void message.warning('请填写不合格原因');
+            void message.warning(t("请填写不合格原因"));
             return;
         }
         setSaving(true);
@@ -49,10 +54,10 @@ export const CheckModal: React.FC<Props> = ({open, checkType, row, onClose, onSa
                 isPass: values.isPass,
                 memo: values.memo ?? '',
             });
-            void message.success('保存成功');
+            void message.success(t("保存成功"));
             onSaved();
         } catch (error) {
-            void message.error(ErrorMessage(error, '保存失败'));
+            void message.error(ErrorMessage(error, t('保存失败')));
         } finally {
             setSaving(false);
         }
@@ -61,20 +66,20 @@ export const CheckModal: React.FC<Props> = ({open, checkType, row, onClose, onSa
     return (
         <Modal
             open={open}
-            title={checkType === CHECK_TYPE.BOARD ? '打样核板' : '客户确认品质'}
+            title={checkType === CHECK_TYPE.BOARD ? t('打样核板') : t('客户确认品质')}
             width={560}
             destroyOnHidden
             confirmLoading={saving}
             onOk={() => void handleOk()}
             onCancel={onClose}
-            okText="保存"
-            cancelText="取消"
+            okText={t("保存")}
+            cancelText={t("取消")}
         >
             <Form form={form} labelCol={{flex: '100px'}} colon={false}>
-                <Form.Item name="isPass" label="判定结果" rules={[{required: true, message: '请选择结果'}]}>
+                <Form.Item name="isPass" label={t("判定结果")} rules={[{required: true, message: t("请选择结果")}]}>
                     <Radio.Group>
-                        <Radio value={1}>合格</Radio>
-                        <Radio value={0}>不合格</Radio>
+                        <Radio value={1}>{t("合格")}</Radio>
+                        <Radio value={0}>{t("不合格")}</Radio>
                     </Radio.Group>
                 </Form.Item>
                 <Form.Item noStyle shouldUpdate>
@@ -83,10 +88,10 @@ export const CheckModal: React.FC<Props> = ({open, checkType, row, onClose, onSa
                         return (
                             <Form.Item
                                 name="memo"
-                                label={failed ? '不合格原因' : '描述'}
-                                rules={failed ? [{required: true, message: '请填写不合格原因'}] : []}
+                                label={failed ? t('不合格原因') : t('描述')}
+                                rules={failed ? [{required: true, message: t("请填写不合格原因")}] : []}
                             >
-                                <Input.TextArea rows={4} placeholder="请具体描述"/>
+                                <Input.TextArea rows={4} placeholder={t("请具体描述")}/>
                             </Form.Item>
                         );
                     }}

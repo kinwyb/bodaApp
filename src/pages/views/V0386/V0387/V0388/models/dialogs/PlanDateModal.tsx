@@ -6,6 +6,11 @@ import {ErrorMessage} from '@/api/request';
 import {toDateString} from '@/utils';
 import type {DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 type Props = {
     open: boolean;
     row: DyOrderList | null;
@@ -35,16 +40,16 @@ export const PlanDateModal: React.FC<Props> = ({open, row, onClose, onSaved}) =>
     const handleOk = async () => {
         if (!row) return;
         if (!date) {
-            void message.warning('选择日期');
+            void message.warning(t("选择日期"));
             return;
         }
         setSaving(true);
         try {
             await dyOrderFlowApi.setPlanDate(row.DyOrderID, toDateString(date));
-            void message.success('保存成功');
+            void message.success(t("保存成功"));
             onSaved();
         } catch (error) {
-            void message.error(ErrorMessage(error, '保存失败'));
+            void message.error(ErrorMessage(error, t('保存失败')));
         } finally {
             setSaving(false);
         }
@@ -53,19 +58,19 @@ export const PlanDateModal: React.FC<Props> = ({open, row, onClose, onSaved}) =>
     return (
         <Modal
             open={open}
-            title="研发计划交期"
+            title={t("研发计划交期")}
             width={420}
             destroyOnHidden
             confirmLoading={saving}
             onOk={() => void handleOk()}
             onCancel={onClose}
-            okText="保存"
-            cancelText="取消"
+            okText={t("保存")}
+            cancelText={t("取消")}
         >
             <DatePicker
                 style={{width: '100%'}}
                 value={date}
-                placeholder="选择计划交期"
+                placeholder={t("选择计划交期")}
                 onChange={(next) => setDate(next)}
             />
         </Modal>

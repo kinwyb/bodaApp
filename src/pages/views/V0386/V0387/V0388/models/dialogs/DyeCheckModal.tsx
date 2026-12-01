@@ -5,6 +5,11 @@ import {ErrorMessage} from '@/api/request';
 import type {DyOrderDyeCheckData, DyOrderList} from '@/api/schemas/plm/dyOrder.ts';
 import {DYE_CHECK_QUESTIONS} from "@/pages/views/V0386/V0387/V0388/constants.ts";
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 type Props = {
     open: boolean;
     row: DyOrderList | null;
@@ -65,10 +70,10 @@ export const DyeCheckModal: React.FC<Props> = ({open, row, onClose, onSaved}) =>
                 IsSucc: item.IsSucc ?? -1,
                 LevelMemo: item.LevelMemo ?? '',
             })));
-            void message.success('保存成功');
+            void message.success(t("保存成功"));
             onSaved();
         } catch (error) {
-            void message.error(ErrorMessage(error, '保存失败'));
+            void message.error(ErrorMessage(error, t('保存失败')));
         } finally {
             setSaving(false);
         }
@@ -77,33 +82,37 @@ export const DyeCheckModal: React.FC<Props> = ({open, row, onClose, onSaved}) =>
     return (
         <Modal
             open={open}
-            title="染色师傅意见"
+            title={t("染色师傅意见")}
             width={700}
             destroyOnHidden
             onCancel={onClose}
             footer={(
                 <Space>
-                    <Button onClick={onClose}>取消</Button>
-                    <Button type="primary" loading={saving} onClick={() => void handleOk()}>保存</Button>
+                    <Button onClick={onClose}>{t("取消")}</Button>
+                    <Button type="primary" loading={saving} onClick={() => void handleOk()}>{t("保存")}</Button>
                 </Space>
             )}
         >
             <Space direction="vertical" style={{width: '100%'}} size={16}>
                 {rows.map((item, index) => (
                     <div key={`${item.DyOrderDyeCheckDataID ?? ''}-${index}`}>
-                        <div style={{marginBottom: 6}}>{`${index + 1}、${item.Question ?? ''}`}</div>
+                        <div style={{marginBottom: 6}}>
+                            {t('{index}、{question}', {
+                                vars: {index: index + 1, question: t(item.Question ?? '')},
+                            })}
+                        </div>
                         <Radio.Group
                             value={item.IsSucc}
                             onChange={(e) => patch(index, {IsSucc: e.target.value})}
                         >
-                            <Radio value={1}>是</Radio>
-                            <Radio value={0}>否</Radio>
+                            <Radio value={1}>{t("是")}</Radio>
+                            <Radio value={0}>{t("否")}</Radio>
                         </Radio.Group>
                         {item.IsSucc === 0
                             ? (
                                 <Input
                                     style={{marginTop: 8, maxWidth: 420}}
-                                    placeholder="请输入评估大概会在几级"
+                                    placeholder={t("请输入评估大概会在几级")}
                                     value={item.LevelMemo ?? ''}
                                     onChange={(e) => patch(index, {LevelMemo: e.target.value})}
                                 />

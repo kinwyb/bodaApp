@@ -2,6 +2,11 @@ import {TeamOutlined} from '@ant-design/icons';
 import {isSuperAdminOrHasRole, ROLE_ID} from '@/services/dyOrder';
 import type {DyOrderListCommandFactory} from '../types';
 
+import { createPageTranslator } from '@/i18n';
+
+const t = createPageTranslator("V0386_V0387_V0388");
+
+
 /**
  * 指派 TD。
  *
@@ -13,7 +18,7 @@ export const assignTdCommand: DyOrderListCommandFactory = ({userInfo, getSelecte
 
     return {
         key: 'assignTD',
-        label: '指派TD',
+        label: t("指派TD"),
         icon: <TeamOutlined/>,
         disabled: getSelectedRows().length === 0,
         onClick: () => openDialog('assignTD'),
