@@ -153,7 +153,7 @@ export type PongData = {
 /** protocol.ExecutorReadyData（上行：当前标签页声明成为执行器） */
 export type ExecutorReadyData = {
   targetID: string;
-  mode?: 'read' | 'write';
+  mode?: 'read' | 'action';
   /** 页面桥 runtime 与 ui.request handler 已注册 */
   uiReady: boolean;
   bridgeVersion: number;

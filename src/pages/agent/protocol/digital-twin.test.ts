@@ -37,7 +37,7 @@ describe('digital twin protocol', () => {
     assert.equal(ready.type, CLIENT_TYPE.executorReady);
     assert.deepEqual(ready.data, {
       targetID: 'tab-7',
-      mode: 'read',
+      mode: 'action',
       uiReady: true,
       bridgeVersion: 1,
       capabilities: ['ui.observe'],

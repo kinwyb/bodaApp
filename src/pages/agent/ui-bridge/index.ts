@@ -16,7 +16,7 @@
  */
 
 export { createUIRequestHandler } from './handler';
-export { actionEffect, applyActionMode, writeActionBlocked } from './action-policy';
+export { actionBlockedByMode, actionEffect, applyActionMode } from './action-policy';
 export {
   clearWaitConfirms,
   consumeWaitConfirm,

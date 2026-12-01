@@ -846,7 +846,7 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
       postEnvelope(
         buildExecutorReady({
           targetID: viewerID,
-          mode: 'read',
+          mode: 'action',
           uiReady: true,
           bridgeVersion: 1,
         }),

@@ -6,7 +6,7 @@ import type { ExecutorReadyData } from '../payloads';
 
 export type ExecutorReadyInput = {
   targetID: string;
-  mode?: 'read' | 'write';
+  mode?: 'read' | 'action';
   uiReady: boolean;
   bridgeVersion: number;
   capabilities?: string[];
@@ -15,7 +15,7 @@ export type ExecutorReadyInput = {
 export function buildExecutorReady(input: ExecutorReadyInput): AgentEnvelope {
   const data: ExecutorReadyData = {
     targetID: input.targetID,
-    mode: input.mode ?? 'read',
+    mode: input.mode ?? 'action',
     uiReady: input.uiReady,
     bridgeVersion: input.bridgeVersion,
     capabilities: input.capabilities?.length ? input.capabilities : undefined,

@@ -46,7 +46,7 @@ import {
 import type { RevContext } from './store';
 import type { UIBridgeHost, UIDialogHost, UIWorkbenchHost } from './types';
 import { encodeSnapshot, encodePatch } from './encoder';
-import { applyActionMode, writeActionBlocked } from './action-policy';
+import { actionBlockedByMode, applyActionMode } from './action-policy';
 
 /** 没有业务页面时快照里的 view 标识（对应 MainLayout 的工作台页签） */
 const HOME_VIEW = 'home';
@@ -713,7 +713,7 @@ async function runAction(
   if (!action) {
     throw new Error(`命令不可用：${cmd}。请以最近一次 ui_observe 返回的 actions[].id 为准`);
   }
-  if (writeActionBlocked(action, mode)) {
+  if (actionBlockedByMode(action, mode)) {
     throw new Error(`命令 ${cmd} 不可执行：只读数字分身不能执行写操作`);
   }
   assertRevFresh(workbench, view, payload.rev, action.id, action.returns, mode);

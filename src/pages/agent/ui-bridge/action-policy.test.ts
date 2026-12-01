@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { actionEffect, applyActionMode, writeActionBlocked } from './action-policy.ts';
+import { actionBlockedByMode, actionEffect, applyActionMode } from './action-policy.ts';
 import type { UIAction } from '../protocol/ui.ts';
 
 const action = (id: string, effect?: UIAction['effect']): UIAction => ({ id, label: id, effect });
@@ -16,18 +16,18 @@ describe('ui action policy', () => {
     assert.equal(actionEffect(action('form.setMany')), 'state');
   });
 
-  it('defaults unknown business actions to write', () => {
-    assert.equal(actionEffect(action('order.submit')), 'write');
-    assert.equal(actionEffect(action('delete')), 'write');
+  it('defaults unknown business actions to action', () => {
+    assert.equal(actionEffect(action('order.submit')), 'action');
+    assert.equal(actionEffect(action('delete')), 'action');
     assert.equal(actionEffect(action('custom.read', 'read')), 'read');
   });
 
-  it('disables writes in read mode and blocks direct invocation', () => {
+  it('disables actions in read mode and blocks direct invocation', () => {
     const submit = action('order.submit');
     const actions = applyActionMode([action('order.page'), submit], 'read');
     assert.equal(actions[1]?.disabled, true);
     assert.match(actions[1]?.disabledReason ?? '', /只读数字分身/);
-    assert.equal(writeActionBlocked(submit, 'read'), true);
-    assert.equal(writeActionBlocked(submit, 'write'), false);
+    assert.equal(actionBlockedByMode(submit, 'read'), true);
+    assert.equal(actionBlockedByMode(submit, 'action'), false);
   });
 });

@@ -67,8 +67,8 @@ export type UIActionParamType = UIFieldType | 'object';
  */
 export type UIActionReturn = 'result' | 'patch' | 'full';
 
-/** 动作副作用等级：只读 / 仅页面状态 / 业务写操作。 */
-export type UIActionEffect = 'read' | 'state' | 'write';
+/** 动作副作用等级：只读 / 仅页面状态 / 业务操作。 */
+export type UIActionEffect = 'read' | 'state' | 'action';
 
 /** 命令参数说明：模型据此构造 ui_act 的 params，不用去猜字段名 */
 export type UIActionParam = {
@@ -91,7 +91,7 @@ export type UIAction = {
   /** 命令所在位置：工具栏 / 筛选区 / 表单内 / 行内 */
   group?: 'toolbar' | 'filter' | 'form' | 'row';
   danger?: boolean;
-  /** 动作副作用等级；业务动作省略时按 write 保守处理。 */
+  /** 动作副作用等级；业务动作省略时按 action 保守处理。 */
   effect?: UIActionEffect;
   disabled?: boolean;
   /**
@@ -536,7 +536,7 @@ export type UIRequestPayload = {
   /** 数字分身任务的目标执行器；普通 Web 本地请求为空 */
   targetID?: string;
   /** 数字分身页面操作模式；普通 Web 本地请求为空 */
-  mode?: 'read' | 'write';
+  mode?: 'read' | 'action';
   /** act 的命令 ID，必须来自最近一次快照的 actions[].id */
   cmd?: string;
   params?: Record<string, unknown>;
@@ -584,7 +584,7 @@ export function parseUIRequest(data: unknown): UIRequestPayload | null {
 
   const payload: UIRequestPayload = { op: raw.op };
   if (typeof raw.targetID === 'string' && raw.targetID) payload.targetID = raw.targetID;
-  if (raw.mode === 'read' || raw.mode === 'write') payload.mode = raw.mode;
+  if (raw.mode === 'read' || raw.mode === 'action') payload.mode = raw.mode;
   if (typeof raw.cmd === 'string' && raw.cmd) payload.cmd = raw.cmd;
   if (raw.params && typeof raw.params === 'object') {
     payload.params = raw.params as Record<string, unknown>;
