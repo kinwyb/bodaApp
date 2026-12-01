@@ -124,6 +124,13 @@ export type AgentChatApi = {
    * 从来没产生过用量时（新对话 / 老数据没记录）为 undefined。
    */
   usage?: AgentTokenUsage;
+  /**
+   * 数字分身任务流的 token 用量。
+   *
+   * 分身事件走独立的 twinState，不能拿普通会话的 usage 顶替；
+   * 观测台底部状态条用它，历史回看时则用所选会话自己的 usage。
+   */
+  twinUsage?: AgentTokenUsage;
   /** 历史请求进行中 */
   historyLoading: boolean;
   /** 后端 hello 下发的 agent 列表 */
@@ -1229,6 +1236,7 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
     streaming,
     hasMore: Boolean(activeConversation.hasMore),
     usage: activeConversation.usage,
+    twinUsage: twinConversation.usage,
     historyLoading: Boolean(activeConversation.historyLoading),
     agents,
     skills,

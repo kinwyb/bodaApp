@@ -185,6 +185,7 @@ export default {
   加载更早的对话: 'Tải hội thoại cũ hơn',
   '共 {count} 个对话': '{count} hội thoại',
   对话记录: 'Lịch sử hội thoại',
+  'Token 用量': 'Mức dùng token',
   预订单交付风险分析: 'Phân tích rủi ro giao đơn dự kiến',
   本周产能瓶颈: 'Điểm nghẽn năng lực tuần này',
 } satisfies LocaleMessages;

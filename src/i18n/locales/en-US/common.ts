@@ -185,6 +185,7 @@ export default {
   加载更早的对话: 'Load earlier conversations',
   '共 {count} 个对话': '{count} conversations',
   对话记录: 'Conversation history',
+  'Token 用量': 'Token usage',
   预订单交付风险分析: 'Advance order delivery risk analysis',
   本周产能瓶颈: 'This week capacity bottleneck',
 } satisfies LocaleMessages;

@@ -44,6 +44,7 @@ import { AgentConversationPanel } from './components/AgentConversationPanel';
 import { AgentHeader } from './components/AgentHeader';
 import { AgentMessageFooter } from './components/AgentMessageFooter';
 import { AgentSettingsDrawer } from './components/AgentSettingsDrawer';
+import { AgentTwinStatusBar } from './components/AgentTwinStatusBar';
 import { AgentWelcome } from './components/AgentWelcome';
 import './agent.css';
 
@@ -251,6 +252,9 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
   const displayHistoryLoading = observerMode
     ? Boolean(twinHistoryConversation?.historyLoading)
     : chat.historyLoading;
+  const twinStatusUsage = twinHistoryConversation
+    ? twinHistoryConversation.usage
+    : chat.twinUsage;
 
   /** 抽出来单独持有：下面的 useMemo 只依赖它，不必依赖整个 chat 对象 */
   const { clearError, replayTurn } = chat;
@@ -552,7 +556,9 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
           </div>
         </div>
 
-        {observerMode ? null : (
+        {observerMode ? (
+          <AgentTwinStatusBar usage={twinStatusUsage} />
+        ) : (
           <AgentComposer
             ref={composerRef}
             streaming={chat.streaming}

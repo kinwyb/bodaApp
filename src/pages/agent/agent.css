@@ -1285,6 +1285,36 @@ div.ant-tooltip.agent-token-tooltip {
   color: rgba(0, 0, 0, 0.7);
 }
 
+/* ---------------- 数字分身状态条 ---------------- */
+
+/* 分身模式没有输入框，用固定底栏承接 token 用量，避免布局突然少一截 */
+.agent-twin-status-bar {
+  flex: 0 0 auto;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px;
+  border-top: 1px solid #f0f0f0;
+  background: #fafafa;
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.agent-twin-status-label {
+  flex: 0 0 auto;
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.agent-twin-status-empty {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .agent-token-detail {
   display: flex;
   flex-direction: column;
@@ -1390,5 +1420,9 @@ div.ant-tooltip.agent-token-tooltip {
 
   .agent-composer {
     padding: 8px 12px 12px;
+  }
+
+  .agent-twin-status-bar {
+    padding: 0 12px;
   }
 }
