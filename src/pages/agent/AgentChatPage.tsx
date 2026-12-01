@@ -9,7 +9,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { App as AntdApp, Avatar, Button, Tag } from 'antd';
+import { App as AntdApp, Avatar, Button, Modal, Tag } from 'antd';
 import { Bubble } from '@ant-design/x';
 import type { BubbleItemType } from '@ant-design/x';
 import {
@@ -223,6 +223,7 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
   }, [chat.agent, onAgentChange]);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [imagePreview, setImagePreview] = useState<{ src: string; name: string } | null>(null);
   /** 数字分身在线时临时查看的历史会话；空表示停留在观测台。 */
   const [twinHistoryView, setTwinHistoryView] = useState({ observerMode: false, key: '' });
   /** 欢迎页快捷指令点选 → 填充输入框（不直接发送），给用户留出修改措辞的余地 */
@@ -342,6 +343,7 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
                       : undefined);
                   const openUrl = file.url ?? href;
                   if (file.type?.startsWith('image/') && href) {
+                    const inline = href.startsWith('data:');
                     return (
                       <a
                         key={file.uid}
@@ -351,12 +353,17 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
                         rel="noopener noreferrer"
                         title={file.name}
                         onClick={
-                          preview && openUrl
+                          inline
                             ? (event) => {
                                 event.preventDefault();
-                                preview.openFile({ url: openUrl, name: file.name });
+                                setImagePreview({ src: href, name: file.name });
                               }
-                            : undefined
+                            : preview && openUrl
+                              ? (event) => {
+                                  event.preventDefault();
+                                  preview.openFile({ url: openUrl, name: file.name });
+                                }
+                              : undefined
                         }
                       >
                         <img src={href} alt={file.name} />
@@ -580,6 +587,24 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
         onClose={dismissApproval}
         onRespond={respondApproval}
       />
+
+      <Modal
+        open={imagePreview !== null}
+        title={imagePreview?.name}
+        footer={null}
+        centered
+        width="fit-content"
+        className="agent-image-preview-modal"
+        onCancel={() => setImagePreview(null)}
+      >
+        {imagePreview ? (
+          <img
+            className="agent-image-preview"
+            src={imagePreview.src}
+            alt={imagePreview.name}
+          />
+        ) : null}
+      </Modal>
     </div>
   );
 };

@@ -1020,6 +1020,18 @@ body .ant-modal-root.agent-approval-modal-root .ant-modal {
   background: #fafafa;
 }
 
+.agent-image-preview-modal .ant-modal-content {
+  overflow: hidden;
+}
+
+.agent-image-preview {
+  display: block;
+  max-width: min(90vw, 1200px);
+  max-height: 80vh;
+  object-fit: contain;
+  background: #fafafa;
+}
+
 .agent-file-tag {
   max-width: 240px;
   overflow: hidden;
