@@ -2,10 +2,7 @@ import React, {useMemo} from 'react';
 import {GridTable} from "@/components/grid-table";
 import {toNumberOrZero} from "@/utils";
 import {Tabs, type TabsProps} from "antd";
-
-import { createPageTranslator } from '@/i18n';
-
-const t = createPageTranslator("V0189_V0279_V0280");
+import {usePageI18n} from '@/i18n/context';
 
 
 export interface YupaiOrderMasterDetailProps {
@@ -24,6 +21,7 @@ export interface YupaiOrderMasterDetailProps {
  *   `flex:1` 逐层下发到 tabpane（见 index.css）。
  */
 const YupaiOrderMasterDetail: React.FC<YupaiOrderMasterDetailProps> = ({records}) => {
+    const {t} = usePageI18n();
 
     const columns = useMemo(() => {
         return [
@@ -38,7 +36,7 @@ const YupaiOrderMasterDetail: React.FC<YupaiOrderMasterDetailProps> = ({records}
                 },
             },
         ];
-    }, []);
+    }, [t]);
 
     const items: TabsProps['items'] = [
         {

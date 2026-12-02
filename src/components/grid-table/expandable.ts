@@ -12,10 +12,11 @@
  *    `_heightResizedRowMap`（此后 autoRowHeight 不再覆盖它，见 scenegraph.js:742 与
  *    compute-row-height.js:134）。只动可见窗口（proxy.rowStart..rowEnd）内的行，窗口外的行
  *    滚入时按行高 map 自然布局，不需要额外处理。
- * 2. **内容层**是绝对定位的 DOM 覆盖层，用 `createRoot` 渲染页面传来的 ReactNode ——
- *    antd 表单、按钮、图表都能放，交互与样式完全自由。项目里 `editors/antd-editors.tsx`
- *    的编辑器就是同一模式（absolute div + createRoot），这里把它从「一个单元格」放大到
- *    「一整行的展开区」。
+ * 2. **内容层**是绝对定位的 DOM 覆盖层，页面传来的 ReactNode 由宿主通过 `createPortal`
+ *    渲染回主 React 树 —— antd 表单、按钮、图表都能放，交互与样式完全自由。
+ *    这里**不能**像 `editors/antd-editors.tsx` 那样用独立 root：那样 LocaleProvider /
+ *    ConfigProvider / Router 等 context 都传不进来，展开区里再放 GridTable 会直接抛
+ *    「useLocale 必须在 LocaleProvider 内使用」。
  * 3. **展开按钮**是专门列上的 customRender 图元（rect + 折线箭头），只画不响应事件 ——
  *    customRender 元素没有事件通道（vrender 的 onClick 映射只存在于 JSX customLayout），
  *    点击统一走 `click_cell`，与编辑器的「控件在 DOM、交互走表格事件」一致。
@@ -24,7 +25,6 @@
  * 不参与 React 渲染。组件里用 useRef 惰性创建一次，deps 全是取值函数，读到的永远是最新值
  * （同 selection.ts 的模式）。
  */
-import { createRoot, type Root } from 'react-dom/client';
 // flushSync 在 react-dom 根入口（client 入口只导出 createRoot / hydrateRoot）
 import { flushSync } from 'react-dom';
 import type { ReactNode } from 'react';
@@ -153,11 +153,19 @@ interface ExpandedEntry {
   detailHeight: number;
 }
 
-/** 覆盖层实例：DOM 容器 + React root + 滚轮转发监听 */
+/** 覆盖层实例：DOM 容器 + 待 render 的内容 + 滚轮转发监听 */
 interface OverlayEntry {
   wrapper: HTMLDivElement;
-  root: Root;
+  /** 展开内容；由宿主通过 portal 渲染进 wrapper，从而继承主 React 树的 context */
+  node: ReactNode;
   onWheel: (event: WheelEvent) => void;
+}
+
+/** 宿主渲染 portal 所需的覆盖层快照 */
+export interface ExpandableOverlayPortal {
+  rowKey: string;
+  wrapper: HTMLDivElement;
+  node: ReactNode;
 }
 
 /** 画布上按下的待确认点击：抬起时若没怎么移动，就算是点了一次展开列 */
@@ -192,6 +200,13 @@ export interface ExpandableControllerDeps {
   getExpandCol: () => number;
   /** 统计行判定（按 GridTable 行号，含表头） */
   isSummaryRow: (row: number, headerLevel: number) => boolean;
+  /**
+   * 覆盖层集合变化后的通知：宿主据此重新渲染 portal。
+   *
+   * 内容不能在这里用独立 root 渲染 —— 独立 root 拿不到页面的 React context；
+   * 必须由宿主组件通过 `createPortal` 挂回主树。
+   */
+  onOverlaysChange?: () => void;
   /**
    * 画布被强制重建之后的通知（`renderWithRecreateCells`）。
    *
@@ -231,6 +246,8 @@ export interface ExpandableController {
    */
   getDetailHeight: (rowKey: string) => number;
   getExpandedRowKeys: () => string[];
+  /** 当前已挂载的覆盖层快照，宿主用它们渲染 portal */
+  getOverlayPortals: () => ExpandableOverlayPortal[];
 }
 
 // ─── 控制器 ──────────────────────────────────────────────────────────────────
@@ -405,12 +422,13 @@ export function createExpandableController(deps: ExpandableControllerDeps): Expa
 
     const existing = overlays.get(rowKey);
     if (existing) {
-      // 复用 root 只刷新内容：保留展开区内部的组件 state（比如用户正在填的表单），
+      // 复用同一个 portal 容器只刷新内容：保留展开区内部的组件 state（比如用户正在填的表单），
       // 排序 / 换数据导致的重建不会把用户填了一半的东西冲掉。
       // 高度沿用本行已测出的值：这条路径多半跑在 layout effect 里，没法用 flushSync 同步测量
       // （React 会报 flushSync was called from inside a lifecycle method），
       // 而同一行的内容形态是稳定的，数据刷新不会改变它的高度。
-      existing.root.render(node);
+      existing.node = node;
+      deps.onOverlaysChange?.();
       positionOverlay(rowKey, row, entry);
       return;
     }
@@ -438,14 +456,15 @@ export function createExpandableController(deps: ExpandableControllerDeps): Expa
     };
     wrapper.addEventListener('wheel', onWheel, { passive: false });
 
-    const root = createRoot(wrapper);
-    overlays.set(rowKey, { wrapper, root, onWheel });
+    overlays.set(rowKey, { wrapper, node, onWheel });
 
     const maxHeight = Math.max(MIN_DETAIL_HEIGHT, options.height ?? DEFAULT_DETAIL_HEIGHT);
     // 先把高度撑到上限再渲染：内容里若用了百分比高度，得有参照才量得准；
     // 再按实测收缩成实际需要的高度（贴合内容 / 到上限出滚动条）
     wrapper.style.height = `${maxHeight}px`;
-    flushSync(() => root.render(node));
+    // 同步提交 portal，随后才能在同一个事件循环里量到内容的真实高度。
+    // 这里走的是宿主的 setState，不能用独立 root.render —— 内容必须在主 React 树里渲染。
+    flushSync(() => deps.onOverlaysChange?.());
     applyDetailHeight(rowKey, row, entry, applyMeasuredHeight(wrapper, maxHeight));
 
     // 下一帧再量一次：展开区里可能放着要等 effect 跑完才定高的东西（比如嵌套的 GridTable），
@@ -461,9 +480,11 @@ export function createExpandableController(deps: ExpandableControllerDeps): Expa
     const overlay = overlays.get(rowKey);
     if (!overlay) return;
     overlay.wrapper.removeEventListener('wheel', overlay.onWheel);
-    overlay.root.unmount();
-    overlay.wrapper.remove();
     overlays.delete(rowKey);
+    // 先让宿主撤掉 portal，再移除容器；即使 React 晚一步提交，
+    // portal 子节点仍挂在 wrapper 上，从已脱离文档的节点上 removeChild 也是安全的。
+    deps.onOverlaysChange?.();
+    overlay.wrapper.remove();
   };
 
   /**
@@ -711,7 +732,6 @@ export function createExpandableController(deps: ExpandableControllerDeps): Expa
     expanded.clear();
     overlays.forEach((overlay) => {
       overlay.wrapper.removeEventListener('wheel', overlay.onWheel);
-      overlay.root.unmount();
       overlay.wrapper.remove();
     });
     overlays.clear();
@@ -819,6 +839,13 @@ export function createExpandableController(deps: ExpandableControllerDeps): Expa
     isExpanded: (rowKey: string) => expanded.has(rowKey),
     getDetailHeight: (rowKey: string) => expanded.get(rowKey)?.detailHeight ?? 0,
     getExpandedRowKeys: () => Array.from(expanded.keys()),
+    getOverlayPortals: () => {
+      const portals: ExpandableOverlayPortal[] = [];
+      overlays.forEach((overlay, rowKey) => {
+        portals.push({ rowKey, wrapper: overlay.wrapper, node: overlay.node });
+      });
+      return portals;
+    },
   };
 }
 

@@ -234,6 +234,14 @@
 
 .agent-status-tag {
   margin-inline-end: 0;
+  /* 与右侧「数字分身」控件同高，顶栏这一排 chip 才对得齐 */
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding-inline: 10px;
+  font-size: 12px;
+  line-height: 1;
+  border-radius: 6px;
 }
 
 /* 断开时状态标签可点重连：cursor 是唯一的可见提示，必须有 */

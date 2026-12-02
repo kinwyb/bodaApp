@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { Spin } from 'antd';
+import { createPortal } from 'react-dom';
 import { ListTable } from '@visactor/vtable';
 import type { ColumnsDefine, ListTableConstructorOptions } from '@visactor/vtable';
 import { TableExportPlugin } from '@visactor/vtable-plugins';
@@ -482,6 +483,12 @@ export const GridTable = React.forwardRef<GridTableApi, GridTableProps>(({
   onSelectedChange,
 }, ref) => {
   const { t } = usePageI18n();
+  /**
+   * 展开层的内容必须渲染回当前 React 树（否则拿不到 Locale / ConfigProvider 等 context）。
+   * 控制器增删覆盖层时调用 setState，触发一次重渲染把对应的 portal 挂上 / 撤掉。
+   * 只需要 setter，不需要读这个计数。
+   */
+  const [, refreshExpandedOverlays] = useState(0);
   /**
    * 列定义归一化：传 `AppColumnDef[]` 时自动用 buildColumns 转成 `ColumnsDefine`；
    * 传原生 `ColumnsDefine` 时原样返回（**引用不变**，不会白白触发表格重建）。
@@ -1116,6 +1123,7 @@ export const GridTable = React.forwardRef<GridTableApi, GridTableProps>(({
       // 展开列列号与建表时的 frozenColCount 补偿是同一次渲染里定的，取建表那份值
       getExpandCol: () => (rowNumber ? 1 : 0),
       isSummaryRow,
+      onOverlaysChange: () => refreshExpandedOverlays((version) => version + 1),
       // 控制器强制重建画布后，底部冻结会被重置，这里补一次（与 resize 后那处同理）
       onCanvasRecreated: () => {
         const table = tableRef.current;
@@ -2200,6 +2208,13 @@ export const GridTable = React.forwardRef<GridTableApi, GridTableProps>(({
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%', minHeight: 0 }}>
       <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
+      {/*
+       * 展开层容器由控制器以命令式创建（要跟着 canvas 滚动/裁剪），内容则通过 portal
+       * 挂回这里渲染 —— 保证展开区里的 GridTable / 表单能继承页面级 context。
+       */}
+      {rowExpander.getOverlayPortals().map(({ rowKey, wrapper, node }) =>
+        createPortal(node, wrapper, rowKey),
+      )}
       {/* 加载遮罩：不透明盖住整张表，避免空表格被误读成「确实没有数据」 */}
       {loading ? (
         <div className="grid-table-loading">
