@@ -195,6 +195,8 @@ export type AgentChatApi = {
   abort: () => void;
   /** 回传审批决定（允许 / 拒绝）；先乐观记进时间线，回传失败会退回 pending */
   respondApproval: (approvalId: string, decision: 'accept' | 'decline') => void;
+  /** 分身观测台的审批表态；与普通会话分开，避免把决定发到错误会话 */
+  respondTwinApproval: (approvalId: string, decision: 'accept' | 'decline') => void;
   /** 回传结构化提问的作答；空 answers 表示跳过。先乐观记录，回传失败退回 pending */
   respondUserInput: (requestId: string, answers: Record<string, string[]>) => void;
   retry: (messageKey: string) => void;
@@ -212,6 +214,10 @@ export type AgentChatOptions = {
 export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
   const [state, dispatch] = useReducer(chatReducer, undefined, createInitialState);
   const [twinState, twinDispatch] = useReducer(chatReducer, undefined, createDigitalTwinState);
+  const twinStateRef = useRef(twinState);
+  useEffect(() => {
+    twinStateRef.current = twinState;
+  }, [twinState]);
   const [connection, setConnection] = useState<AgentConnectionStatus>('idle');
   const [agents, setAgents] = useState<AgentInfo[]>([]);
   const [agent, setAgentState] = useState('');
@@ -453,13 +459,6 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
             conversationKey: event.conversationId,
             approval: event.approval,
           });
-          if (isTwinEvent) {
-            targetDispatch({
-              type: 'requestResolved',
-              conversationKey: event.conversationId,
-              requestId: event.approval.id,
-            });
-          }
           break;
         case 'approval-error':
           // 回传被拒：把这条审批退回 pending 让用户能重试，原因走全局提示
@@ -1017,6 +1016,30 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
   }, []);
 
   /**
+   * 分身审批表态：状态在 twinState 里，普通会话的 activeKey 与它不是同一个 key。
+   *
+   * 会话标识由 transport 通过 `sessionIdOf(DIGITAL_TWIN_CONVERSATION_ID)` 解析，
+   * 执行器绑定时已经把 `ws_<user>_twin_<viewer>` 映射到这个合成会话。
+   */
+  const respondTwinApproval = useCallback((approvalId: string, decision: 'accept' | 'decline') => {
+    if (!approvalId) return;
+    const conversation = twinStateRef.current.conversations[0];
+    if (!conversation) return;
+    twinDispatch({
+      type: 'approvalDecision',
+      conversationKey: conversation.key,
+      approvalId,
+      decision,
+    });
+    transportRef.current?.approve({
+      conversationId: conversation.key,
+      sessionId: conversation.sessionId,
+      approvalId,
+      decision,
+    });
+  }, []);
+
+  /**
    * 提问作答：与审批表态同一套乐观策略 —— 先把答案记进时间线（界面立刻收起
    * 输入控件），再经 chat.user_input 回传。服务端拒绝时 user-input-error 会把它
    * 退回 pending 并提示原因；上游超时 / 中断则由 request-resolved 置为 expired。
@@ -1275,6 +1298,7 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
     steer,
     abort,
     respondApproval,
+    respondTwinApproval,
     respondUserInput,
     retry,
   };

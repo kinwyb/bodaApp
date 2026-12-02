@@ -1,5 +1,6 @@
 import type {FilterTableApi} from '@/components/grid-table';
 import type {CommandItem} from '@/components/CommandBar';
+import {approvalForCommand, runCommandItem} from '@/components/commandItem';
 import type {UIField, UIGuide, UISnapshotData} from '@/pages/agent/protocol';
 import {createTableBridge, type UIBridgeHandler, type UIBridgeHost} from '@/pages/agent/ui-bridge';
 import {XXX_COLUMNS} from './columns';
@@ -106,17 +107,21 @@ export function createXxxBridge(read: () => XxxBridgeContext): UIBridgeHost {
 
     for (const item of read().commands) {
         if (!item.onClick) continue;
-        handlers[item.key] = () => {
+        handlers[item.key] = (_params, execCtx) => {
             const latest = read().commands.find((command) => command.key === item.key);
             if (!latest || latest.disabled) {
                 return `「${latest?.label ?? item.label}」当前不可用：请先满足界面上的前置条件`;
             }
-            latest.onClick?.();
-            return latest.waitConfirm
-                ? `「${latest.label}」已触发，但还没有生效：请在界面上完成确认`
-                : `已执行：${latest.label}`;
+            // 纯确认命令：CommandItem 提供 execute + describeApproval 后，分身模式会走审批
+            return runCommandItem(latest, execCtx);
         };
     }
 
-    return {snapshot, handlers};
+    return {
+        snapshot,
+        handlers,
+        // 需要输入内容（删除原因、订单号）的命令不要提供 describeApproval；
+        // 有 params 会改变目标时，按 params 解析 target，不能只看当前激活行
+        approval: (actionId) => approvalForCommand(read().commands, actionId),
+    };
 }

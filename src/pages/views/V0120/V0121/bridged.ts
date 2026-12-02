@@ -1,4 +1,5 @@
 import type {CommandItem} from '@/components/CommandBar';
+import {approvalForCommand, runCommandItem} from '@/components/commandItem';
 import type {FilterTableApi} from '@/components/grid-table';
 import type {ProductionMonitorOrder} from '@/api/schemas/mis/productionMonitorOrder';
 import type {ShiftInfo} from '@/api/schemas/mis/machineShift';
@@ -320,7 +321,7 @@ export function createOrderInfoBridge(read: () => OrderInfoBridgeContext): UIBri
     };
 
     read().commands.forEach((item) => {
-        handlers[item.key] = async () => {
+        handlers[item.key] = async (_params, execCtx) => {
             const ctx = read();
             const latest = ctx.commands.find((command) => command.key === item.key);
             if (!latest?.onClick) throw new Error(`命令「${item.key}」当前不可用`);
@@ -332,15 +333,11 @@ export function createOrderInfoBridge(read: () => OrderInfoBridgeContext): UIBri
                 if (!result.ok) throw new Error(result.message);
                 return result.message;
             }
-            latest.onClick();
-            if (latest.waitConfirm) {
-                return `「${latest.label}」已触发，但还没有生效：界面上弹出了确认框，用户点「确认」之后才会执行。` +
-                    '不要重复调用这条命令；最终结果以 action.outcome 事件或重新读取表格为准';
-            }
             if (latest.key === 'edit') {
+                latest.onClick?.();
                 return '已进入编辑态；选中一行后，form 段会给出该行可写字段';
             }
-            return `已执行：${latest.label}`;
+            return runCommandItem(latest, execCtx);
         };
     });
 
@@ -385,6 +382,7 @@ export function createOrderInfoBridge(read: () => OrderInfoBridgeContext): UIBri
             };
         },
         handlers,
+        approval: (actionId) => approvalForCommand(read().commands, actionId),
         events: [
             {
                 id: 'action.outcome',

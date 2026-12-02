@@ -440,6 +440,16 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
         return t('已弹出删除确认框：需要用户在界面上点「确认」后才会删除');
     }, [message, modal, reload, t]);
 
+    /** 分身审批通过后的纯删除入口：不再弹确认框，失败要抛给页面桥。 */
+    const deletePlanDirect = useCallback(async (rowID: string) => {
+        const target = rowsRef.current.find((row) => toStringOrEmpty(row.ID) === rowID);
+        if (!target) throw new Error(t('未找到计划 {id}', {vars: {id: rowID}}));
+        await autoPlanApi.deletePlan(rowID);
+        void message.success(t('删除成功'));
+        await reload();
+        return t('已删除计划 {id}', {vars: {id: rowID}});
+    }, [message, reload, t]);
+
     const commandContext = useMemo<AutoPlanCommandContext>(() => ({
         message,
         modal,
@@ -496,6 +506,7 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
         selectLine,
         toggleCalculation,
         deletePlan,
+        deletePlanDirect,
     }), [
         view,
         query,
@@ -514,6 +525,7 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
         selectLine,
         toggleCalculation,
         deletePlan,
+        deletePlanDirect,
     ]);
     const bridge = useMemo(() => createAutoPlanBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);

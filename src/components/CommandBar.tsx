@@ -4,6 +4,7 @@ import { DownOutlined } from '@ant-design/icons';
 import type { MenuProps } from 'antd';
 import { usePermission } from '@/store/permission-context';
 import { AuthButton } from './Permission';
+import type { CommandApprovalDraft } from './commandItem';
 
 export interface CommandItem {
   key: string;
@@ -31,6 +32,20 @@ export interface CommandItem {
   /** 是否在该按钮前插入竖分割线 */
   dividerBefore?: boolean;
   onClick?: () => void;
+  /**
+   * 确认动作的纯执行入口（不含确认弹窗）。
+   *
+   * 真人点击仍走 `onClick`（弹窗 + 确认后执行）；分身模式审批通过后，
+   * 页面桥直接调用这里，避免同一个操作让用户确认两次。
+   * 失败时必须抛错，桥才能把具体原因回给模型。
+   */
+  execute?: () => void | Promise<void>;
+  /**
+   * 分身模式下的审批描述。返回 null 表示该命令尚未迁移，继续走页面确认弹窗。
+   *
+   * 内容必须从当前真实选中行/表单值合成，不能让模型自己写目标。
+   */
+  describeApproval?: () => CommandApprovalDraft | null;
   /**
    * 下拉子项。**有这个字段就渲染成下拉按钮**，点击展开子命令；`onClick` 在这种情况下不生效
    * （主操作要显式放进 children，避免「点一下按钮」和「点一下菜单项」语义分叉）。

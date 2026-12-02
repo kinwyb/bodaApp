@@ -1,9 +1,11 @@
 import type {CommandItem} from '@/components/CommandBar';
+import {approvalForCommand, runCommandItem} from '@/components/commandItem';
 import type {TableReadApi, UIBridgeHandler, UIBridgeHost} from '@/pages/agent/ui-bridge';
 import {createTableBridge} from '@/pages/agent/ui-bridge';
 import type {UIAction, UIField, UIGuide, UISnapshotData} from '@/pages/agent/protocol';
 import {toNumberOrZero, toStringOrEmpty} from '@/utils';
 import {SCHEDULE_COLUMNS} from './columns';
+import {scheduleDeleteApproval} from './models/scheduleApproval';
 import type {AutoPlanRow, AutoPlanWorkLine} from './types';
 
 export type AutoPlanQuery = {
@@ -32,6 +34,8 @@ export type AutoPlanBridgeContext = {
     selectLine: (lineID: string) => void;
     toggleCalculation: () => Promise<string>;
     deletePlan: (rowID: string) => string;
+    /** 审批通过后的纯删除入口：不弹确认框，失败抛错 */
+    deletePlanDirect: (rowID: string) => Promise<string>;
 };
 
 const GUIDE: UIGuide = {
@@ -42,7 +46,7 @@ const GUIDE: UIGuide = {
         '想看某个产线的计划用 line.select 传 lineId（就是产线 ID），随后点命令条「计划列表」，或在快照 actions 里调用 planList',
         '调整单条计划的产线先用 schedule.select 选中它，再调用 changeWorkLine',
         '开始 / 停止自动计算用 calculate.toggle；计算中每 10 秒自动刷新一次状态',
-        '计划条右键可删除（需要用户在确认框里确认，不要替用户点确认）',
+        '计划条右键可删除（真人点击走页面确认框，分身模式走审批框；不能把「已发起」当成「已删除」）',
     ],
     terms: {
         机型: 'planGroup，决定本次查询与自动排产的产线 / 计划范围',
@@ -56,7 +60,7 @@ const GUIDE: UIGuide = {
     cautions: [
         '甘特图一行可能因任务重叠拆成多条泳道，但左侧产线仍只算一条；数计划以 schedule.total 为准',
         '计算中命令条多数按钮不可用，只有停止计算和刷新可用',
-        '删除计划会先弹确认框；agent 调用后要等用户在界面上确认，不能把「已弹框」当成「已删除」',
+        '删除计划需要用户确认；分身模式走审批框，真人点击走页面确认框，不能把「已发起」当成「已删除」',
         '计划列表 / 更换产线 / 权重设置 / 计算得分打开后都有独立弹窗桥，页面动作会被弹窗顶掉',
     ],
 };
@@ -223,7 +227,7 @@ export function createAutoPlanBridge(read: () => AutoPlanBridgeContext): UIBridg
             return `已选中产线 ${lineID}`;
         },
         'calculate.toggle': () => read().toggleCalculation(),
-        'schedule.delete': (params) => {
+        'schedule.delete': async (params, execCtx) => {
             const ctx = read();
             if (ctx.calculating) {
                 return '自动排产计算中不能删除计划：先停止计算';
@@ -235,7 +239,7 @@ export function createAutoPlanBridge(read: () => AutoPlanBridgeContext): UIBridg
             if (!ctx.rows.some((row) => toStringOrEmpty(row.ID) === rowID)) {
                 throw new Error(`rowId ${rowID} 不在当前排产结果里`);
             }
-            return ctx.deletePlan(rowID);
+            return execCtx.approved ? ctx.deletePlanDirect(rowID) : ctx.deletePlan(rowID);
         },
         'query.set': async (params) => {
             const ctx = read();
@@ -253,13 +257,26 @@ export function createAutoPlanBridge(read: () => AutoPlanBridgeContext): UIBridg
 
     read().commands.forEach((item) => {
         if (!item.onClick) return;
-        handlers[item.key] = () => {
+        handlers[item.key] = (_params, execCtx) => {
             const latest = read().commands.find((command) => command.key === item.key) ?? item;
             if (latest.disabled) return `「${latest.label}」现在不可用：${commandReason(latest) ?? '请稍后重试'}`;
-            latest.onClick?.();
-            return `已执行：${latest.label}`;
+            return runCommandItem(latest, execCtx);
         };
     });
 
-    return {snapshot, handlers};
+    return {
+        snapshot,
+        handlers,
+        approval: (actionId, params) => {
+            if (actionId !== 'schedule.delete') {
+                return approvalForCommand(read().commands, actionId);
+            }
+            const ctx = read();
+            const rowID = typeof params?.rowId === 'string' && params.rowId.trim()
+                ? params.rowId.trim()
+                : toStringOrEmpty(ctx.activePlan?.ID);
+            const target = ctx.rows.find((row) => toStringOrEmpty(row.ID) === rowID) ?? ctx.activePlan;
+            return scheduleDeleteApproval(rowID, target);
+        },
+    };
 }

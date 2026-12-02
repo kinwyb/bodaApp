@@ -38,7 +38,30 @@ export type UIEventDefinition = {
 };
 
 /** 一条命令的执行函数：参数来自模型，返回值作为 result 回传给模型 */
-export type UIBridgeHandler = (params: Record<string, unknown>) => unknown | Promise<unknown>;
+export type UIBridgeHandler = (
+  params: Record<string, unknown>,
+  ctx: UIBridgeExecContext,
+) => unknown | Promise<unknown>;
+
+/** 命令执行上下文：是否已经过用户审批，以及当前页面操作模式 */
+export type UIBridgeExecContext = {
+  /** 分身模式下由 approval 放行后为 true；页面据此跳过确认弹窗 */
+  approved: boolean;
+  mode?: 'read' | 'action';
+};
+
+/**
+ * 需要审批的动作描述。
+ *
+ * 页面从**当前真实选中行/表单值**合成，桥只负责登记令牌与回执；
+ * 不放进 snapshot 是为了不让动态目标（行号、单号）反复占用模型上下文。
+ */
+export type UIActionApprovalDraft = {
+  title?: string;
+  summary: string;
+  danger?: boolean;
+  target?: Record<string, unknown>;
+};
 
 /** 业务页面注册给桥的能力：只描述「本页」 */
 export type UIBridgeHost = {
@@ -55,6 +78,16 @@ export type UIBridgeHost = {
   handlers?: Record<string, UIBridgeHandler>;
   /** 页面显式声明可上报的界面事件 */
   events?: UIEventDefinition[];
+  /**
+   * 分身模式下需要审批的动作描述。
+   *
+   * 返回 null 表示这条命令尚未迁移，仍按旧的 `waitConfirm` 弹窗流程执行。
+   * 只在 `ui_act` 命中 `waitConfirm` 且 `mode=action` 时调用，不参与快照生成。
+   */
+  approval?: (
+    actionId: string,
+    params?: Record<string, unknown>,
+  ) => UIActionApprovalDraft | null;
   /**
    * 是否已就绪；ui_navigate 会等它变 true 再回执。不填视为「挂载即就绪」。
    *
@@ -118,6 +151,11 @@ export type UIDialogHost = {
   handlers: Record<string, UIBridgeHandler>;
   /** 弹窗显式声明可上报的界面事件 */
   events?: UIEventDefinition[];
+  /** 同 `UIBridgeHost.approval`：弹窗内的确认动作也可走审批 */
+  approval?: (
+    actionId: string,
+    params?: Record<string, unknown>,
+  ) => UIActionApprovalDraft | null;
   /** 本弹窗的操作说明；不填则沿用页面的 guide */
   guide?: UIGuide;
   /** 是否已就绪（编辑/复制要先把数据拉回来，那之前字段是空的） */

@@ -772,6 +772,40 @@ body .ant-modal-root.agent-approval-modal-root .ant-modal {
   word-break: break-word;
 }
 
+.agent-approval-modal-reason strong {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.agent-approval-modal-target {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-approval-modal-target li {
+  display: flex;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.agent-approval-modal-target li span {
+  flex: none;
+  min-width: 64px;
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.agent-approval-modal-target li code {
+  padding: 0;
+  background: none;
+  color: rgba(0, 0, 0, 0.8);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  word-break: break-all;
+}
+
 .agent-approval-modal-note {
   display: flex;
   align-items: flex-start;

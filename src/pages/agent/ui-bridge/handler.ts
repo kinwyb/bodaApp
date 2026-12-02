@@ -19,6 +19,7 @@ import type {
   UIForm,
   UIFormPatch,
   UINavItem,
+  UIPendingApproval,
   UIRequestPayload,
   UISnapshot,
   UISnapshotData,
@@ -33,8 +34,11 @@ import {
   anchorOf,
   bumpRev,
   currentRev,
+  consumeActionApproval,
   getDialogHost,
   getPageHost,
+  mintActionApprovalToken,
+  rememberActionApproval,
   rememberWaitConfirm,
   rememberRevContext,
   revContextOf,
@@ -133,6 +137,15 @@ async function answer(request: AgentUIRequest): Promise<void> {
       );
     }
     const outcome = await runAction(workbench, view, request.payload, request.id, mode);
+    if (outcome.kind === 'pendingApproval') {
+      // 动作尚未执行：不推进 rev、不取快照，等用户审批后由后端带令牌重发。
+      request.respond({
+        ok: true,
+        rev: currentRev(view),
+        pendingApproval: outcome.approval,
+      });
+      return;
+    }
     /*
      * 命令显式声明了 `returns: 'result'`（纯读）就到此为止：**不推版本、不等落定、不回状态**。
      *
@@ -689,6 +702,13 @@ function baseSnapshot(workbench: UIWorkbenchHost, view: string): UISnapshotData 
  */
 const IDEMPOTENT_WRITE = /^(?:form\.setMany|form\.set|query\.set|[\w$.-]+\.(?:filter|filter\.clear|select))$/;
 
+/** 分身审批令牌有效期：和后端 approval 的等待窗口保持一致 */
+const ACTION_APPROVAL_TTL_MS = 5 * 60 * 1000;
+
+type ActionRun =
+  | { kind: 'done'; declared: UIActionReturn | null; value: unknown }
+  | { kind: 'pendingApproval'; approval: UIPendingApproval };
+
 /** 执行一条命令；任何不满足的前置条件都抛成模型可读的原因 */
 async function runAction(
   workbench: UIWorkbenchHost,
@@ -696,7 +716,7 @@ async function runAction(
   payload: UIRequestPayload,
   requestId: string,
   mode: UIRequestPayload['mode'],
-): Promise<{ declared: UIActionReturn | null; value: unknown }> {
+): Promise<ActionRun> {
   const cmd = payload.cmd ?? '';
   if (!cmd) {
     throw new Error('缺少命令 ID');
@@ -721,18 +741,78 @@ async function runAction(
     throw new Error(`命令 ${cmd} 当前不可执行：${action.disabledReason ?? '页面状态不允许'}`);
   }
 
+  /*
+   * 分身模式下，已迁移的确认动作改走用户审批：
+   * 首次 ui_act 只登记令牌并回 pendingApproval，后端据此发 approval、阻塞本轮；
+   * 用户允许后后端带 confirmToken 重发，桥校验页面状态未变才真正执行。
+   * 没有 approval 描述的命令（含需要填原因/订单号的弹窗）继续走旧 waitConfirm 流程。
+   */
+  const approvalHost = dialog ?? pageHost;
+  const approvalDraft =
+    action.waitConfirm && mode === 'action' && payload.supportsApproval === true
+      ? (approvalHost?.approval?.(action.id, payload.params) ?? null)
+      : null;
+  let approved = false;
+  if (approvalDraft) {
+    if (!payload.confirmToken) {
+      const token = mintActionApprovalToken();
+      const expiresAt = Date.now() + ACTION_APPROVAL_TTL_MS;
+      const params = payload.params ?? {};
+      rememberActionApproval(token, {
+        view,
+        actionId: action.id,
+        rev: payload.rev,
+        paramsKey: stableStringify(params),
+        targetKey: stableStringify(approvalDraft.target ?? null),
+        expiresAt,
+        requestId,
+      });
+      return {
+        kind: 'pendingApproval',
+        approval: {
+          view,
+          actionId: action.id,
+          title: approvalDraft.title ?? action.label,
+          summary: approvalDraft.summary,
+          danger: approvalDraft.danger ?? action.danger === true,
+          target: approvalDraft.target,
+          token,
+          expiresAt,
+        },
+      };
+    }
+
+    const pending = consumeActionApproval(payload.confirmToken);
+    if (!pending || pending.view !== view || pending.actionId !== action.id) {
+      throw new Error('审批令牌无效或已过期，请重新发起操作');
+    }
+    if (stableStringify(payload.params ?? {}) !== pending.paramsKey) {
+      throw new Error('审批参数与当前请求不一致，请重新发起操作');
+    }
+    const currentDraft = approvalHost?.approval?.(action.id, payload.params) ?? null;
+    if (!currentDraft || stableStringify(currentDraft.target ?? null) !== pending.targetKey) {
+      throw new Error('页面选中项已变化，审批已作废，请重新 ui_observe 后再操作');
+    }
+    if (pending.rev !== undefined && !revStillMatches(workbench, view, pending.rev, mode)) {
+      throw new Error('页面状态已变化，审批已作废，请重新 ui_observe 后再操作');
+    }
+    approved = true;
+  }
+
   const run = dialog?.handlers[cmd] ?? pageHost?.handlers?.[cmd];
   if (!run) {
     throw new Error(`命令 ${cmd} 还没有接入处理函数`);
   }
   // agent 自己触发的界面变化不能反过来再唤醒 agent；确认框后续的用户终态不受这里影响。
-  const value = await withUIEventSuppression(() => run(payload.params ?? {}));
-  if (action.waitConfirm) {
+  const value = await withUIEventSuppression(() =>
+    run(payload.params ?? {}, { approved, mode }),
+  );
+  if (action.waitConfirm && !approved) {
     rememberWaitConfirm(view, action.id, requestId, waitConfirmAutoFollow(view, action.id));
   }
   // 这里只把命令**自己声明的**档位带出去（可能是 undefined = 交给桥 diff），
   // 真正决定回什么在 decideReceipt —— 别在这里补默认值，一补就又把 diff 变成摆设。
-  return { declared: action.returns ?? null, value };
+  return { kind: 'done', declared: action.returns ?? null, value };
 }
 
 /**

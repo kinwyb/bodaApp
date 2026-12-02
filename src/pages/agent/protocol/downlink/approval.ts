@@ -11,6 +11,25 @@ import type { AgentApprovalExtra } from '../../types';
 import type { AgentEventHandler } from '../events';
 import { AGENT_EVENT } from '../envelope';
 
+/** 把后端透传的 uiAction 收窄成已知字段，未知字段忽略 */
+function uiActionOf(value: unknown): AgentApprovalExtra['uiAction'] | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const raw = value as Record<string, unknown>;
+  const actionId = typeof raw.actionId === 'string' ? raw.actionId : undefined;
+  const view = typeof raw.view === 'string' ? raw.view : undefined;
+  const title = typeof raw.title === 'string' ? raw.title : undefined;
+  const summary = typeof raw.summary === 'string' ? raw.summary : undefined;
+  const danger = typeof raw.danger === 'boolean' ? raw.danger : undefined;
+  const target =
+    raw.target && typeof raw.target === 'object' && !Array.isArray(raw.target)
+      ? (raw.target as Record<string, unknown>)
+      : undefined;
+  if (!actionId && !view && !title && !summary && danger === undefined && !target) {
+    return undefined;
+  }
+  return { actionId, view, title, summary, danger, target };
+}
+
 /** 从后端透传的 extra 里取出已知字段，未知字段忽略 */
 function approvalExtraOf(extra: Record<string, unknown> | undefined): AgentApprovalExtra | undefined {
   if (!extra) return undefined;
@@ -20,8 +39,9 @@ function approvalExtraOf(extra: Record<string, unknown> | undefined): AgentAppro
   const cwd = typeof extra.cwd === 'string' ? extra.cwd : undefined;
   const reason = typeof extra.reason === 'string' ? extra.reason : undefined;
   const method = typeof extra.method === 'string' ? extra.method : undefined;
-  if (!command && !cwd && !reason && !method) return undefined;
-  return { command, cwd, reason, method };
+  const uiAction = uiActionOf(extra.uiAction);
+  if (!command && !cwd && !reason && !method && !uiAction) return undefined;
+  return { command, cwd, reason, method, uiAction };
 }
 
 export const mapApprovalEvent: AgentEventHandler = (name, data, conversationId) => {

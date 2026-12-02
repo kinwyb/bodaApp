@@ -46,6 +46,7 @@ export type {
   UIFormPatch,
   UIGuide,
   UINavItem,
+  UIPendingApproval,
   UIRequestOp,
   UIRequestPayload,
   UIResponsePayload,

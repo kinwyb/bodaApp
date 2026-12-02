@@ -49,7 +49,9 @@ export type {
   SequencedFieldSpec,
 } from './form';
 export type {
+  UIActionApprovalDraft,
   UIEventDefinition,
+  UIBridgeExecContext,
   UIBridgeHandler,
   UIBridgeHost,
   UIDialogHost,

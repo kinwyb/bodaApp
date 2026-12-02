@@ -45,95 +45,120 @@ function summaryItems(row: PackBomMatrix) {
  * 确认框里先把四条主信息摆出来，用户点「确认删除」之前得清楚删的是哪一份 ——
  * 删除不可撤销，所以**先看主键**：没有 `PackBomMatrixID` 就报错，别让它打完接口再静默什么都不发生。
  *
- * 删除结果（成功 / 失败）都**不留在弹窗里**：弹窗只认打开那一刻选中的那一行，
- * 用户想换一条得回列表重新选，所以一律关掉，原因交给 message。
- *
- * 确认框用 context 里的 `modal`，不要用 antd 的静态方法（拿不到 App 的主题与上下文）。
+ * 真人点击走 `onClick`（确认框）；分身模式审批通过后由页面桥直接调 `execute`，不再重复弹框。
  */
-export const deleteCommand: PackBomMatrixCommandFactory = ({modal, message, activeRow, hasSelection, reload}) => ({
-    key: 'delete',
-    label: t("删除"),
-    icon: <DeleteOutlined/>,
-    danger: true,
-    /**
-     * 点下去只是弹确认框，删除在 `onOk` 里做。
-     *
-     * agent 没有「点确认」的动作，所以桥的回执会改成「已触发、等用户确认」而不是「已执行」——
-     * 不标这个，模型会以为删完了（见 `../bridged.ts` 里包装命令 handler 的那段）。
-     */
-    waitConfirm: true,
-    disabled: !hasSelection,
-    menuCode: PACK_BOM_MATRIX_DEL_MENU_CODE,
-    onClick: () => {
-        if (!activeRow) {
-            void message.warning(t("请先选中一行矩阵"));
-            return;
+export const deleteCommand: PackBomMatrixCommandFactory = ({modal, message, activeRow, hasSelection, reload}) => {
+    const targetOf = () => {
+        if (!activeRow) return null;
+        const matrixID = toStringOrEmpty(activeRow.PackBomMatrixID).trim();
+        if (!matrixID) return null;
+        const code = toStringOrEmpty(activeRow.PackMaterialCode).trim();
+        const name = toStringOrEmpty(activeRow.PackMaterialName).trim();
+        return {
+            matrixID,
+            project: orDash(activeRow.ProjectCode),
+            material: code && name ? `${code} ${name}` : orDash(code || name),
+            method: orDash(activeRow.PackMethod),
+            num: orDash(activeRow.PackNum),
+        };
+    };
+
+    const execute = async () => {
+        const target = targetOf();
+        if (!target) throw new Error(t("这一行没有主键（PackBomMatrixID），无法删除"));
+        try {
+            await packBomMatrixApi.delete(target.matrixID);
+            void message.success(t("已删除"));
+            emitActiveUIEvent('action.outcome', {
+                actionId: 'delete',
+                outcome: 'confirmed',
+                targetIds: [target.matrixID],
+                message: t("已删除"),
+            });
+            // 列表按当前查询条件重拉：删完这一行就不该还留在屏幕上
+            await reload();
+        } catch (error) {
+            const text = ErrorMessage(error, '删除失败');
+            void message.error(text);
+            emitActiveUIEvent('action.outcome', {
+                actionId: 'delete',
+                outcome: 'failed',
+                targetIds: [target.matrixID],
+                message: text,
+            });
+            throw new Error(text);
         }
-        modal.confirm({
-            icon: <ExclamationCircleOutlined/>,
-            title: t("确认删除这份包装 BOM 矩阵？"),
-            width: 440,
-            content: (
-                <>
-                    <Descriptions
-                        size="small"
-                        column={1}
-                        colon={false}
-                        // 标签固定宽度、值可换行：物料名再长也不会把标签挤成两行
-                        styles={{
-                            label: {width: 76, color: 'rgba(0, 0, 0, 0.65)'},
-                            content: {color: 'rgba(0, 0, 0, 0.88)', fontWeight: 500},
-                        }}
-                        items={summaryItems(activeRow)}
-                    />
-                    {/* 靠右：不抢上面四条主信息的视线，又能紧贴「确认删除」按钮一侧 */}
-                    <div style={{marginTop: 8, fontSize: 12, color: 'rgba(0, 0, 0, 0.45)', textAlign: 'right'}}>
-                        {t("删除后不可恢复")}</div>
-                </>
-            ),
-            okText: t("确认删除"),
-            cancelText: t("取消"),
-            okButtonProps: {danger: true},
-            mask: {blur: true},
-            onCancel: () => {
-                emitActiveUIEvent('action.outcome', {
-                    actionId: 'delete',
-                    outcome: 'cancelled',
-                    targetIds: [activeRow.PackBomMatrixID],
-                });
-            },
-            onOk: async () => {
-                const matrixID = toStringOrEmpty(activeRow.PackBomMatrixID).trim();
-                if (!matrixID) {
-                    void message.error(t("这一行没有主键（PackBomMatrixID），无法删除"));
-                    return;
-                }
-                try {
-                    await packBomMatrixApi.delete(matrixID);
-                    void message.success(t("已删除"));
+    };
+
+    return {
+        key: 'delete',
+        label: t("删除"),
+        icon: <DeleteOutlined/>,
+        danger: true,
+        waitConfirm: true,
+        disabled: !hasSelection,
+        menuCode: PACK_BOM_MATRIX_DEL_MENU_CODE,
+        onClick: () => {
+            const row = activeRow;
+            const target = targetOf();
+            if (!row || !target) {
+                void message.warning(t("请先选中一行矩阵"));
+                return;
+            }
+            modal.confirm({
+                icon: <ExclamationCircleOutlined/>,
+                title: t("确认删除这份包装 BOM 矩阵？"),
+                width: 440,
+                content: (
+                    <>
+                        <Descriptions
+                            size="small"
+                            column={1}
+                            colon={false}
+                            // 标签固定宽度、值可换行：物料名再长也不会把标签挤成两行
+                            styles={{
+                                label: {width: 76, color: 'rgba(0, 0, 0, 0.65)'},
+                                content: {color: 'rgba(0, 0, 0, 0.88)', fontWeight: 500},
+                            }}
+                            items={summaryItems(row)}
+                        />
+                        {/* 靠右：不抢上面四条主信息的视线，又能紧贴「确认删除」按钮一侧 */}
+                        <div style={{marginTop: 8, fontSize: 12, color: 'rgba(0, 0, 0, 0.45)', textAlign: 'right'}}>
+                            {t("删除后不可恢复")}</div>
+                    </>
+                ),
+                okText: t("确认删除"),
+                cancelText: t("取消"),
+                okButtonProps: {danger: true},
+                mask: {blur: true},
+                onCancel: () => {
                     emitActiveUIEvent('action.outcome', {
                         actionId: 'delete',
-                        outcome: 'confirmed',
-                        targetIds: [matrixID],
-                        message: t("已删除"),
+                        outcome: 'cancelled',
+                        targetIds: [target.matrixID],
                     });
-                    // 列表按当前查询条件重拉：删完这一行就不该还留在屏幕上
-                    await reload();
-                } catch (error) {
-                    /*
-                     * 失败也**关掉弹窗**：弹窗里只能看到一个名字、换不了目标，
-                     * 留着它等于让用户对着一个点不动的框重试。原因用 message 说清楚，
-                     * 要重试就从列表里重新选一行再来。
-                     */
-                    void message.error(ErrorMessage(error, '删除失败'));
-                    emitActiveUIEvent('action.outcome', {
-                        actionId: 'delete',
-                        outcome: 'failed',
-                        targetIds: [matrixID],
-                        message: ErrorMessage(error, '删除失败'),
-                    });
-                }
-            },
-        });
-    },
-});
+                },
+                onOk: async () => {
+                    // 真人路径保持原行为：失败关框，原因交给 message
+                    await execute().catch(() => {});
+                },
+            });
+        },
+        execute,
+        describeApproval: () => {
+            const target = targetOf();
+            if (!target) return null;
+            return {
+                title: t("确认删除这份包装 BOM 矩阵？"),
+                summary: `删除包装 BOM 矩阵：项目 ${target.project}，物料 ${target.material}，包装方式 ${target.method}。删除后不可恢复。`,
+                danger: true,
+                target: {
+                    项目: target.project,
+                    物料: target.material,
+                    包装方式: target.method,
+                    包装数量: target.num,
+                },
+            };
+        },
+    };
+};

@@ -1,5 +1,6 @@
 import type {DyOrderQuery} from '@/api';
 import type {CommandItem} from '@/components/CommandBar';
+import {approvalForCommand, runCommandItem} from '@/components/commandItem';
 import type {AppColumnDef, FilterTableApi} from '@/components/grid-table';
 import type {UIField, UIGuide, UISnapshotData} from '@/pages/agent/protocol';
 import type {UIBridgeHandler, UIBridgeHost} from '@/pages/agent/ui-bridge';
@@ -383,10 +384,9 @@ export function createDyOrderBridge(read: () => DyOrderBridgeContext): UIBridgeH
 
     leafCommands.forEach((item) => {
         if (!item.onClick) return;
-        handlers[item.key] = () => {
+        handlers[item.key] = (_params, execCtx) => {
             const latest = flattenCommands(read().commands).find((command) => command.key === item.key) ?? item;
-            latest.onClick?.();
-            return latest.waitConfirm ? `「${latest.label}」已触发，等待用户确认` : `已执行：${latest.label}`;
+            return runCommandItem(latest, execCtx);
         };
     });
 
@@ -439,5 +439,6 @@ export function createDyOrderBridge(read: () => DyOrderBridgeContext): UIBridgeH
             };
         },
         handlers,
+        approval: (actionId) => approvalForCommand(flattenCommands(read().commands), actionId),
     };
 }

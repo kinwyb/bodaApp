@@ -9,13 +9,15 @@
 - `group`：`toolbar | filter | form | row`。
 - `danger`：不可逆或高影响动作。
 - `disabled/disabledReason`：禁用时写清“为什么 + 下一步该怎么做”。
-- `waitConfirm`：点击后只弹确认框、尚未生效的动作必须标。
+- `waitConfirm`：需要用户确认的写动作必须标。纯确认命令同时提供 `execute` + `describeApproval`；需要输入内容的弹窗只保留页面确认。
 - `params`：每个参数的 name/type/required/hint 要能让模型一次填对。
 - `returns`：正常省略；纯读命令可显式 `result` 省掉等待和 diff。
 
 模型能做的事必须出现在 actions 中。只在快照里给 selection/filter/query 的当前值，不提供修改命令，模型就无法操作它们。
 
-## WaitConfirm
+## 确认动作的两条路径
+
+### 真人点击（旧路径）
 
 删除、发布、复制等“先弹确认框”的命令：
 
@@ -24,6 +26,24 @@
 3. 回执明确“已触发、尚未生效，等用户确认”；
 4. 用户最终确认/取消/失败通过 `action.outcome` 立即事件上报；
 5. 不要重复执行，也不要假装动作已经完成。
+
+### 分身审批（新路径）
+
+纯确认命令（不收集输入）额外提供：
+
+- `CommandItem.execute()`：纯执行，失败 throw 可读原因；
+- `CommandItem.describeApproval()`：从当前真实选中行/表单合成 `{title, summary, danger, target}`；
+- `UIBridgeHost.approval(actionId, params)`：按动作与参数返回上面的描述。
+
+分身模式下，桥不再调 `onClick`，而是回 `pendingApproval`；后端发 approval 并阻塞本轮。用户允许后带 `confirmToken` 重发，桥校验 `rev/params/target` 未变才调 `execute`；拒绝则回“用户拒绝，未做任何修改”。
+
+这条路径的终态由 `ui_act` 的返回值直接交给模型，**不需要也不应该**再发 `action.outcome`。审批期间用户改了选中行会令牌作废，不要对新目标执行。
+
+### 怎么选
+
+- 纯确认（删除、发布、恢复）：迁移到分身审批。
+- 需要填原因、订单号等输入：保留页面确认框，不要提供 `describeApproval`。
+- 只读查询确认（如 `report.query`）：保留旧路径，用 `waitConfirm + autoFollow`。
 
 ## 页面事件
 
@@ -55,6 +75,8 @@ events: [{
 ```
 
 `delivery: 'immediate'` 必须配 `waitConfirmFor`，否则公共桥拒绝发送。
+
+已迁移到分身审批的命令不需要 `action.outcome`；它继续服务真人点击与旧 `waitConfirm` 路径。
 
 ## Rev 与回执档位
 

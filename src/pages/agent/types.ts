@@ -79,6 +79,18 @@ export type AgentApprovalExtra = {
   reason?: string;
   /** 上游审批方法名（execCommandApproval / applyPatchApproval …） */
   method?: string;
+  /** 数字分身界面动作审批：展示业务目标与影响范围 */
+  uiAction?: AgentUIActionApproval;
+};
+
+/** 分身界面动作审批的结构化信息，由后端从页面桥的 pendingApproval 透传 */
+export type AgentUIActionApproval = {
+  actionId?: string;
+  view?: string;
+  title?: string;
+  summary?: string;
+  danger?: boolean;
+  target?: Record<string, unknown>;
 };
 
 /** 审批请求，对应后端 data.approval */

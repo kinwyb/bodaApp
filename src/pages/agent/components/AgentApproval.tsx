@@ -26,6 +26,26 @@ function commandTextOf(approval: AgentApproval): string | undefined {
   return command.join(' ');
 }
 
+/** 把审批目标里的值转成一行可读文本 */
+function targetText(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => (item && typeof item === 'object' ? JSON.stringify(item) : String(item)))
+      .join('、');
+  }
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
+}
+
+/** 界面动作审批的结构化目标，按 key-value 逐行展示 */
+function targetEntries(target: Record<string, unknown> | undefined): Array<[string, string]> {
+  if (!target) return [];
+  return Object.entries(target)
+    .map(([key, value]) => [key, targetText(value)] as [string, string])
+    .filter(([, value]) => value.length > 0);
+}
+
 const STATUS_META: Record<
   AgentApprovalStatus,
   { alert: 'warning' | 'success' | 'info'; title: string }
@@ -119,6 +139,8 @@ export const AgentApprovalModal: React.FC<{
   const command = commandTextOf(approval);
   const cwd = approval.extra?.cwd;
   const reason = approval.extra?.reason;
+  const uiAction = approval.extra?.uiAction;
+  const uiTarget = targetEntries(uiAction?.target);
 
   const decide = (decision: 'accept' | 'decline') => {
     onRespond(approval.id, decision);
@@ -154,6 +176,26 @@ export const AgentApprovalModal: React.FC<{
           Agent 请求执行以下操作，需要你确认后才会继续。
         </Typography.Paragraph>
 
+        {uiAction ? (
+          <div className="agent-approval-modal-section">
+            <div className="agent-approval-modal-label">界面操作</div>
+            <div className="agent-approval-modal-reason">
+              <strong>{uiAction.title || approval.content || '待确认操作'}</strong>
+              {uiAction.summary ? <div>{uiAction.summary}</div> : null}
+              {uiTarget.length > 0 ? (
+                <ul className="agent-approval-modal-target">
+                  {uiTarget.map(([key, value]) => (
+                    <li key={key}>
+                      <span>{key}</span>
+                      <code>{value}</code>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
         {command ? (
           <div className="agent-approval-modal-section">
             <div className="agent-approval-modal-label">待执行命令</div>
@@ -171,12 +213,14 @@ export const AgentApprovalModal: React.FC<{
           </div>
         ) : null}
 
-        <div className="agent-approval-modal-section">
-          <div className="agent-approval-modal-label">{reason ? '申请理由' : '说明'}</div>
-          <div className="agent-approval-modal-reason">
-            {reason || approval.content || 'Agent 未提供进一步说明。'}
+        {uiAction ? null : (
+          <div className="agent-approval-modal-section">
+            <div className="agent-approval-modal-label">{reason ? '申请理由' : '说明'}</div>
+            <div className="agent-approval-modal-reason">
+              {reason || approval.content || 'Agent 未提供进一步说明。'}
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="agent-approval-modal-note">
           <Tag color="warning">有副作用</Tag>

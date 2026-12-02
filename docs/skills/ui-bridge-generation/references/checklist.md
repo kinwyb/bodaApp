@@ -38,7 +38,11 @@
 - [ ] 业务命令来自 `CommandItem`，没有复制按钮逻辑。
 - [ ] actions 与 handlers 的 id 一一对应。
 - [ ] disabled 时有模型可读的 disabledReason。
-- [ ] waitConfirm 命令只触发确认框，回执不说“已完成”。
+- [ ] 纯确认的 waitConfirm 命令提供 `execute` 与 `describeApproval`，宿主暴露 `approval(actionId, params)`。
+- [ ] 审批摘要来自当前真实选中行/表单；审批期间目标变化会让令牌作废。
+- [ ] 分身审批通过后直接走 `execute`，不再弹页面确认框。
+- [ ] 需要填原因/订单号的确认框和只读查询确认没有被误迁移。
+- [ ] 未迁移的 waitConfirm 命令仍只触发确认框，回执不说“已完成”。
 - [ ] 纯读命令按需标 `returns: 'result'`，其它命令没有乱写档位。
 - [ ] handler 执行时从 getter 取最新 command/state。
 - [ ] `query.set` 等异步命令等请求真正落地，失败也放行。
@@ -58,7 +62,7 @@
 
 - [ ] 事件只从真实用户交互上报。
 - [ ] payload 必填项和 mergeBy 已声明。
-- [ ] immediate 事件只用于 waitConfirm 终态，并配置 waitConfirmFor。
+- [ ] immediate 事件只用于未迁移的 waitConfirm 终态，并配置 waitConfirmFor。
 
 ## 验证
 
@@ -69,4 +73,5 @@
 - [ ] 开发环境打开页面，`ui_observe` 能看到 guide/query/tables/actions。
 - [ ] 读取一条表格数据，确认行号与屏幕顺序一致。
 - [ ] 执行一个纯读命令、一个状态变化命令，确认回执档位合理。
+- [ ] 分身模式执行一个纯确认命令：应出审批框；允许后执行、拒绝不执行；审批期间改选中应作废。
 - [ ] 如果接了弹窗，打开后确认页面层被 form 层覆盖，关闭后恢复。

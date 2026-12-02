@@ -1,5 +1,6 @@
 import type {YupaiOrder} from '@/api';
 import type {CommandItem} from '@/components/CommandBar';
+import {approvalForCommand, runCommandItem} from '@/components/commandItem';
 import type {FilterTableApi} from '@/components/grid-table';
 import type {UIGuide, UISnapshotData} from '@/pages/agent/protocol';
 import {createTableBridge, type UIBridgeHandler, type UIBridgeHost} from '@/pages/agent/ui-bridge';
@@ -105,23 +106,19 @@ export function createYupaiCancelledBridge(read: () => YupaiCancelledBridgeConte
     const handlers: Record<string, UIBridgeHandler> = {...tableBridge.handlers};
     read().commands.forEach((item) => {
         if (!item.onClick) return;
-        handlers[item.key] = () => {
+        handlers[item.key] = (_params, execCtx) => {
             const latest = read().commands.find((cmd) => cmd.key === item.key) ?? item;
             if (latest.disabled) {
                 return `「${latest.label}」现在不可用：请先选中记录`;
             }
-            latest.onClick?.();
-            if (latest.waitConfirm) {
-                return `「${latest.label}」已触发，但还没有生效：界面上弹出了确认框，用户点「确认」之后才会执行。`
-                    + '不要重复调用这条命令；结果以稍后重新 ui_observe / 读表格为准';
-            }
-            return `已执行：${latest.label}`;
+            return runCommandItem(latest, execCtx);
         };
     });
 
     return {
         snapshot,
         handlers,
+        approval: (actionId) => approvalForCommand(read().commands, actionId),
         events: [
             {
                 id: 'selection.change',

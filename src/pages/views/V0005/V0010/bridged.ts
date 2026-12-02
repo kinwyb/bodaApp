@@ -1,5 +1,6 @@
 import type {Department} from '@/api/schemas/config/department';
 import type {CommandItem} from '@/components/CommandBar';
+import {approvalForCommand, runCommandItem} from '@/components/commandItem';
 import type {UIAction, UIForm, UIGuide, UISnapshotData} from '@/pages/agent/protocol';
 import {
     createFormWriteActions,
@@ -225,7 +226,7 @@ export function createDepartmentBridge(read: () => DepartmentBridgeContext): UIB
     };
 
     read().commands.forEach((item) => {
-        handlers[item.key] = async () => {
+        handlers[item.key] = async (_params, execCtx) => {
             const ctx = read();
             // 命令项随状态重新生成，闭包里那份可能过期：执行时按 key 重新取
             const latest = ctx.commands.find((command) => command.key === item.key);
@@ -242,15 +243,11 @@ export function createDepartmentBridge(read: () => DepartmentBridgeContext): UIB
                 await ctx.reload();
                 return '已重新加载部门树';
             }
-            latest.onClick();
-            if (latest.waitConfirm) {
-                return `「${latest.label}」已触发，但还没有生效：界面上弹出了确认框，用户点「确认删除」之后才会执行。` +
-                    '不要重复调用这条命令；最终结果以 action.outcome 事件或重新读取部门树为准';
-            }
             if (latest.key === 'add') {
+                latest.onClick?.();
                 return '已进入新增态：部门编码按上级自动生成，用 form.setMany 填名称等字段后执行 save';
             }
-            return `已执行：${latest.label}`;
+            return runCommandItem(latest, execCtx);
         };
     });
 
@@ -285,6 +282,7 @@ export function createDepartmentBridge(read: () => DepartmentBridgeContext): UIB
             };
         },
         handlers,
+        approval: (actionId) => approvalForCommand(read().commands, actionId),
         events: [
             {
                 id: 'action.outcome',

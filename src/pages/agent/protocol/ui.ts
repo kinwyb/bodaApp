@@ -117,6 +117,30 @@ export type UIAction = {
   returns?: UIActionReturn;
 };
 
+/**
+ * 分身模式下，需要用户审批的界面动作。
+ *
+ * 页面桥在 `mode=action` 时遇到已迁移的 `waitConfirm` 命令，不再弹页面确认框，
+ * 而是把这份描述回给后端；后端据此发 approval、阻塞本轮，用户允许后带令牌重发。
+ */
+export type UIPendingApproval = {
+  /** 当前页面，审批弹窗与重发时用来定位 */
+  view: string;
+  /** 待执行的命令 ID */
+  actionId: string;
+  /** 审批标题，如「删除打样单」 */
+  title: string;
+  /** 人类可读摘要：目标单号、影响范围、不可逆提示 */
+  summary: string;
+  danger: boolean;
+  /** 结构化目标，由页面从真实选中行/表单合成 */
+  target?: Record<string, unknown>;
+  /** 桥生成的一次性令牌，批准后原样带回 */
+  token: string;
+  /** 过期时间戳（ms） */
+  expiresAt: number;
+};
+
 /** 界面控件的类型，决定模型怎么填值 */
 export type UIFieldType =
   | 'text'
@@ -551,6 +575,20 @@ export type UIRequestPayload = {
   view?: string;
   /** navigate 的检索词：只给 query 表示「搜菜单」，不导航 */
   query?: string;
+  /**
+   * 审批通过后重发 act 时携带的一次性令牌。
+   *
+   * 由页面桥生成并登记，后端只透传；桥用它把这次执行绑定到审批时的页面状态，
+   * 防止用户批准后页面已经变化、却仍然按旧目标执行。
+   */
+  confirmToken?: string;
+  /**
+   * 后端是否支持 pendingApproval 审批流程。
+   *
+   * 旧后端不带这个字段；前端此时继续走原来的页面确认框，
+   * 避免把 pendingApproval 当成「已执行」。
+   */
+  supportsApproval?: boolean;
 };
 
 /** 浏览器回传的结果载荷 */
@@ -574,6 +612,12 @@ export type UIResponsePayload = {
   patch?: UISnapshotPatch | string;
   /** 命令自身的执行结果 */
   result?: unknown;
+  /**
+   * act 需要用户审批：本轮尚未执行，后端应发 approval 并阻塞，批准后带 confirmToken 重发。
+   *
+   * 与 `ok=false` 区分：请求本身处理成功，只是动作被审批门挡住。
+   */
+  pendingApproval?: UIPendingApproval;
 };
 
 /** 解析下行 ui.request 载荷，非法时返回 null（按协议忽略未知消息） */
@@ -592,6 +636,8 @@ export function parseUIRequest(data: unknown): UIRequestPayload | null {
   if (typeof raw.rev === 'number') payload.rev = raw.rev;
   if (typeof raw.view === 'string' && raw.view) payload.view = raw.view;
   if (typeof raw.query === 'string' && raw.query) payload.query = raw.query;
+  if (typeof raw.confirmToken === 'string' && raw.confirmToken) payload.confirmToken = raw.confirmToken;
+  if (raw.supportsApproval === true) payload.supportsApproval = true;
   return payload;
 }
 

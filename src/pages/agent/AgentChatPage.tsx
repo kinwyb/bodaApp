@@ -259,14 +259,15 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
   /** 抽出来单独持有：下面的 useMemo 只依赖它，不必依赖整个 chat 对象 */
   const { clearError, replayTurn } = chat;
 
-  const { respondApproval, respondUserInput } = chat;
+  const { respondApproval, respondTwinApproval, respondUserInput } = chat;
   /**
    * 当前待处理审批：从最近的消息往回找第一条 pending。
    * 审批会阻塞 agent 这一轮，正常只有一个；历史 / 已表态的都不算。
    */
+  const approvalMessages = observerMode ? displayMessages : messages;
   const pendingApproval = useMemo(() => {
-    for (let index = messages.length - 1; index >= 0; index -= 1) {
-      const item = messages[index];
+    for (let index = approvalMessages.length - 1; index >= 0; index -= 1) {
+      const item = approvalMessages[index];
       if (item.role !== 'assistant') continue;
       const timeline = timelineOf(assistantContentOf(item));
       for (let cursor = timeline.length - 1; cursor >= 0; cursor -= 1) {
@@ -277,7 +278,7 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
       }
     }
     return null;
-  }, [messages]);
+  }, [approvalMessages]);
 
   /**
    * 审批弹窗的开合直接在渲染期推导，不用 effect：
@@ -286,7 +287,7 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
    */
   const [dismissedApprovalId, setDismissedApprovalId] = useState('');
   const approvalModalOpen =
-    !observerMode && pendingApproval !== null && pendingApproval.id !== dismissedApprovalId;
+    pendingApproval !== null && pendingApproval.id !== dismissedApprovalId;
   const showApproval = useCallback(() => setDismissedApprovalId(''), []);
   const dismissApproval = useCallback(() => {
     setDismissedApprovalId(pendingApproval?.id ?? '');
@@ -296,7 +297,8 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
   const bubbleRoles = useMemo(
     () =>
       observerMode
-        ? createBubbleRoles()
+        // 观测台不直接在时间线里给允许/拒绝（统一走审批弹窗），但要保留“查看详情”重新打开弹窗
+        ? createBubbleRoles(undefined, showApproval)
         : createBubbleRoles(respondApproval, showApproval, respondUserInput),
     [observerMode, respondApproval, showApproval, respondUserInput],
   );
@@ -591,7 +593,7 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
         approval={pendingApproval}
         open={approvalModalOpen}
         onClose={dismissApproval}
-        onRespond={respondApproval}
+        onRespond={observerMode ? respondTwinApproval : respondApproval}
       />
 
       <Modal

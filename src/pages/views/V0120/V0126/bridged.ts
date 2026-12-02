@@ -1,5 +1,6 @@
 import type {MisProduceDataRow} from '@/api';
 import type {CommandItem} from '@/components/CommandBar';
+import {approvalForCommand, runCommandItem} from '@/components/commandItem';
 import type {AppColumnDef, FilterTableApi} from '@/components/grid-table';
 import type {UIField, UIGuide, UISnapshotData} from '@/pages/agent/protocol';
 import type {UIBridgeHandler, UIBridgeHost} from '@/pages/agent/ui-bridge';
@@ -73,10 +74,9 @@ export function createProduceDataBridge(read: () => ProduceDataBridgeContext): U
     };
     read().commands.forEach((item) => {
         if (!item.onClick) return;
-        handlers[item.key] = () => {
+        handlers[item.key] = (_params, execCtx) => {
             const latest = read().commands.find((command) => command.key === item.key) ?? item;
-            latest.onClick?.();
-            return latest.waitConfirm ? `「${latest.label}」已触发，等待用户确认` : `已执行：${latest.label}`;
+            return runCommandItem(latest, execCtx);
         };
     });
     return {
@@ -110,5 +110,6 @@ export function createProduceDataBridge(read: () => ProduceDataBridgeContext): U
             };
         },
         handlers,
+        approval: (actionId) => approvalForCommand(read().commands, actionId),
     };
 }

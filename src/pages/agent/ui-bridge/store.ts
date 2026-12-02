@@ -59,6 +59,27 @@ export type PendingUIConfirm = {
 const CONFIRM_TTL_MS = 5 * 60 * 1000;
 const pendingConfirms = new Map<string, PendingUIConfirm>();
 
+/**
+ * 分身审批令牌：批准后的执行必须与发起审批时的页面状态一致。
+ *
+ * 与 `pendingConfirms` 分开：后者服务旧的 `waitConfirm` 弹窗路径，按 view+action 记；
+ * 这里按一次性 token 记，允许同一动作并发发起多次审批而互不覆盖。
+ */
+export type PendingActionApproval = {
+  view: string;
+  actionId: string;
+  /** 发起审批时的页面版本；批准后用它确认页面没换过 */
+  rev?: number;
+  /** 参数指纹：防止批准的是 A 参数、重发的是 B 参数 */
+  paramsKey: string;
+  /** 目标指纹：防止审批期间用户改了选中行，批准后却对新目标执行 */
+  targetKey: string;
+  expiresAt: number;
+  requestId: string;
+};
+
+const pendingActionApprovals = new Map<string, PendingActionApproval>();
+
 function confirmKey(view: string, actionId: string): string {
   return `${view}\u0000${actionId}`;
 }
@@ -112,6 +133,7 @@ export function registerPageHost(view: string, getter: () => UIBridgeHost | null
     if (pageHosts.get(view) === getter) {
       pageHosts.delete(view);
       clearWaitConfirms(view);
+      clearActionApprovals(view);
     }
   };
 }
@@ -297,6 +319,47 @@ export function clearWaitConfirms(view?: string): void {
   for (const [key, item] of pendingConfirms) {
     if (item.view === view) pendingConfirms.delete(key);
   }
+}
+
+/**
+ * 清掉某个页面的待审批令牌；页面卸载时调用。
+ *
+ * 不挂在 `clearWaitConfirms` 里：后者会在切换普通会话时被调用，
+ * 而分身审批属于执行器会话，不该因为用户切了聊天列表就作废。
+ */
+export function clearActionApprovals(view?: string): void {
+  if (!view) {
+    pendingActionApprovals.clear();
+    return;
+  }
+  for (const [token, item] of pendingActionApprovals) {
+    if (item.view === view) pendingActionApprovals.delete(token);
+  }
+}
+
+/** 生成一次性审批令牌；浏览器不支持 randomUUID 时退化为时间戳 + 随机数 */
+export function mintActionApprovalToken(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `ui-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+/** 登记一次待审批动作，供批准后的重发认领 */
+export function rememberActionApproval(token: string, entry: PendingActionApproval): void {
+  pendingActionApprovals.set(token, entry);
+}
+
+/**
+ * 认领审批令牌。单次有效：无论后续校验是否通过，取走就删除。
+ * 过期令牌返回 null，调用方应要求重新发起操作。
+ */
+export function consumeActionApproval(token: string): PendingActionApproval | null {
+  const entry = pendingActionApprovals.get(token);
+  if (!entry) return null;
+  pendingActionApprovals.delete(token);
+  if (entry.expiresAt <= Date.now()) return null;
+  return entry;
 }
 
 /** 某个页面的当前版本 */

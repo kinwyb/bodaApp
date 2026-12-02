@@ -198,6 +198,47 @@ actions: ctx.commands.map((item) => ({
 
 handler 执行时重新从 `read()` 取最新 command，不要使用创建桥时闭包里的旧 disabled/onClick。
 
+### 确认动作：弹窗 vs 分身审批
+
+纯确认命令（只问“是否删除/发布”，不收集输入）拆成“弹窗入口 + 纯执行”：
+
+```ts
+// command/delete.tsx
+return {
+    key: 'delete',
+    waitConfirm: true,
+    onClick: () => modal.confirm({
+        title: '确认删除？',
+        onOk: () => execute().catch(() => {}), // 真人路径：失败关框，原因交给 message
+    }),
+    execute, // 纯执行：校验 + 调接口；失败必须 throw 可读原因
+    describeApproval: () => {
+        const target = targetOf();
+        if (!target) return null;
+        return {
+            title: '确认删除？',
+            summary: `删除 ${target.label}，删除后不可恢复。`,
+            danger: true,
+            target: {rowId: target.id, 单号: target.code},
+        };
+    },
+};
+
+// bridged.ts
+return {
+    snapshot,
+    handlers,
+    approval: (actionId, params) => approvalForCommand(read().commands, actionId),
+};
+```
+
+- `describeApproval` 必须从当前真实选中行/表单取值，不能写死，也不能让模型生成；返回 `null` 表示这次不迁移，桥继续走页面确认框。
+- 有 `params` 会改变目标时，`approval` 自己按参数解析 target，不能只看当前激活行。
+- 需要用户输入（删除原因、订单号）的确认框继续只用 `waitConfirm + onClick`，不要提供 `describeApproval`。
+- 只读查询确认（如 `report.query`）保持旧路径，用 `waitConfirm + autoFollow` 上报终态。
+
+分身模式下，首次 `ui_act` 回 `pendingApproval`；用户允许后后端带 `confirmToken` 重发，桥校验 `rev/params/target` 未变才调 `execute`，拒绝则不执行。页面不要用 `action.outcome` 伪造审批结果。
+
 ## Ready
 
 - 单表/列表页通常不声明 `ready`，挂载即用；数据行按需取。

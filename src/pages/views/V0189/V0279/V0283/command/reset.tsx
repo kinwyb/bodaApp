@@ -16,56 +16,88 @@ export const resetCommand: YupaiCancelledCommandFactory = ({
     getSelectedRows,
     hasSelection,
     reload,
-}) => ({
-    key: 'reset',
-    label: t("恢复"),
-    icon: <UndoOutlined/>,
-    waitConfirm: true,
-    disabled: !hasSelection,
-    permission: '恢复',
-    onClick: () => {
-        const targets = getSelectedRows();
-        if (targets.length === 0) {
-            void message.warning(t("请先选中要恢复的数据"));
-            return;
+}) => {
+    const targetOf = () => {
+        const rows = getSelectedRows();
+        if (rows.length === 0) return null;
+        return {
+            rowIds: rows.map((row) => row.ID),
+            orderCodes: rows
+                .map((row) => row.OrderCode)
+                .filter((code): code is string => Boolean(code)),
+        };
+    };
+
+    const execute = async () => {
+        const target = targetOf();
+        if (!target) throw new Error(t("请先选中要恢复的数据"));
+        try {
+            await yupaiApi.reset(target.rowIds);
+            void message.success(t("已恢复"));
+            emitActiveUIEvent('action.outcome', {
+                actionId: 'reset',
+                outcome: 'confirmed',
+                targetIds: target.rowIds,
+                message: t("已恢复"),
+            });
+            await reload();
+        } catch (error) {
+            const text = ErrorMessage(error, '恢复失败');
+            void message.error(text);
+            emitActiveUIEvent('action.outcome', {
+                actionId: 'reset',
+                outcome: 'failed',
+                targetIds: target.rowIds,
+                message: text,
+            });
+            throw new Error(text);
         }
-        const targetIds = targets.map((row) => row.ID);
-        modal.confirm({
-            icon: <ExclamationCircleOutlined/>,
-            title: `确认恢复选中的 ${targets.length} 条预排数据？`,
-            content: t("恢复后这些记录会重新回到预排列表。"),
-            okText: t("确认恢复"),
-            cancelText: t("取消"),
-            mask: {blur: true},
-            onCancel: () => {
-                emitActiveUIEvent('action.outcome', {
-                    actionId: 'reset',
-                    outcome: 'cancelled',
-                    targetIds,
-                });
-            },
-            onOk: async () => {
-                try {
-                    await yupaiApi.reset(targetIds);
-                    void message.success(t("已恢复"));
+    };
+
+    return {
+        key: 'reset',
+        label: t("恢复"),
+        icon: <UndoOutlined/>,
+        waitConfirm: true,
+        disabled: !hasSelection,
+        permission: '恢复',
+        onClick: () => {
+            const target = targetOf();
+            if (!target) {
+                void message.warning(t("请先选中要恢复的数据"));
+                return;
+            }
+            modal.confirm({
+                icon: <ExclamationCircleOutlined/>,
+                title: `确认恢复选中的 ${target.rowIds.length} 条预排数据？`,
+                content: t("恢复后这些记录会重新回到预排列表。"),
+                okText: t("确认恢复"),
+                cancelText: t("取消"),
+                mask: {blur: true},
+                onCancel: () => {
                     emitActiveUIEvent('action.outcome', {
                         actionId: 'reset',
-                        outcome: 'confirmed',
-                        targetIds,
-                        message: t("已恢复"),
+                        outcome: 'cancelled',
+                        targetIds: target.rowIds,
                     });
-                    await reload();
-                } catch (error) {
-                    const text = ErrorMessage(error, '恢复失败');
-                    void message.error(text);
-                    emitActiveUIEvent('action.outcome', {
-                        actionId: 'reset',
-                        outcome: 'failed',
-                        targetIds,
-                        message: text,
-                    });
-                }
-            },
-        });
-    },
-});
+                },
+                onOk: async () => {
+                    await execute().catch(() => {});
+                },
+            });
+        },
+        execute,
+        describeApproval: () => {
+            const target = targetOf();
+            if (!target) return null;
+            return {
+                title: `确认恢复选中的 ${target.rowIds.length} 条预排数据？`,
+                summary: `恢复 ${target.rowIds.length} 条已取消的预排数据，恢复后会重新回到预排列表。`,
+                target: {
+                    行数: target.rowIds.length,
+                    订单号: target.orderCodes.join('、') || '—',
+                },
+            };
+        },
+    };
+};
