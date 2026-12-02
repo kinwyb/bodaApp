@@ -12,9 +12,10 @@ export type CommandApprovalDraft = {
 export function approvalForCommand(
   commands: CommandItem[],
   actionId: string,
+  params?: Record<string, unknown>,
 ): CommandApprovalDraft | null {
   const item = commands.find((command) => command.key === actionId);
-  return item?.describeApproval?.() ?? null;
+  return item?.describeApproval?.(params) ?? null;
 }
 
 /**
@@ -26,12 +27,12 @@ export function approvalForCommand(
  */
 export function runCommandItem(
   item: CommandItem,
-  ctx?: {approved?: boolean},
+  ctx?: {approved?: boolean; params?: Record<string, unknown>},
 ): unknown {
   if (ctx?.approved) {
     // 审批已经过了；缺执行入口时必须报错，绝不能退回去再弹一个确认框。
     if (!item.execute) throw new Error(`命令「${item.label}」已审批但缺少执行入口`);
-    return item.execute();
+    return item.execute(ctx.params);
   }
   item.onClick?.();
   if (item.waitConfirm && !ctx?.approved) {

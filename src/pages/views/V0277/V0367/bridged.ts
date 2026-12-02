@@ -71,7 +71,7 @@ const PROCESS_ROUTE_GUIDE: UIGuide = {
         '顶部命令条里「刷新」是完整动作（重查列表）；「发布」只打开「工艺路线矩阵明细」弹窗，' +
         '真正的发布 / 取消发布 / 更新要在弹窗里点，而且会推送到下游 NC —— 这一步要由用户在界面上确认，不要替用户做',
         '新增 / 编辑 / 复制打开的是表单弹窗，**保存走弹窗里的 form.submit（真的入库）**；' +
-            '删除会弹确认框，那一下必须由用户在界面上点 —— 别把「点了删除」当成「已经删掉了」',
+        '删除会弹确认框，那一下必须由用户在界面上点 —— 别把「点了删除」当成「已经删掉了」',
         '选完主表行再取明细：详情是异步加载的，选中命令的回执会等它落地；如果回执说没等到，稍后用 items.page 再试一次',
         'readable 为 false 的表，total 是 0 但意思是「不知道」——别回答「这一页没有数据」',
         '「发布情况」不在桥里：别用 pushRules.page 去读，那个命令不存在',
@@ -573,17 +573,17 @@ export function createProcessRouteMatrixBridge(
      */
     commands.forEach((item) => {
         if (!item.onClick) return;
-        handlers[item.key] = (_params, execCtx) => {
+        handlers[item.key] = (params, execCtx) => {
             const latest = read().commands.find((cmd) => cmd.key === item.key) ?? item;
             if (latest.disabled) return `「${latest.label}」现在不可用：${NEED_ROW_REASON}`;
-            return runCommandItem(latest, execCtx);
+            return runCommandItem(latest, {...execCtx, params});
         };
     });
 
     return {
         snapshot,
         handlers,
-        approval: (actionId) => approvalForCommand(read().commands, actionId),
+        approval: (actionId, params) => approvalForCommand(read().commands, actionId, params),
         ready: () => read().isReady(),
         events: [
             {

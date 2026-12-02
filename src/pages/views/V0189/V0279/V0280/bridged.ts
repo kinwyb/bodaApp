@@ -50,6 +50,7 @@ const PREORDER_GUIDE: UIGuide = {
         '预排日期是区间：要给一段就传「起~止」，只给一个日期 = 只筛那一天；只卡一头就只传那一端',
         '不知道产地 / 业务员有哪些值就用 data.filter.options 取候选值，别猜（猜错是 0 行，看起来像「没数据」）',
         '删除 / 发布 / 分批 / 复制 / 设置 要求先选中行：用 data.select 传 rowIds（取 data.page 或 data.active 里的 rowId）',
+        '取消订单必须带 params.reason：原因只能来自用户明确说明，用户没给就先问；审批卡会同时展示目标和原因',
         '新增 / 编辑 会打开表单弹窗，弹出后快照会切成表单那一层（见它自己的 guide）',
     ],
     terms: {
@@ -64,6 +65,7 @@ const PREORDER_GUIDE: UIGuide = {
         'data.select 只认当前显示里的行：目标被筛掉了就先用 data.filter.clear 放宽条件',
         'data.total 是屏幕行数：含分组时的组行（isGroupRow）与底部统计行（summaryRow），回答「共几条」时只数明细行',
         '行号只在当前排序 / 筛选下成立：改条件或用户重新排序后要重新取，别拿旧行号做删除等操作',
+        '不要替用户编造取消原因；原因不明确时先问，再用同一句话原样传给 params.reason',
     ],
 };
 
@@ -190,6 +192,7 @@ export function createYupaiOrderBridge(read: () => YupaiOrderBridgeContext): UIB
                     group: 'toolbar' as const,
                     danger: item.danger,
                     waitConfirm: item.waitConfirm,
+                    params: item.params,
                     disabled: item.disabled,
                     // 本页命令的 disabled 几乎都来自「没有选中行」，写清原因省得模型反复试错
                     disabledReason: item.disabled ? '需要先选中一行：用 data.select 传 rowIds' : undefined,
@@ -225,7 +228,7 @@ export function createYupaiOrderBridge(read: () => YupaiOrderBridgeContext): UIB
     return {
         snapshot,
         handlers: {...buildHandlers(read), ...tableBridge.handlers},
-        approval: (actionId) => approvalForCommand(read().commands, actionId),
+        approval: (actionId, params) => approvalForCommand(read().commands, actionId, params),
         events: [
             {
                 id: 'selection.change',
@@ -280,10 +283,10 @@ function buildHandlers(read: () => YupaiOrderBridgeContext): Record<string, UIBr
      */
     read().commands.forEach((item) => {
         if (!item.onClick) return;
-        handlers[item.key] = (_params, execCtx) => {
+        handlers[item.key] = (params, execCtx) => {
             // 命令项会随选中行重新生成，闭包里存着的那个可能已经过期，执行时按 key 重新取
             const latest = read().commands.find((cmd) => cmd.key === item.key) ?? item;
-            return runCommandItem(latest, execCtx);
+            return runCommandItem(latest, {...execCtx, params});
         };
     });
 

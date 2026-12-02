@@ -13,7 +13,7 @@ import type {
 } from '@/components/grid-table';
 import {FilterTable} from '@/components/grid-table';
 import {PageBreadcrumb} from '@/components/PageBreadcrumb';
-import {emitActiveUIEvent, useUIBridgeHost} from '@/pages/agent/ui-bridge';
+import {emitActiveUIEvent, useUIBridgeHost, withConfirmDialogBridge} from '@/pages/agent/ui-bridge';
 import type {ViewPageProps} from '@/pages/types';
 import {useTabs} from '@/store/tabs';
 import {yupaiService} from '@/services/yupai.ts';
@@ -51,6 +51,8 @@ const t = createPageTranslator("V0189_V0279_V0280");
  */
 const YupaiOrderPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const {message, modal} = App.useApp();
+    /** 确认框打开时让 ui_observe 返回弹窗描述，而不是重复返回列表页快照 */
+    const bridgedModal = useMemo(() => withConfirmDialogBridge(modal), [modal]);
     const {openView} = useTabs();
     const [dataSource, setDataSource] = useState<YupaiOrder[]>([]);
     const [loading, setLoading] = useState(false);
@@ -224,7 +226,7 @@ const YupaiOrderPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const commandContext = useMemo<YupaiOrderCommandContext>(
         () => ({
             message,
-            modal,
+            modal: bridgedModal,
             tableRef,
             getSelectedRows: getActiveRows,
             activeRow,
@@ -232,7 +234,7 @@ const YupaiOrderPage: React.FC<ViewPageProps> = ({view, trail}) => {
             reload,
             openForm,
         }),
-        [message, modal, tableRef, getActiveRows, activeRow, hasSelection, reload, openForm],
+        [message, bridgedModal, tableRef, getActiveRows, activeRow, hasSelection, reload, openForm],
     );
     /**
      * 变更日志那一组的依赖：在公共 context 之上多一个 openLog。

@@ -70,9 +70,9 @@ export function createOutStoreBridge(read: () => OutStoreBridgeContext): UIBridg
     };
     read().commands.forEach((item) => {
         if (!item.onClick) return;
-        handlers[item.key] = (_params, execCtx) => {
+        handlers[item.key] = (params, execCtx) => {
             const latest = read().commands.find((command) => command.key === item.key) ?? item;
-            return runCommandItem(latest, execCtx);
+            return runCommandItem(latest, {...execCtx, params});
         };
     });
     return {
@@ -112,6 +112,6 @@ export function createOutStoreBridge(read: () => OutStoreBridgeContext): UIBridg
             };
         },
         handlers,
-        approval: (actionId) => approvalForCommand(read().commands, actionId),
+        approval: (actionId, params) => approvalForCommand(read().commands, actionId, params),
     };
 }

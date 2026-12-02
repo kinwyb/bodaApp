@@ -5,6 +5,7 @@ import type { MenuProps } from 'antd';
 import { usePermission } from '@/store/permission-context';
 import { AuthButton } from './Permission';
 import type { CommandApprovalDraft } from './commandItem';
+import type { UIActionParam } from '@/pages/agent/protocol';
 
 export interface CommandItem {
   key: string;
@@ -39,13 +40,20 @@ export interface CommandItem {
    * 页面桥直接调用这里，避免同一个操作让用户确认两次。
    * 失败时必须抛错，桥才能把具体原因回给模型。
    */
-  execute?: () => void | Promise<void>;
+  execute?: (params?: Record<string, unknown>) => unknown | Promise<unknown>;
   /**
    * 分身模式下的审批描述。返回 null 表示该命令尚未迁移，继续走页面确认弹窗。
    *
    * 内容必须从当前真实选中行/表单值合成，不能让模型自己写目标。
    */
-  describeApproval?: () => CommandApprovalDraft | null;
+  describeApproval?: (params?: Record<string, unknown>) => CommandApprovalDraft | null;
+  /**
+   * 命令参数说明（会原样进入快照的 `actions[].params`）。
+   *
+   * 需要模型传值的确认动作在这里声明参数，例如取消订单的 `reason`；
+   * 参数由 `ui_act` 的 `params` 传入，审批摘要展示、执行时再用同一份值。
+   */
+  params?: UIActionParam[];
   /**
    * 下拉子项。**有这个字段就渲染成下拉按钮**，点击展开子命令；`onClick` 在这种情况下不生效
    * （主操作要显式放进 children，避免「点一下按钮」和「点一下菜单项」语义分叉）。

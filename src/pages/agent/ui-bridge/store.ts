@@ -134,6 +134,8 @@ export function registerPageHost(view: string, getter: () => UIBridgeHost | null
       pageHosts.delete(view);
       clearWaitConfirms(view);
       clearActionApprovals(view);
+      // 页面卸载时一起清掉确认框/表单弹窗宿主，避免下次挂载被旧宿主挡住
+      clearDialogHost(view);
     }
   };
 }
@@ -174,6 +176,11 @@ export function registerDialogHost(view: string, getter: () => UIDialogHost | nu
 export function getDialogHost(view: string): UIDialogHost | null {
   const getter = dialogHosts.get(view);
   return getter ? getter() : null;
+}
+
+/** 页面卸载时清空当前弹窗宿主 */
+export function clearDialogHost(view: string): void {
+  dialogHosts.delete(view);
 }
 
 /** 会话层注册/注销界面事件接收器 */

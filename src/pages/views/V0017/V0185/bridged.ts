@@ -233,7 +233,7 @@ export function createMenuBridge(read: () => MenuBridgeContext): UIBridgeHost {
     };
 
     read().commands.forEach((item) => {
-        handlers[item.key] = async (_params, execCtx) => {
+        handlers[item.key] = async (params, execCtx) => {
             const ctx = read();
             // 命令项随状态重新生成，闭包里那份可能过期：执行时按 key 重新取
             const latest = ctx.commands.find((command) => command.key === item.key);
@@ -263,7 +263,7 @@ export function createMenuBridge(read: () => MenuBridgeContext): UIBridgeHost {
                 latest.onClick?.();
                 return '已进入编辑态：用 form.setMany 改字段后执行 save';
             }
-            return runCommandItem(latest, execCtx);
+            return runCommandItem(latest, {...execCtx, params});
         };
     });
 
@@ -298,7 +298,7 @@ export function createMenuBridge(read: () => MenuBridgeContext): UIBridgeHost {
             };
         },
         handlers,
-        approval: (actionId) => approvalForCommand(read().commands, actionId),
+        approval: (actionId, params) => approvalForCommand(read().commands, actionId, params),
         events: [
             {
                 id: 'action.outcome',

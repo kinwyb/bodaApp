@@ -331,7 +331,11 @@ export type UIDataSummary = {
 export type UIForm = {
   id: string;
   title: string;
-  mode: 'add' | 'edit' | 'view' | 'copy';
+  /**
+   * `confirm` 是命令式确认框（antd `modal.confirm`）：只有标题、说明与待填字段，
+   * 没有 `form.*` 命令，确认/取消必须由用户在界面上点。
+   */
+  mode: 'add' | 'edit' | 'view' | 'copy' | 'confirm';
   recordId: string | null;
   fields: UIField[];
   errors: string[];

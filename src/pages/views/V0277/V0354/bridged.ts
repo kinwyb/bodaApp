@@ -643,17 +643,17 @@ export function createBomMatrixBridge(read: () => BomMatrixBridgeContext): UIBri
      */
     read().commands.forEach((item) => {
         if (!item.onClick) return;
-        handlers[item.key] = (_params, execCtx) => {
+        handlers[item.key] = (params, execCtx) => {
             const latest = read().commands.find((cmd) => cmd.key === item.key) ?? item;
             if (latest.disabled) return `「${latest.label}」现在不可用：${NEED_ROW_REASON}`;
-            return runCommandItem(latest, execCtx);
+            return runCommandItem(latest, {...execCtx, params});
         };
     });
 
     return {
         snapshot,
         handlers,
-        approval: (actionId) => approvalForCommand(read().commands, actionId),
+        approval: (actionId, params) => approvalForCommand(read().commands, actionId, params),
         ready: () => read().isReady(),
         events: [
             {

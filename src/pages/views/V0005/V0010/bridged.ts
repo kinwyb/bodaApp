@@ -226,7 +226,7 @@ export function createDepartmentBridge(read: () => DepartmentBridgeContext): UIB
     };
 
     read().commands.forEach((item) => {
-        handlers[item.key] = async (_params, execCtx) => {
+        handlers[item.key] = async (params, execCtx) => {
             const ctx = read();
             // 命令项随状态重新生成，闭包里那份可能过期：执行时按 key 重新取
             const latest = ctx.commands.find((command) => command.key === item.key);
@@ -247,7 +247,7 @@ export function createDepartmentBridge(read: () => DepartmentBridgeContext): UIB
                 latest.onClick?.();
                 return '已进入新增态：部门编码按上级自动生成，用 form.setMany 填名称等字段后执行 save';
             }
-            return runCommandItem(latest, execCtx);
+            return runCommandItem(latest, {...execCtx, params});
         };
     });
 
@@ -282,7 +282,7 @@ export function createDepartmentBridge(read: () => DepartmentBridgeContext): UIB
             };
         },
         handlers,
-        approval: (actionId) => approvalForCommand(read().commands, actionId),
+        approval: (actionId, params) => approvalForCommand(read().commands, actionId, params),
         events: [
             {
                 id: 'action.outcome',

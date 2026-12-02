@@ -7,6 +7,8 @@
  * - 弹窗：`useUIBridgeDialog(view, { snapshot, actions, handlers }, open)` 打开时顶掉页面那层
  * - 表格的读写：`createTableBridge({ columns, readTable, keyFields })` —— 列目录、行数、排序、
  *   按行号取数据都在这一层（页面只给列定义、ref 与默认投影列）
+ * - 命令式确认框：`registerConfirmDialog()` / `withConfirmDialogBridge()` ——
+ *   让 `modal.confirm` 打开期间 `ui_observe` 返回弹窗描述（`form.mode=confirm`），而不是页面快照
  * - 回执档位：桥比对新旧快照的结构指纹自己定（结构变了 full、什么都没变 result、否则 patch）；
  *   `returns` 只是覆盖，通常只有纯读命令需要标（省掉等页面落定那一趟）
  * - 表单弹窗的读写：`createFormWriter` + `createFormWriteActions` / `createFormWriteHandlers`
@@ -30,6 +32,12 @@ export {
 export { bridgedViewPaths, isBridgedView } from './bridged';
 export { createTableBridge } from './table';
 export type { TableBridge, TableBridgeOptions, TableReadApi } from './table';
+export { registerConfirmDialog, withConfirmDialogBridge } from './confirm-dialog';
+export type {
+  ConfirmDialogDescription,
+  ConfirmDialogField,
+  ConfirmDialogHandle,
+} from './confirm-dialog';
 export {
   createFormWriteActions,
   createFormWriteHandlers,

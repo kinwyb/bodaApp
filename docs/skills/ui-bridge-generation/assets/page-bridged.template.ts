@@ -107,21 +107,22 @@ export function createXxxBridge(read: () => XxxBridgeContext): UIBridgeHost {
 
     for (const item of read().commands) {
         if (!item.onClick) continue;
-        handlers[item.key] = (_params, execCtx) => {
+        handlers[item.key] = (params, execCtx) => {
             const latest = read().commands.find((command) => command.key === item.key);
             if (!latest || latest.disabled) {
                 return `「${latest?.label ?? item.label}」当前不可用：请先满足界面上的前置条件`;
             }
-            // 纯确认命令：CommandItem 提供 execute + describeApproval 后，分身模式会走审批
-            return runCommandItem(latest, execCtx);
+            // 确认命令：CommandItem 提供 execute + describeApproval 后，分身模式会走审批
+            return runCommandItem(latest, {...execCtx, params});
         };
     }
 
     return {
         snapshot,
         handlers,
-        // 需要输入内容（删除原因、订单号）的命令不要提供 describeApproval；
+        // 单值输入（如删除原因）用 CommandItem.params 声明，并在 execute / describeApproval 共同校验；
+        // 输入后还要查询或打开表单的命令（如订单号复制）不要提供 describeApproval；
         // 有 params 会改变目标时，按 params 解析 target，不能只看当前激活行
-        approval: (actionId) => approvalForCommand(read().commands, actionId),
+        approval: (actionId, params) => approvalForCommand(read().commands, actionId, params),
     };
 }

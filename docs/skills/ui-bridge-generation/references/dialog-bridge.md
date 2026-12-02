@@ -29,7 +29,7 @@ useUIBridgeDialog(view, dialogBridge, open);
 {
   id: 'xxxEdit',
   title: ctx.title,
-  mode: ctx.mode,          // add/edit/view/copy
+  mode: ctx.mode,          // add/edit/view/copy；命令式确认框为 confirm
   recordId: ctx.recordId,
   fields: currentFields(), // id/label/type/value/options/readOnly/errors
   errors: detailErrors(),  // 不属于单个字段的表单级错误
@@ -38,6 +38,30 @@ useUIBridgeDialog(view, dialogBridge, open);
 ```
 
 字段表、JSX 与锁规则应共用业务状态。字段读取走 form 实例，不要另存一份表单值。
+
+## 命令式确认框
+
+`modal.confirm` 不受 `useUIBridgeDialog` 管理。打开时用 `registerConfirmDialog()` 登记一份描述，
+关闭时释放；否则弹窗期间 `ui_observe` 会一直返回下面的页面快照，模型看不出弹窗已经打开。
+
+```ts
+const dialog = registerConfirmDialog({
+  id: 'confirm:delete',
+  title: '确认删除？',
+  summary: '删除后不可恢复。',
+  danger: true,
+  fields: [{label: '删除原因', type: 'textarea', required: true, hint: '用户在弹窗里填写'}],
+  confirmText: '确认删除',
+  cancelText: '取消',
+});
+modal.confirm({..., afterClose: dialog.close});
+```
+
+确认框快照的 `form.mode` 是 `confirm`，`actions` 为空：原因填写与确认/取消只能由用户在界面上完成，
+不要给 `form.set` / `form.submit` / `dialog.confirm` 这类代操作命令。
+
+页面也可以把命令上下文里的 `modal` 包一层 `withConfirmDialogBridge(modal)`，让所有
+`modal.confirm` 自动获得通用描述；命令里显式调用的 `registerConfirmDialog` 会优先保留更细的字段说明。
 
 ## 批量写入
 

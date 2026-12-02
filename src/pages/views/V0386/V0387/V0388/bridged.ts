@@ -384,9 +384,9 @@ export function createDyOrderBridge(read: () => DyOrderBridgeContext): UIBridgeH
 
     leafCommands.forEach((item) => {
         if (!item.onClick) return;
-        handlers[item.key] = (_params, execCtx) => {
+        handlers[item.key] = (params, execCtx) => {
             const latest = flattenCommands(read().commands).find((command) => command.key === item.key) ?? item;
-            return runCommandItem(latest, execCtx);
+            return runCommandItem(latest, {...execCtx, params});
         };
     });
 
@@ -439,6 +439,6 @@ export function createDyOrderBridge(read: () => DyOrderBridgeContext): UIBridgeH
             };
         },
         handlers,
-        approval: (actionId) => approvalForCommand(flattenCommands(read().commands), actionId),
+        approval: (actionId, params) => approvalForCommand(flattenCommands(read().commands), actionId, params),
     };
 }

@@ -38,11 +38,13 @@
 - [ ] 业务命令来自 `CommandItem`，没有复制按钮逻辑。
 - [ ] actions 与 handlers 的 id 一一对应。
 - [ ] disabled 时有模型可读的 disabledReason。
-- [ ] 纯确认的 waitConfirm 命令提供 `execute` 与 `describeApproval`，宿主暴露 `approval(actionId, params)`。
+- [ ] 确认类 waitConfirm 命令提供 `execute(params)` 与 `describeApproval(params)`，宿主暴露 `approval(actionId, params)` 并透传参数。
 - [ ] 审批摘要来自当前真实选中行/表单；审批期间目标变化会让令牌作废。
 - [ ] 分身审批通过后直接走 `execute`，不再弹页面确认框。
-- [ ] 需要填原因/订单号的确认框和只读查询确认没有被误迁移。
+- [ ] 单值输入用 `CommandItem.params` 声明，审批卡展示原值；缺值时先报错让模型问用户。
+- [ ] 输入后还要查询/开表单的弹窗与只读查询确认没有被误迁移。
 - [ ] 未迁移的 waitConfirm 命令仍只触发确认框，回执不说“已完成”。
+- [ ] `modal.confirm` 打开时用 `registerConfirmDialog()` 登记描述、`afterClose` 释放；弹窗期间 observe 返回 `m=confirm`，不重复返回页面快照。
 - [ ] 纯读命令按需标 `returns: 'result'`，其它命令没有乱写档位。
 - [ ] handler 执行时从 getter 取最新 command/state。
 - [ ] `query.set` 等异步命令等请求真正落地，失败也放行。

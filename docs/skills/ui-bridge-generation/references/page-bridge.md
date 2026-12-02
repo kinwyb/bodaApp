@@ -191,6 +191,7 @@ actions: ctx.commands.map((item) => ({
     group: 'toolbar',
     danger: item.danger,
     waitConfirm: item.waitConfirm,
+    params: item.params,
     disabled: item.disabled,
     disabledReason: item.disabled ? '需要先选中一行：用 data.select 传 rowId' : undefined,
 }))
@@ -200,7 +201,7 @@ handler 执行时重新从 `read()` 取最新 command，不要使用创建桥时
 
 ### 确认动作：弹窗 vs 分身审批
 
-纯确认命令（只问“是否删除/发布”，不收集输入）拆成“弹窗入口 + 纯执行”：
+确认命令（纯确认，或“确认 + 单值输入”）拆成“弹窗入口 + 纯执行”：
 
 ```ts
 // command/delete.tsx
@@ -228,14 +229,34 @@ return {
 return {
     snapshot,
     handlers,
-    approval: (actionId, params) => approvalForCommand(read().commands, actionId),
+    approval: (actionId, params) => approvalForCommand(read().commands, actionId, params),
 };
 ```
 
-- `describeApproval` 必须从当前真实选中行/表单取值，不能写死，也不能让模型生成；返回 `null` 表示这次不迁移，桥继续走页面确认框。
-- 有 `params` 会改变目标时，`approval` 自己按参数解析 target，不能只看当前激活行。
-- 需要用户输入（删除原因、订单号）的确认框继续只用 `waitConfirm + onClick`，不要提供 `describeApproval`。
+- `describeApproval(params)` 的目标必须从当前真实选中行/表单取值，不能写死，也不能让模型生成；返回 `null` 表示这次不迁移，桥继续走页面确认框。
+- 有 `params` 会改变目标时，`describeApproval` 自己按参数解析 target，不能只看当前激活行。
+- 需要单值输入（如删除原因）时，用 `CommandItem.params` 声明字段；`describeApproval` 把值放进摘要/target 供用户核对，`execute` 用同一份值执行。值缺失时直接 `throw`，让模型先回对话问用户，不能生成空值审批卡。
+- 输入后还要继续查询或打开另一个表单（如 `copyOrdered`）的弹窗继续只用 `waitConfirm + onClick`，不要提供 `describeApproval`。
 - 只读查询确认（如 `report.query`）保持旧路径，用 `waitConfirm + autoFollow` 上报终态。
+
+带单值输入的审批示例（取消订单）：
+
+```ts
+return {
+    key: 'cancel',
+    waitConfirm: true,
+    params: [{name: 'reason', type: 'text', required: true, hint: '原因必须来自用户原话'}],
+    onClick: () => modal.confirm({/* 真人路径保留 TextArea */}),
+    execute: async (params) => {
+        const reason = reasonOf(params); // 空值直接 throw
+        await cancelOrders(targetsOf(), reason);
+    },
+    describeApproval: (params) => {
+        const reason = reasonOf(params); // 与 execute 同一份校验
+        return {title: '确认删除', summary: `取消订单。原因：${reason}`, danger: true, target: {删除原因: reason}};
+    },
+};
+```
 
 分身模式下，首次 `ui_act` 回 `pendingApproval`；用户允许后后端带 `confirmToken` 重发，桥校验 `rev/params/target` 未变才调 `execute`，拒绝则不执行。页面不要用 `action.outcome` 伪造审批结果。
 

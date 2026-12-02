@@ -257,10 +257,10 @@ export function createAutoPlanBridge(read: () => AutoPlanBridgeContext): UIBridg
 
     read().commands.forEach((item) => {
         if (!item.onClick) return;
-        handlers[item.key] = (_params, execCtx) => {
+        handlers[item.key] = (params, execCtx) => {
             const latest = read().commands.find((command) => command.key === item.key) ?? item;
             if (latest.disabled) return `「${latest.label}」现在不可用：${commandReason(latest) ?? '请稍后重试'}`;
-            return runCommandItem(latest, execCtx);
+            return runCommandItem(latest, {...execCtx, params});
         };
     });
 
@@ -269,7 +269,7 @@ export function createAutoPlanBridge(read: () => AutoPlanBridgeContext): UIBridg
         handlers,
         approval: (actionId, params) => {
             if (actionId !== 'schedule.delete') {
-                return approvalForCommand(read().commands, actionId);
+                return approvalForCommand(read().commands, actionId, params);
             }
             const ctx = read();
             const rowID = typeof params?.rowId === 'string' && params.rowId.trim()

@@ -321,7 +321,7 @@ export function createOrderInfoBridge(read: () => OrderInfoBridgeContext): UIBri
     };
 
     read().commands.forEach((item) => {
-        handlers[item.key] = async (_params, execCtx) => {
+        handlers[item.key] = async (params, execCtx) => {
             const ctx = read();
             const latest = ctx.commands.find((command) => command.key === item.key);
             if (!latest?.onClick) throw new Error(`命令「${item.key}」当前不可用`);
@@ -337,7 +337,7 @@ export function createOrderInfoBridge(read: () => OrderInfoBridgeContext): UIBri
                 latest.onClick?.();
                 return '已进入编辑态；选中一行后，form 段会给出该行可写字段';
             }
-            return runCommandItem(latest, execCtx);
+            return runCommandItem(latest, {...execCtx, params});
         };
     });
 
@@ -382,7 +382,7 @@ export function createOrderInfoBridge(read: () => OrderInfoBridgeContext): UIBri
             };
         },
         handlers,
-        approval: (actionId) => approvalForCommand(read().commands, actionId),
+        approval: (actionId, params) => approvalForCommand(read().commands, actionId, params),
         events: [
             {
                 id: 'action.outcome',

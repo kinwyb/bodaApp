@@ -9,7 +9,7 @@
 - `group`：`toolbar | filter | form | row`。
 - `danger`：不可逆或高影响动作。
 - `disabled/disabledReason`：禁用时写清“为什么 + 下一步该怎么做”。
-- `waitConfirm`：需要用户确认的写动作必须标。纯确认命令同时提供 `execute` + `describeApproval`；需要输入内容的弹窗只保留页面确认。
+- `waitConfirm`：需要用户确认的写动作必须标。确认命令提供 `execute` + `describeApproval`；单值输入用 `params` 声明并由审批卡展示，输入后还要查询/开表单的弹窗只保留页面确认。
 - `params`：每个参数的 name/type/required/hint 要能让模型一次填对。
 - `returns`：正常省略；纯读命令可显式 `result` 省掉等待和 diff。
 
@@ -29,11 +29,14 @@
 
 ### 分身审批（新路径）
 
-纯确认命令（不收集输入）额外提供：
+确认命令（含“确认 + 单值输入”）额外提供：
 
-- `CommandItem.execute()`：纯执行，失败 throw 可读原因；
-- `CommandItem.describeApproval()`：从当前真实选中行/表单合成 `{title, summary, danger, target}`；
+- `CommandItem.params`：需要用户给值的字段，例如取消订单的 `reason`；
+- `CommandItem.execute(params)`：纯执行，失败 throw 可读原因；
+- `CommandItem.describeApproval(params)`：从当前真实选中行/表单合成 `{title, summary, danger, target}`，并把用户给的值展示出来；
 - `UIBridgeHost.approval(actionId, params)`：按动作与参数返回上面的描述。
+
+参数缺失时 `describeApproval` 直接抛“先向用户确认原因”这类错误，让模型回对话问用户；不要生成一张缺值的审批卡。
 
 分身模式下，桥不再调 `onClick`，而是回 `pendingApproval`；后端发 approval 并阻塞本轮。用户允许后带 `confirmToken` 重发，桥校验 `rev/params/target` 未变才调 `execute`；拒绝则回“用户拒绝，未做任何修改”。
 
@@ -42,7 +45,8 @@
 ### 怎么选
 
 - 纯确认（删除、发布、恢复）：迁移到分身审批。
-- 需要填原因、订单号等输入：保留页面确认框，不要提供 `describeApproval`。
+- 确认 + 单值输入（如取消原因）：迁移到分身审批，输入做成必填 `params`，审批卡展示原值。
+- 输入后还要查询/打开表单（如订单号复制）：保留页面确认框，不要提供 `describeApproval`。
 - 只读查询确认（如 `report.query`）：保留旧路径，用 `waitConfirm + autoFollow`。
 
 ## 页面事件

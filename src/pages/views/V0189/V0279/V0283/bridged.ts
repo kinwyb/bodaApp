@@ -106,19 +106,19 @@ export function createYupaiCancelledBridge(read: () => YupaiCancelledBridgeConte
     const handlers: Record<string, UIBridgeHandler> = {...tableBridge.handlers};
     read().commands.forEach((item) => {
         if (!item.onClick) return;
-        handlers[item.key] = (_params, execCtx) => {
+        handlers[item.key] = (params, execCtx) => {
             const latest = read().commands.find((cmd) => cmd.key === item.key) ?? item;
             if (latest.disabled) {
                 return `「${latest.label}」现在不可用：请先选中记录`;
             }
-            return runCommandItem(latest, execCtx);
+            return runCommandItem(latest, {...execCtx, params});
         };
     });
 
     return {
         snapshot,
         handlers,
-        approval: (actionId) => approvalForCommand(read().commands, actionId),
+        approval: (actionId, params) => approvalForCommand(read().commands, actionId, params),
         events: [
             {
                 id: 'selection.change',

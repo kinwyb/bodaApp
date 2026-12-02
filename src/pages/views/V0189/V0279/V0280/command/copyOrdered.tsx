@@ -1,7 +1,7 @@
 import {CopyOutlined} from '@ant-design/icons';
 import {Input} from 'antd';
 import {ApiError, type YupaiOrder} from '@/api';
-import {emitActiveUIEvent} from '@/pages/agent/ui-bridge';
+import {emitActiveUIEvent, registerConfirmDialog} from '@/pages/agent/ui-bridge';
 import {yupaiService} from '@/services/yupai';
 import type {YupaiOrderCommandFactory} from './types';
 
@@ -39,6 +39,19 @@ export const copyOrderedCommand: YupaiOrderCommandFactory = ({message, modal, op
          * 正在关闭的旧弹窗互相计数，容易把 body 的 overflow 留在错误的状态上。
          */
         let pending: YupaiOrder | null = null;
+        const dialog = registerConfirmDialog({
+            id: 'confirm:copyOrdered',
+            title: t("已下订单复制"),
+            summary: '输入已下订单号并查询；查到后打开复制表单，订单号本身不会复制。',
+            confirmText: t("查询"),
+            cancelText: t("取消"),
+            fields: [{
+                label: '订单号',
+                type: 'text',
+                required: true,
+                hint: '用户输入；查询通过后才会打开复制表单，agent 不能代填或代点查询',
+            }],
+        });
         modal.confirm({
             title: t("已下订单复制"),
             icon: <CopyOutlined/>,
@@ -63,6 +76,7 @@ export const copyOrderedCommand: YupaiOrderCommandFactory = ({message, modal, op
                 });
             },
             afterClose: () => {
+                dialog.close();
                 const target = pending;
                 pending = null;
                 if (target) {
