@@ -1,4 +1,51 @@
 /**
+ * 把剩余宽度补给指定的中间列。
+ *
+ * @visactor/vtable 的 autoFillWidth 只把富余宽度交给「自适应列里的最后一列」。
+ * 标了 `fillRemaining` 的列可能在中间，这里在它补白完成后按「可用宽度 - 其他列宽度」
+ * 重设这一列，让任意位置的列都能吃掉空白。其他列（含 maxWidth 顶住的列）保持原样。
+ *
+ * @param table     表格实例
+ * @param field     目标列的数据字段名
+ * @returns 是否真的改过列宽
+ */
+export function fillRemainingWidth(
+  table: {
+    colCount: number;
+    columnHeaderLevelCount: number;
+    tableNoFrameWidth: number;
+    getBodyColumnDefine: (col: number, row: number) => { field?: unknown } | undefined;
+    getColWidth: (col: number) => number;
+    getMinColWidth?: (col: number) => number;
+    setColWidth: (col: number, width: number) => void;
+  },
+  field: string,
+): boolean {
+  if (!field || !(table.tableNoFrameWidth > 0)) return false;
+  // 从 body 第一行找列号：额外的行号 / 勾选 / 展开列没有 field，自然会被跳过
+  const bodyRow = table.columnHeaderLevelCount;
+  let targetCol = -1;
+  for (let col = 0; col < table.colCount; col += 1) {
+    const define = table.getBodyColumnDefine(col, bodyRow);
+    if (define && String(define.field ?? '') === field) {
+      targetCol = col;
+      break;
+    }
+  }
+  if (targetCol < 0) return false;
+
+  let otherWidth = 0;
+  for (let col = 0; col < table.colCount; col += 1) {
+    if (col !== targetCol) otherWidth += table.getColWidth(col);
+  }
+  const min = table.getMinColWidth?.(targetCol) || FALLBACK_MIN_COL_WIDTH;
+  const width = Math.max(min, Math.round(table.tableNoFrameWidth - otherWidth));
+  if (width <= 0 || width === table.getColWidth(targetCol)) return false;
+  table.setColWidth(targetCol, width);
+  return true;
+}
+
+/**
  * autoFillWidth 的「额外列」补偿。
  *
  * @visactor/vtable 的 `autoFillWidth` 只做了「补白」这一半：列宽总和不足容器时按比例拉宽，

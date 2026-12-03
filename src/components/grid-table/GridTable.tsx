@@ -34,7 +34,7 @@ import type {
 } from './editing';
 import { resolveAutoEditor } from './editors/register';
 import type { GridTableExportCsvOptions, GridTableExportExcelOptions } from './export';
-import { fitColumnsToContainer } from './fillWidth';
+import { fillRemainingWidth, fitColumnsToContainer } from './fillWidth';
 import { prepareBottomFrozen, scheduleBottomFrozen } from './frozen';
 import {
   buildExpandColumn,
@@ -894,6 +894,24 @@ export const GridTable = React.forwardRef<GridTableApi, GridTableProps>(({
     // 引用恒定（内部现读 ref），放进来只是为了让 lint 满意；它变化不会真的重建列配置
     isEditableCell,
   ]);
+
+  /** 标了 fillRemaining 的业务列字段名：按列顺序取第一列，组列递归往下找 */
+  const fillRemainingField = useMemo(() => {
+    const find = (cols: ColumnsDefine): string => {
+      for (const col of cols) {
+        const grouped = col as { columns?: ColumnsDefine };
+        if (grouped.columns) {
+          const nested = find(grouped.columns);
+          if (nested) return nested;
+          continue;
+        }
+        const cell = col as { field?: string; fillRemaining?: boolean };
+        if (cell.fillRemaining && cell.field) return cell.field;
+      }
+      return '';
+    };
+    return find(finalColumns);
+  }, [finalColumns]);
 
   /**
    * 数据形状：排序 +（可选）分组，**不含**统计行。
@@ -1883,25 +1901,34 @@ export const GridTable = React.forwardRef<GridTableApi, GridTableProps>(({
    * 容器尺寸变化（弹窗缩放、拖分隔条）。用户手动拖过列宽就不再插手，
    * 否则「拖宽一点又被收回去」比滚动条更让人抓狂。
    */
+  // 手动拖过列宽后不再自动补：这个标记要跨越 rows 变化，否则每次编辑行都会把用户的拖动撤回
+  const userResizedRef = useRef(false);
+  useEffect(() => {
+    userResizedRef.current = false;
+  }, [finalColumns, autoFillWidth, fillRemainingField]);
+
   useEffect(() => {
     const table = tableRef.current;
     const container = containerRef.current;
     if (!table || !container) return undefined;
-    // autoFillWidth 只对 standard 有意义（见 props 上 widthMode 的说明）
-    if (!autoFillWidth || widthMode !== 'standard') return undefined;
+    // 两者都只对 standard 有意义（见 props 上 widthMode 的说明）
+    if (widthMode !== 'standard' || (!autoFillWidth && !fillRemainingField)) return undefined;
 
-    let userResized = false;
     const fit = () => {
       const current = tableRef.current;
       const host = containerRef.current;
-      if (userResized || !current || !host) return;
+      if (userResizedRef.current || !current || !host) return;
       // 行号列由 @visactor/vtable 插在 columns 之外的最前面；展开列插在 columns 头部，
       // 两者都不跟业务列一起缩放
-      fitColumnsToContainer(
-        current,
-        (current.leftRowSeriesNumberCount ?? 0) + (checkboxSelection ? 1 : 0) + (hasExpandable ? 1 : 0),
-        host.clientWidth,
-      );
+      if (autoFillWidth) {
+        fitColumnsToContainer(
+          current,
+          (current.leftRowSeriesNumberCount ?? 0) + (checkboxSelection ? 1 : 0) + (hasExpandable ? 1 : 0),
+          host.clientWidth,
+        );
+      }
+      // VTable 自己只补最后一列，这里把富余宽度再转交给标了 fillRemaining 的中间列
+      fillRemainingWidth(current, fillRemainingField);
     };
 
     const raf = requestAnimationFrame(fit);
@@ -1910,7 +1937,7 @@ export const GridTable = React.forwardRef<GridTableApi, GridTableProps>(({
     observer.observe(container);
     // 用户手动拖过列宽就退出：那条语义归用户
     const onResizeColumnEnd = () => {
-      userResized = true;
+      userResizedRef.current = true;
     };
     table.on('resize_column_end', onResizeColumnEnd);
     return () => {
@@ -1918,7 +1945,17 @@ export const GridTable = React.forwardRef<GridTableApi, GridTableProps>(({
       observer.disconnect();
       table.off('resize_column_end', onResizeColumnEnd);
     };
-  }, [autoFillWidth, widthMode, finalColumns, hasExpandable, rowNumber, checkboxSelection]);
+  }, [
+    autoFillWidth,
+    widthMode,
+    finalColumns,
+    fillRemainingField,
+    hasExpandable,
+    rowNumber,
+    checkboxSelection,
+    // 换数据后 VTable 会重新算列宽，补宽要跟着再来一次
+    rows,
+  ]);
 
   /**
    * 统一导出入口，转发给插件挂在 ListTable 实例上的 exportToExcel / exportToCsv。

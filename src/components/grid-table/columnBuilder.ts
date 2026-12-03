@@ -69,6 +69,18 @@ export type AppColumnCommonDef = {
   minWidth?: number | string;
   maxWidth?: number | string;
   /**
+   * 剩余宽度吸收列：配合 `autoFillWidth`，让**任意位置**的这一列吃掉表格多出来的宽度，
+   * 其他列仍按各自的 `width` / `maxWidth` 排布。整表只应有一列标 true。
+   *
+   * 为什么需要它：@visactor/vtable 只把剩余宽度给「自适应列里的最后一列」，中间的
+   * 可伸缩列一分钱拿不到。想在中间留一列自由伸缩（如尺寸规格的「备注」），就标这里。
+   * 目标列不要再写 `maxWidth`（写了就会被卡住，剩余宽度留白）。
+   *
+   * 对标题组无效；用户手动拖过列宽后不再自动补。
+   * @default false
+   */
+  fillRemaining?: boolean;
+  /**
    * 表头对齐：`left` / `center` / `right`。不传就用主题默认（**居中**，见 ./theme.ts 的
    * headerStyle.textAlign），所以只有要「靠左 / 靠右」时才需要写。
    *
@@ -210,6 +222,7 @@ const APP_COLUMN_KEYS: ReadonlySet<string> = new Set([
   'width',
   'minWidth',
   'maxWidth',
+  'fillRemaining',
   'headerAlign',
   'fieldFormat',
   'style',
@@ -285,6 +298,8 @@ export function buildColumns(
       // 0 也是有效值（明确要求最小 0），所以只跳过 undefined
       ...(def.minWidth !== undefined ? { minWidth: def.minWidth } : {}),
       ...(def.maxWidth !== undefined ? { maxWidth: def.maxWidth } : {}),
+      // 标记由 GridTable 读取（vtable 不认这个键），用于把剩余宽度补给中间列
+      ...(def.fillRemaining ? { fillRemaining: true } : {}),
       // 表头对齐只写进 headerStyle：style 是**单元格**的样式，写那里不会影响标题行
       ...(def.headerAlign ? { headerStyle: { textAlign: def.headerAlign } } : {}),
       ...(def.sortable ? { sort: true } : {}),
