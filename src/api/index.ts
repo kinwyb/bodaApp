@@ -80,6 +80,15 @@ export type {
     ProductionMonitorQueryRes,
 } from './schemas/mis/productionMonitorQuery';
 export {dyOrderApi} from './modules/produce/dyOrder';
+export {knitProcessApi} from './modules/plm/knitProcess';
+export type {
+    KnitProcessQuery,
+    KnitProcessPaging,
+    KnitProcessListResult,
+    KnitProcess,
+    KnitProcessMaterial,
+    KnitProcessSizeSpec,
+} from './modules/plm/knitProcess';
 export {dyDictApi, dyOrderAuxApi, dyOrderFlowApi, dyQuotationApi, notifyApi} from './modules/produce/dyOrderFlow';
 export type {DyQuotationTask} from './modules/produce/dyOrderFlow';
 export type {

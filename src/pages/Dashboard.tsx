@@ -48,6 +48,20 @@ const Dashboard: React.FC = () => {
                         </Card>
                     </Col>
                     <Col xs={24} sm={12} lg={6}>
+                        <Card
+                            hoverable
+                            style={{cursor: 'pointer'}}
+                            onClick={() => openView('V0386_V0389_V0390')}
+                        >
+                            <Statistic
+                                title={t('织造工艺')}
+                                value={0}
+                                prefix={<FileTextOutlined/>}
+                                styles={{content: {color: '#722ed1'}}}
+                            />
+                        </Card>
+                    </Col>
+                    <Col xs={24} sm={12} lg={6}>
                         <Card>
                             <Statistic
                                 title={t('增长率')}
