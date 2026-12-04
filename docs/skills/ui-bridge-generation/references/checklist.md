@@ -13,12 +13,6 @@
 - [ ] 快照只给目录，不塞整表数据行。
 - [ ] 单表也在 `tables[]` 中；多表 name 唯一。
 - [ ] 页面级查询在 `query`，表内筛选留给 `filterType`。
-- [ ] 页面**没有**独立查询表单（只有筛选面板）时，桥里没有 `query` / `query.set` —— 全部交给 `filterType`。
-- [ ] `applyQuery` 除了 `setQuery`，还回写了查询控件（`form.setFieldsValue`）或控件直接受控在 state 上。
-- [ ] 日期 / 数值区间拆成**起止两个参数**（`type: 'date'` 或 `'number'`），没有压成单值；
-      `hint` 写清格式、「含当天」与「清空传空串」。
-- [ ] 页面侧区间两端都读写（`FilterModel` 的 `min` / `max`），写回只填有值的一端。
-- [ ] `query.set` 的合并语义（只改传入项 / 整份替换）在 label 或 guide 里说清；起晚于止会被回绝。
 - [ ] 异步标签页/折叠区正确表达 `visible` 与 `readable`。
 - [ ] 分组统计行、服务端分页总数、当前页行数没有被混淆。
 - [ ] 没有为了列表首屏接口阻塞 `ready()`。
@@ -31,26 +25,25 @@
 - [ ] 关键字段有 `columnHints`。
 - [ ] 依赖选中态的业务按钮配置了 `waitSelected` 或等价等待。
 - [ ] enum 过滤依赖 `.filter.options`，不把候选值塞进快照。
-- [ ] `date` / `number` 列的 `filterType` 与快照 `filters` 的「起~止」写法一致，页面没有另做一次单值转换。
 
 ## 命令
 
 - [ ] 业务命令来自 `CommandItem`，没有复制按钮逻辑。
 - [ ] actions 与 handlers 的 id 一一对应。
 - [ ] disabled 时有模型可读的 disabledReason。
-- [ ] 确认类 waitConfirm 命令提供 `execute(params)` 与 `describeApproval(params)`，宿主暴露 `approval(actionId, params)` 并透传参数。
+- [ ] 纯确认的 waitConfirm 命令提供 `execute` 与 `describeApproval`，宿主暴露 `approval(actionId, params)`。
 - [ ] 审批摘要来自当前真实选中行/表单；审批期间目标变化会让令牌作废。
 - [ ] 分身审批通过后直接走 `execute`，不再弹页面确认框。
-- [ ] 单值输入用 `CommandItem.params` 声明，审批卡展示原值；缺值时先报错让模型问用户。
-- [ ] 输入后还要查询/开表单的弹窗与只读查询确认没有被误迁移。
+- [ ] 需要填原因/订单号的确认框和只读查询确认没有被误迁移。
 - [ ] 未迁移的 waitConfirm 命令仍只触发确认框，回执不说“已完成”。
-- [ ] `modal.confirm` 打开时用 `registerConfirmDialog()` 登记描述、`afterClose` 释放；弹窗期间 observe 返回 `m=confirm`，不重复返回页面快照。
 - [ ] 纯读命令按需标 `returns: 'result'`，其它命令没有乱写档位。
 - [ ] handler 执行时从 getter 取最新 command/state。
 - [ ] `query.set` 等异步命令等请求真正落地，失败也放行。
 
 ## 弹窗
 
+- [ ] 普通表单弹窗优先用 `createDialogFormBridge`，表格/明细弹窗优先用 `createDialogRowsBridge`；只有交互不匹配才手写。
+- [ ] 手写 / 通用弹窗桥都正确标注 read/action：写字段、提交、明细写入是 `action`，纯读才是 `read`。
 - [ ] 弹窗桥是独立的 `*Bridge.ts`，没有误命名成 `bridged.ts`。
 - [ ] 仅在 `open=true` 时 `useUIBridgeDialog`。
 - [ ] 字段表、取值、锁、错误都来自弹窗真实状态。

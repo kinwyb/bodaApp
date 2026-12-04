@@ -12,6 +12,44 @@
 
 关闭后自动回到页面层。页面桥不要转述弹窗字段或提交逻辑。
 
+## 优先用通用弹窗桥
+
+全局 `@/pages/agent/ui-bridge` 已提供两类工厂，页面私有目录不要再抄一份公共壳子：
+
+| 弹窗形态 | 工厂 | 页面只提供 |
+| --- | --- | --- |
+| 一个普通表单（字段 + 保存 / 取消） | `createDialogFormBridge` | `fields()`、`values()`、`write()`、`submit()`、`close()`、可选锁 / 错误 |
+| 表格或明细行（整表编辑） | `createDialogRowsBridge` | `columns`、`getRows()`、`setRows()`、`submit()`、`close()`、可选额外命令 |
+
+两者都会生成标准的 `form.setMany / form.set / form.submit / form.cancel`（rows 工厂是
+`items.get / items.set / items.update`）与快照、回执。
+
+```ts
+const bridge = useMemo(
+    () => createDialogFormBridge(() => ({
+        id: 'planDate',
+        title: '研发计划交期',
+        fields: () => [{id: 'date', label: '计划交期', type: 'date', required: true}],
+        values: () => ({date}),
+        write: (patch) => setDate(toDayjs(patch.date) ?? null),
+        submit,
+        close: onClose,
+    })),
+    [date, submit, onClose],
+);
+useUIBridgeDialog(view, bridge, open);
+```
+
+**read / action 口径**：普通弹窗基本都是写操作。`form.set*`、`form.submit`、`items.set/update` 必须标
+`effect: 'action'`，让分身 read 模式禁用；只有 `items.get`、`*.row`、`*.page` 这类纯读标 `effect: 'read'`。
+
+只有以下情况才手写 `UIDialogHost`：
+
+- 文件上传（浏览器文件不能由桥注入）；
+- 穿梭框 / 树选择这类复合控件；
+- 表格里每行有独立按钮（创建、通知、删除），需要行级命令；
+- 弹窗有自己的异步查询前置，且通用 `fields + submit` 表达不了。
+
 ## 文件与注册
 
 弹窗桥放在 `models/xxxEditBridge.ts`，不要命名为 `bridged.ts`，否则会被页面接入标记的 glob 误认为页面。
@@ -29,7 +67,7 @@ useUIBridgeDialog(view, dialogBridge, open);
 {
   id: 'xxxEdit',
   title: ctx.title,
-  mode: ctx.mode,          // add/edit/view/copy；命令式确认框为 confirm
+  mode: ctx.mode,          // add/edit/view/copy
   recordId: ctx.recordId,
   fields: currentFields(), // id/label/type/value/options/readOnly/errors
   errors: detailErrors(),  // 不属于单个字段的表单级错误
@@ -38,30 +76,6 @@ useUIBridgeDialog(view, dialogBridge, open);
 ```
 
 字段表、JSX 与锁规则应共用业务状态。字段读取走 form 实例，不要另存一份表单值。
-
-## 命令式确认框
-
-`modal.confirm` 不受 `useUIBridgeDialog` 管理。打开时用 `registerConfirmDialog()` 登记一份描述，
-关闭时释放；否则弹窗期间 `ui_observe` 会一直返回下面的页面快照，模型看不出弹窗已经打开。
-
-```ts
-const dialog = registerConfirmDialog({
-  id: 'confirm:delete',
-  title: '确认删除？',
-  summary: '删除后不可恢复。',
-  danger: true,
-  fields: [{label: '删除原因', type: 'textarea', required: true, hint: '用户在弹窗里填写'}],
-  confirmText: '确认删除',
-  cancelText: '取消',
-});
-modal.confirm({..., afterClose: dialog.close});
-```
-
-确认框快照的 `form.mode` 是 `confirm`，`actions` 为空：原因填写与确认/取消只能由用户在界面上完成，
-不要给 `form.set` / `form.submit` / `dialog.confirm` 这类代操作命令。
-
-页面也可以把命令上下文里的 `modal` 包一层 `withConfirmDialogBridge(modal)`，让所有
-`modal.confirm` 自动获得通用描述；命令里显式调用的 `registerConfirmDialog` 会优先保留更细的字段说明。
 
 ## 批量写入
 
