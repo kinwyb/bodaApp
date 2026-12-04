@@ -95,6 +95,7 @@
 - 表格列：列定义只维护在 `columns.ts`；`GridTable` 会自动 `buildColumns`，不要再包一层。
 - 命令动作：`CommandItem` 是唯一来源；桥的 `actions` 从页面命令派生，不要另写一份。
 - 接口错误：用 `ErrorMessage` / `ApiError`，不要在每个页面自己拼 `error.response?.data?.message`。
+- i18n 通用词：`新增` / `查询` / `编辑` / `删除` / `保存` / `取消` / `刷新` / `确认` / `关闭`，以及 `状态` / `日期` / `创建人` / `备注` 这类通用字段，只放 `src/i18n/locales/*/common.ts`。页面 locale 文件只保留本页特有文案，不要再覆盖 common 已有的 key。
 
 ## 3. 分层与目录
 
