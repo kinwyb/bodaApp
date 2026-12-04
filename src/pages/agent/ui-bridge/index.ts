@@ -13,6 +13,8 @@
  *   `returns` 只是覆盖，通常只有纯读命令需要标（省掉等页面落定那一趟）
  * - 表单弹窗的读写：`createFormWriter` + `createFormWriteActions` / `createFormWriteHandlers`
  *   （批量字段、锁判断、类型转换、回执都在这一层，弹窗只给字段表与锁规则）
+ * - 通用弹窗：普通表单用 `createDialogFormBridge`，表格/明细用 `createDialogRowsBridge`；
+ *   页面只给字段或行列目录、取值写入与提交语义，只有特殊交互才手写 `UIDialogHost`
  * - 传输层装配：`transport.onUIRequest(createUIRequestHandler())`
  * - 协议结构：见 ../protocol/ui.ts
  */
@@ -56,6 +58,14 @@ export type {
   FormWriterOptions,
   SequencedFieldSpec,
 } from './form';
+export { createDialogFormBridge } from './dialog-form';
+export type {
+  DialogFormBridgeContext,
+  DialogFormField,
+  DialogFormOutcome,
+} from './dialog-form';
+export { createDialogRowsBridge } from './dialog-rows';
+export type { DialogRowsBridgeContext } from './dialog-rows';
 export type {
   UIActionApprovalDraft,
   UIEventDefinition,
