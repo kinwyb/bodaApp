@@ -6,6 +6,8 @@ import type {KnitProcessDetailContext, KnitProcessDetailFactory} from './types';
 
 const t = createPageTranslator('V0386_V0389_V0390');
 
+const editPowerID = '7E03853D-B35B-4563-AC7B-D51D511C765D' //编辑权限
+
 /**
  * 编辑 / 保存共用一个按钮：默认只读，点一下进入编辑态并放开表单与明细表；
  * 再点一下提交，保存成功才退回只读。校验失败时留在编辑态，用户改完接着存。
@@ -16,6 +18,7 @@ const editCommand: KnitProcessDetailFactory = ({editing, setEditing, save, messa
     icon: editing ? <SaveOutlined/> : <EditOutlined/>,
     type: 'primary',
     dividerBefore: true,
+    menuCode: editPowerID,
     onClick: () => {
         if (!editing) {
             setEditing(true);
@@ -47,6 +50,7 @@ const copyCommand: KnitProcessDetailFactory = ({openCopy}) => ({
     label: t('复制工艺'),
     icon: <CopyOutlined/>,
     dividerBefore: true,
+    menuCode: editPowerID,
     onClick: openCopy,
 });
 

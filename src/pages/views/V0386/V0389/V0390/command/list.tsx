@@ -8,6 +8,10 @@ import type {KnitProcessListContext, KnitProcessListFactory} from './types';
 
 const t = createPageTranslator('V0386_V0389_V0390');
 
+const deletePowerID = 'E498E3D0-6AFB-4C21-8F23-AA58A6786A33' //删除权限ID
+const syncPowerID = '0E23406F-F87B-4A91-B731-F4C0AA85BABD' //同步权限ID
+const enablePowerID = '4608794F-34D4-4E33-894C-512DB5A4A58C' //启用停用权限ID
+
 /** 同步工艺：把勾选的工艺推到生产（旧站「同步工艺」，body 是 ID 数组） */
 export const syncCommand: KnitProcessListFactory = ({getSelectedRows, message, reload}) => {
     const execute = async () => {
@@ -28,6 +32,7 @@ export const syncCommand: KnitProcessListFactory = ({getSelectedRows, message, r
         label: t('同步工艺'),
         icon: <SyncOutlined/>,
         disabled: getSelectedRows().length === 0,
+        menuCode: syncPowerID,
         onClick: () => void execute().catch(() => {
         }),
         execute,
@@ -57,6 +62,7 @@ export const deleteCommand: KnitProcessListFactory = ({getSelectedRows, message,
         disabled: getSelectedRows().length === 0,
         dividerBefore: true,
         waitConfirm: true,
+        menuCode: deletePowerID,
         onClick: () => {
             const count = getSelectedRows().length;
             if (count === 0) {
@@ -110,17 +116,20 @@ export const enableCommand: KnitProcessListFactory = ({getSelectedRows, setEnabl
         danger: true,
         disabled: getSelectedRows().length === 0,
         dividerBefore: true,
+        menuCode: enablePowerID,
         children: [
             {
                 key: 'enable.on',
                 label: t('启用'),
                 icon: <CheckCircleOutlined/>,
+                menuCode: enablePowerID,
                 onClick: () => run(1),
             },
             {
                 key: 'enable.off',
                 label: t('停用'),
                 icon: <StopOutlined/>,
+                menuCode: enablePowerID,
                 onClick: () => run(0),
             },
         ],
