@@ -138,6 +138,7 @@ export const completeCostCommand: SewProcessWorkListFactory = (context) => {
                 icon: <UndoOutlined/>,
                 onClick: () => void uncomplete().catch(() => {
                 }),
+                execute: uncomplete,
             },
         ],
         onClick: () => void complete().catch(() => {
@@ -188,6 +189,7 @@ export const copyCodeCommand: SewProcessWorkListFactory = ({activeRow, copyCode,
         }
         void copyCode();
     },
+    execute: copyCode,
 });
 
 /** 删除：光标停在「先选中再删」，与旧站一致 */
@@ -210,6 +212,7 @@ export const deleteCommand: SewProcessWorkListFactory = ({activeRow, message, mo
         label: t('删除'),
         icon: <DeleteOutlined/>,
         danger: true,
+        waitConfirm: true,
         dividerBefore: true,
         disabled: !activeRow,
         onClick: () => {
@@ -228,6 +231,20 @@ export const deleteCommand: SewProcessWorkListFactory = ({activeRow, message, mo
             });
         },
         execute,
+        describeApproval: () => {
+            if (!activeRow) return null;
+            const id = rowIDOf(activeRow);
+            return {
+                title: t('删除缝制工序'),
+                summary: `删除缝制工序 ${id}，删除后不可恢复。`,
+                danger: true,
+                target: {
+                    SewProcessWorkID: id,
+                    StyleCode: toStringOrEmpty(activeRow.StyleCode),
+                    SewProcessWorkName: toStringOrEmpty(activeRow.SewProcessWorkName),
+                },
+            };
+        },
     };
 };
 

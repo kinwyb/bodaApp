@@ -27,6 +27,15 @@ const editCommand: SewProcessDetailFactory = ({editing, setEditing, save, messag
                 void message.error(String(error));
             });
     },
+    execute: async () => {
+        if (!editing) {
+            setEditing(true);
+            return '已进入编辑态；改完后再次执行 edit 保存';
+        }
+        await save();
+        setEditing(false);
+        return '已保存';
+    },
 });
 
 /** 取消编辑：只在编辑态出现；丢弃本地改动，不调保存接口 */

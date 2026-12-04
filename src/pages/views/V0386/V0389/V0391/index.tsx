@@ -8,10 +8,12 @@ import {ErrorMessage} from '@/api/request';
 import {FilterTable, type FilterTableApi} from '@/components/grid-table';
 import {PageBreadcrumb} from '@/components/PageBreadcrumb';
 import {usePageI18n} from '@/i18n/context';
+import {useUIBridgeHost} from '@/pages/agent/ui-bridge';
 import type {ViewPageProps} from '@/pages/types';
 import {useReloadOnTabActivate} from '@/store/tab-active-context';
 import {useTabs} from '@/store/tabs';
 import {toStringOrEmpty} from '@/utils';
+import {createSewProcessBridge, type SewProcessBridgeContext} from './bridged';
 import type {SearchValues, SewProcessViewParams} from './types';
 import {toQuery} from './types';
 import {buildSewProcessColumns} from './columns';
@@ -40,13 +42,22 @@ const SewProcessListPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const [pageSize, setPageSize] = useState(100);
     const [total, setTotal] = useState(0);
     const [query, setQuery] = useState<SewProcessQuery>(() => toQuery({range: initialRange}));
+    /** applyQuery 直接等这次请求落地；useEffect 跳过同一次状态变化，避免重复请求 */
+    const skipNextLoadRef = useRef<{query: SewProcessQuery; page: number; pageSize: number} | null>(null);
 
     const columns = useMemo(() => buildSewProcessColumns(t), [t]);
 
-    const loadData = useCallback(async () => {
+    const loadData = useCallback(async (override?: {
+        query?: SewProcessQuery;
+        page?: number;
+        pageSize?: number;
+    }) => {
+        const currentQuery = override?.query ?? query;
+        const currentPage = override?.page ?? page;
+        const currentPageSize = override?.pageSize ?? pageSize;
         setLoading(true);
         try {
-            const res = await sewProcessApi.list(query, {page, pageSize});
+            const res = await sewProcessApi.list(currentQuery, {page: currentPage, pageSize: currentPageSize});
             setRows(res.data ?? []);
             setTotal(res.page?.total ?? res.data?.length ?? 0);
             tableRef.current?.clearSelection();
@@ -58,8 +69,13 @@ const SewProcessListPage: React.FC<ViewPageProps> = ({view, trail}) => {
     }, [message, query, page, pageSize, t]);
 
     useEffect(() => {
+        const skip = skipNextLoadRef.current;
+        if (skip && skip.query === query && skip.page === page && skip.pageSize === pageSize) {
+            skipNextLoadRef.current = null;
+            return;
+        }
         void loadData();
-    }, [loadData]);
+    }, [loadData, page, pageSize, query]);
 
     /** 数据进表后按内容量一遍列宽（VTable 只会撑宽不会收缩，和 V0390 同样处理） */
     useEffect(() => {
@@ -69,9 +85,11 @@ const SewProcessListPage: React.FC<ViewPageProps> = ({view, trail}) => {
     useReloadOnTabActivate(loadData);
 
     const applyQuery = useCallback(async (next: SewProcessQuery) => {
+        skipNextLoadRef.current = {query: next, page: 1, pageSize};
         setQuery(next);
         setPage(1);
-    }, []);
+        await loadData({query: next, page: 1, pageSize});
+    }, [loadData, pageSize]);
 
     const openDetail = useCallback((row: SewProcess) => {
         const processID = String(row.SewProcessID ?? '');
@@ -89,6 +107,20 @@ const SewProcessListPage: React.FC<ViewPageProps> = ({view, trail}) => {
             {title: `${params.styleCode || processID} ${t('缝制工艺')}`, tabKey: processID},
         );
     }, [message, openView, t, view]);
+
+    const bridgeContext = useMemo<SewProcessBridgeContext>(
+        () => ({
+            view,
+            query,
+            columns,
+            readTable: () => tableRef.current,
+            applyQuery,
+            openDetail,
+        }),
+        [view, query, columns, applyQuery, openDetail],
+    );
+    const bridge = useMemo(() => createSewProcessBridge(() => bridgeContext), [bridgeContext]);
+    useUIBridgeHost(view, bridge);
 
     return (
         <div className="page-container page-fill">

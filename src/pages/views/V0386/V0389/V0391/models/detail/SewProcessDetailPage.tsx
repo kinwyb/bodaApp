@@ -5,6 +5,7 @@ import {CommandBar} from '@/components/CommandBar';
 import {PageBreadcrumb} from '@/components/PageBreadcrumb';
 import type {GridTableApi} from '@/components/grid-table';
 import {usePageI18n} from '@/i18n/context';
+import {useUIBridgeHost} from '@/pages/agent/ui-bridge';
 import {resolveViewPath} from '@/pages/registry';
 import type {ViewPageProps} from '@/pages/types';
 import {useReloadOnTabActivate} from '@/store/tab-active-context';
@@ -14,6 +15,10 @@ import type {SewProcessDetailContext} from '../../command/types';
 import type {SewProcessFormApi, SewProcessViewParams} from '../../types';
 import {CopyProcessModal} from '../dialogs/CopyProcessModal';
 import {SewProcessForm} from './SewProcessForm';
+import {
+    createSewProcessDetailBridge,
+    type SewProcessDetailBridgeContext,
+} from './detailBridge';
 import {useSewProcessDetail} from './useSewProcessDetail';
 
 /**
@@ -87,6 +92,21 @@ export const SewProcessDetailPage: React.FC<ViewPageProps> = ({view, trail, para
     );
     const commands = useSewProcessDetailCommands(commandContext);
 
+    const bridgeContext = useMemo<SewProcessDetailBridgeContext>(
+        () => ({
+            view,
+            title: styleCode || processID,
+            detail: data.detail,
+            error: data.error,
+            editing,
+            commands,
+            form: () => formRef.current,
+        }),
+        [view, styleCode, processID, data.detail, data.error, editing, commands],
+    );
+    const bridge = useMemo(() => createSewProcessDetailBridge(() => bridgeContext), [bridgeContext]);
+    useUIBridgeHost(view, bridge);
+
     const breadcrumb = useMemo(
         () => [...(trail ?? []), {view, name: `${t('缝制工艺详情')} ${styleCode || processID}`}],
         [trail, view, styleCode, processID, t],
@@ -109,20 +129,21 @@ export const SewProcessDetailPage: React.FC<ViewPageProps> = ({view, trail, para
                                 view={view}
                                 detail={data.detail}
                                 editing={editing}
-                                onSaved={() => void data.reload()}
                             />
                         )
                         : null}
                 </Spin>
             </div>
             <CopyProcessModal
+                view={view}
                 open={copyOpen}
                 styleCode={styleCode || String(data.detail?.StyleCode ?? '')}
                 currentID={processID}
                 onClose={() => setCopyOpen(false)}
-                onCopy={(id) => {
+                onCopy={async (id) => {
+                    if (!formRef.current) throw new Error(t('表单还没加载完'));
+                    await formRef.current.copyMaterialsFrom(id);
                     setCopyOpen(false);
-                    void formRef.current?.copyMaterialsFrom(id);
                 }}
             />
         </div>

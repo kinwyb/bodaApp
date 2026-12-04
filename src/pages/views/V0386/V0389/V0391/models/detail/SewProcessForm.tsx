@@ -21,7 +21,6 @@ type Props = {
     detail: SewProcessDetail;
     /** 命令条的「编辑」按钮控制：只读时基本信息与 BOM 不给改；工序表恒为只读 */
     editing: boolean;
-    onSaved?: () => void;
 };
 
 const CARD_STYLES = {header: {background: '#f5f5f5'}};
@@ -59,7 +58,7 @@ const strip = <TRow extends {__key: string}>(rows: TRow[]): Array<Omit<TRow, '__
  * 内容跟随所选工艺路线变化（工序明细统一在 V0392 维护）。
  */
 export const SewProcessForm = React.forwardRef<SewProcessFormApi, Props>(function SewProcessForm(
-    {view, detail, editing, onSaved},
+    {view, detail, editing},
     ref,
 ) {
     const {t} = usePageI18n(view);
@@ -180,8 +179,7 @@ export const SewProcessForm = React.forwardRef<SewProcessFormApi, Props>(functio
     const copyMaterialsFrom = useCallback(async (sourceID: string) => {
         if (!sourceID) return;
         if (sourceID === detail.SewProcessID) {
-            void message.error(t('相同工艺不可复制'));
-            return;
+            throw new Error(t('相同工艺不可复制'));
         }
         try {
             const source = await sewProcessApi.info(sourceID);
@@ -195,6 +193,7 @@ export const SewProcessForm = React.forwardRef<SewProcessFormApi, Props>(functio
             void message.success(t('复制成功'));
         } catch (error) {
             void message.error(ErrorMessage(error, t('复制失败')));
+            throw new Error(ErrorMessage(error, t('复制失败')));
         }
     }, [detail.SewProcessID, message, t]);
 
@@ -217,15 +216,28 @@ export const SewProcessForm = React.forwardRef<SewProcessFormApi, Props>(functio
             };
             await sewProcessApi.save(payload);
             void message.success(t('保存成功'));
-            onSaved?.();
         } catch (error) {
             const text = ErrorMessage(error, t('保存失败'));
             void message.error(text);
             throw new Error(text);
         }
-    }, [bomRows, detail, image, message, onSaved, t, workID, workOptions]);
+    }, [bomRows, detail, image, message, t, workID, workOptions]);
 
-    useImperativeHandle(ref, () => ({save, copyMaterialsFrom}));
+    useImperativeHandle(ref, () => ({
+        save,
+        copyMaterialsFrom,
+        state: () => ({
+            workID,
+            workOptions,
+            materials: bomRef.current?.getRows() ?? bomRows,
+            steps: STEP_GROUPS.flatMap((group) => steps[group.field].map((row) => ({
+                ...row,
+                __group: group.label,
+            }))),
+        }),
+        bomTable: () => bomRef.current,
+        setWorkID: changeWork,
+    }));
 
     const imageUrl = resourceUrl(image);
 

@@ -9,6 +9,7 @@ import {CommandBar} from '@/components/CommandBar';
 import {FilterTable, type FilterTableApi, type GridTableCellStyleInfo, type GridTableEditableCellInfo, type GridTableSelectedRowChangeInfo} from '@/components/grid-table';
 import {PageBreadcrumb} from '@/components/PageBreadcrumb';
 import {usePageI18n} from '@/i18n/context';
+import {useUIBridgeHost} from '@/pages/agent/ui-bridge';
 import type {ViewPageProps} from '@/pages/types';
 import {useReloadOnTabActivate} from '@/store/tab-active-context';
 import {useTabs} from '@/store/tabs';
@@ -16,6 +17,7 @@ import {toStringOrEmpty} from '@/utils';
 import type {SearchValues, SewProcessWorkViewParams} from './types';
 import {toQuery} from './types';
 import {buildSewProcessWorkColumns} from './columns';
+import {createSewProcessWorkBridge, type SewProcessWorkBridgeContext} from './bridged';
 import {useSewProcessWorkCommands} from './command/list';
 import type {SewProcessWorkListContext} from './command/types';
 import {SewProcessWorkDetailPage} from './models/detail/SewProcessWorkDetailPage';
@@ -50,6 +52,8 @@ const SewProcessWorkListPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const [total, setTotal] = useState(0);
     const [query, setQuery] = useState<SewProcessWorkQuery>(() => toQuery({range: initialRange}));
     const [activeRow, setActiveRow] = useState<SewProcessWork | null>(null);
+    const activeRowRef = useRef<SewProcessWork | null>(null);
+    const skipNextLoadRef = useRef<{query: SewProcessWorkQuery; page: number; pageSize: number} | null>(null);
     /** 「编辑」命令指定的行：只有这一行的工时 / 工价可以改；换行会提交上一行再接着编辑新行 */
     const [editRowID, setEditRowID] = useState('');
     /** 编辑会随着选行移动，用 ref 保存「上一行有没有改过 / 改前是多少」，避免事件里读到旧 state */
@@ -64,13 +68,21 @@ const SewProcessWorkListPage: React.FC<ViewPageProps> = ({view, trail}) => {
 
     const columns = useMemo(() => buildSewProcessWorkColumns(t), [t]);
 
-    const loadData = useCallback(async () => {
+    const loadData = useCallback(async (override?: {
+        query?: SewProcessWorkQuery;
+        page?: number;
+        pageSize?: number;
+    }) => {
+        const currentQuery = override?.query ?? query;
+        const currentPage = override?.page ?? page;
+        const currentPageSize = override?.pageSize ?? pageSize;
         setLoading(true);
         try {
-            const res = await sewProcessApi.workPage(query, {page, pageSize});
+            const res = await sewProcessApi.workPage(currentQuery, {page: currentPage, pageSize: currentPageSize});
             setRows(res.data);
             setTotal(res.page.total);
             tableRef.current?.clearSelection();
+            activeRowRef.current = null;
             setActiveRow(null);
             setEditRowID('');
             editRef.current = {id: '', dirty: false, snapshot: null};
@@ -82,8 +94,13 @@ const SewProcessWorkListPage: React.FC<ViewPageProps> = ({view, trail}) => {
     }, [message, query, page, pageSize, t]);
 
     useEffect(() => {
+        const skip = skipNextLoadRef.current;
+        if (skip && skip.query === query && skip.page === page && skip.pageSize === pageSize) {
+            skipNextLoadRef.current = null;
+            return;
+        }
         void loadData();
-    }, [loadData]);
+    }, [loadData, page, pageSize, query]);
 
     useEffect(() => {
         if (rows.length > 0) tableRef.current?.autoFitColumns();
@@ -92,9 +109,11 @@ const SewProcessWorkListPage: React.FC<ViewPageProps> = ({view, trail}) => {
     useReloadOnTabActivate(loadData);
 
     const applyQuery = useCallback(async (next: SewProcessWorkQuery) => {
+        skipNextLoadRef.current = {query: next, page: 1, pageSize};
         setQuery(next);
         setPage(1);
-    }, []);
+        await loadData({query: next, page: 1, pageSize});
+    }, [loadData, pageSize]);
 
     const openDetail = useCallback((row: SewProcessWork, copy = false) => {
         const workID = String(row.SewProcessWorkID ?? '');
@@ -250,8 +269,22 @@ const SewProcessWorkListPage: React.FC<ViewPageProps> = ({view, trail}) => {
             if (record && nextID) startEditFor(record);
             else clearEdit();
         }
+        activeRowRef.current = record;
         setActiveRow(record);
     }, [clearEdit, commitRow, message, startEditFor, t]);
+
+    const waitSelected = useCallback(async (rowId: string) => {
+        for (let i = 0; i < 20; i += 1) {
+            if (activeRowRef.current && String(activeRowRef.current.SewProcessWorkID) === rowId) return true;
+            await new Promise((resolve) => window.setTimeout(resolve, 50));
+        }
+        return false;
+    }, []);
+
+    const setInlineValues = useCallback((rowId: string, values: Partial<SewProcessWork>) => {
+        patchRow(rowId, values);
+        if (editRef.current.id === rowId) editRef.current.dirty = true;
+    }, [patchRow]);
 
     const getSelectedRows = useCallback(
         () => (tableRef.current?.getSelection().rows ?? []) as SewProcessWork[],
@@ -309,6 +342,36 @@ const SewProcessWorkListPage: React.FC<ViewPageProps> = ({view, trail}) => {
     );
 
     const commands = useSewProcessWorkCommands(commandContext);
+
+    const bridgeContext = useMemo<SewProcessWorkBridgeContext>(
+        () => ({
+            view,
+            query,
+            columns,
+            commands,
+            activeRow,
+            editRowID,
+            readTable: () => tableRef.current,
+            applyQuery,
+            openDetail,
+            waitSelected,
+            setInlineValues,
+        }),
+        [
+            view,
+            query,
+            columns,
+            commands,
+            activeRow,
+            editRowID,
+            applyQuery,
+            openDetail,
+            waitSelected,
+            setInlineValues,
+        ],
+    );
+    const bridge = useMemo(() => createSewProcessWorkBridge(() => bridgeContext), [bridgeContext]);
+    useUIBridgeHost(view, bridge);
 
     return (
         <div className="page-container page-fill">

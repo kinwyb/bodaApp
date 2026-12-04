@@ -5,6 +5,7 @@ import type {
     SewProcessQuery,
     SewProcessWorkStep,
 } from '@/api';
+import type {BomTableApi} from './models/detail/BomTable';
 
 /** 详情：Swagger 里没列出来、但旧站页面确实在用的两个字段（loose schema 会原样带回来） */
 export type SewProcessDetail = SewProcess & {
@@ -33,6 +34,17 @@ export type SewProcessFormApi = {
     save: () => Promise<void>;
     /** 把另一张工艺的 BOM 明细套到当前表单（只复制物料，与旧站一致） */
     copyMaterialsFrom: (processID: string) => Promise<void>;
+    /** 界面桥读取的实时状态：工艺路线、候选和 BOM 行 */
+    state: () => {
+        workID: string;
+        workOptions: Array<{label: string; value: string}>;
+        materials: BomRow[];
+        steps: StepRow[];
+    };
+    /** BOM 行编辑 / 删除 / 新增都复用表格自己的交互与后端删除逻辑 */
+    bomTable: () => BomTableApi | null;
+    /** 切换工艺路线；页面会同步重载该路线的只读工序明细 */
+    setWorkID: (value: string) => void;
 };
 
 /** 页面入口参数：列表页无参打开，详情页由列表传 sewProcessID（有它 = 详情页签） */

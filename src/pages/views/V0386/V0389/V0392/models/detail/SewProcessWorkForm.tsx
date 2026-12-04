@@ -6,8 +6,9 @@ import {getToken, sewProcessApi, UPLOAD_URL} from '@/api';
 import {ErrorMessage} from '@/api/request';
 import {usePageI18n} from '@/i18n/context';
 import {toStringOrEmpty} from '@/utils';
-import {calcWorkQty, resourceUrl, STEP_GROUPS} from '../../constants';
+import {calcTestVal, calcWorkQty, resourceUrl, STEP_GROUPS} from '../../constants';
 import type {SewProcessWorkFormApi, StepGroup, StepRow} from '../../types';
+import {createStepRow} from './rows';
 import {StepTable, type StepGroupData} from './StepTable';
 
 type Props = {
@@ -17,7 +18,6 @@ type Props = {
     editing: boolean;
     /** 列表「复制」进来的新单：保存时清掉主键，交给后端新建 */
     copyMode: boolean;
-    onSaved?: () => void;
 };
 
 const CARD_STYLES = {header: {background: '#f5f5f5'}};
@@ -38,6 +38,11 @@ const toStepRows = (
 const strip = (rows: StepRow[]): Array<Omit<StepRow, '__key'>> =>
     rows.map(({__key: _key, ...rest}) => rest);
 
+const newStepKey = (): string => {
+    if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
+    return `step-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+};
+
 /**
  * 缝制工序详情表单。
  *
@@ -45,7 +50,7 @@ const strip = (rows: StepRow[]): Array<Omit<StepRow, '__key'>> =>
  * → 分检 / 修剪 / 缝制 / 检验四组工序 → 底部工时 / 基础工价合计。
  */
 export const SewProcessWorkForm = React.forwardRef<SewProcessWorkFormApi, Props>(function SewProcessWorkForm(
-    {view, detail, editing, copyMode, onSaved},
+    {view, detail, editing, copyMode},
     ref,
 ) {
     const {t} = usePageI18n(view);
@@ -87,6 +92,51 @@ export const SewProcessWorkForm = React.forwardRef<SewProcessWorkFormApi, Props>
         }
     }, [message, t]);
 
+    const findStep = useCallback((rowId: string): {group: StepGroup; row: StepRow} | null => {
+        for (const group of STEP_GROUPS) {
+            const row = steps[group.field].find((item) => item.__key === rowId);
+            if (row) return {group: group.field, row};
+        }
+        return null;
+    }, [steps]);
+
+    const updateStep = useCallback((rowId: string, values: Partial<StepRow>): StepRow | null => {
+        const hit = findStep(rowId);
+        if (!hit) return null;
+        const merged = {...hit.row, ...values};
+        if ('ND' in values || 'GJ' in values) {
+            const testVal = calcTestVal(merged.ND, merged.GJ);
+            if (testVal !== null) {
+                merged.TestVal = testVal;
+                merged.WorkQty = String(calcWorkQty(testVal));
+            }
+        }
+        const rows = steps[hit.group].map((row) => (
+            row.__key === rowId ? merged : row
+        ));
+        changeGroup(hit.group, rows);
+        return merged;
+    }, [changeGroup, findStep, steps]);
+
+    const addStep = useCallback((group: StepGroup, afterRowId?: string): string | null => {
+        const groupMeta = STEP_GROUPS.find((item) => item.field === group);
+        if (!groupMeta) return null;
+        const row = {...createStepRow(newStepKey()), SewProcessWorkID: copyMode ? '' : toStringOrEmpty(detail.SewProcessWorkID)};
+        const rows = [...steps[group]];
+        const anchor = afterRowId ? rows.findIndex((item) => item.__key === afterRowId) : -1;
+        rows.splice(anchor >= 0 ? anchor + 1 : rows.length, 0, row);
+        changeGroup(group, rows);
+        return row.__key;
+    }, [changeGroup, copyMode, detail.SewProcessWorkID, steps]);
+
+    const removeStep = useCallback(async (rowId: string): Promise<boolean> => {
+        const hit = findStep(rowId);
+        if (!hit) return false;
+        if (!(await deleteStepRow(hit.row))) return false;
+        changeGroup(hit.group, steps[hit.group].filter((row) => row.__key !== rowId));
+        return true;
+    }, [changeGroup, deleteStepRow, findStep, steps]);
+
     /** 粘贴工序：按单据编码把另一条工序的四组明细搬过来（清主键） */
     const copyFrom = useCallback(async (sourceID: string) => {
         if (!sourceID) return;
@@ -101,6 +151,7 @@ export const SewProcessWorkForm = React.forwardRef<SewProcessWorkFormApi, Props>
             void message.success(t('复制成功'));
         } catch (error) {
             void message.error(ErrorMessage(error, t('复制失败')));
+            throw new Error(ErrorMessage(error, t('复制失败')));
         }
     }, [message, t]);
 
@@ -142,18 +193,22 @@ export const SewProcessWorkForm = React.forwardRef<SewProcessWorkFormApi, Props>
             };
             await sewProcessApi.workSave(payload);
             void message.success(t('保存成功'));
-            onSaved?.();
         } catch (error) {
             const text = ErrorMessage(error, t('保存失败'));
             void message.error(text);
             throw new Error(text);
         }
-    }, [copyMode, detail, image, message, name, onSaved, steps, t, totals]);
+    }, [copyMode, detail, image, message, name, steps, t, totals]);
 
     useImperativeHandle(ref, () => ({
         save,
         copyFrom,
         allRows: () => [...steps.FJStep, ...steps.XJStep, ...steps.SewStep, ...steps.JYStep],
+        state: () => ({name, image, steps}),
+        setName,
+        updateStep,
+        addStep,
+        removeStep,
     }));
 
     const imageUrl = resourceUrl(image);

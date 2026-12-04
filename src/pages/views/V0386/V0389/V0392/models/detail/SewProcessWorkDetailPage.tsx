@@ -5,6 +5,7 @@ import {CommandBar} from '@/components/CommandBar';
 import {PageBreadcrumb} from '@/components/PageBreadcrumb';
 import type {GridTableApi} from '@/components/grid-table';
 import {usePageI18n} from '@/i18n/context';
+import {useUIBridgeHost} from '@/pages/agent/ui-bridge';
 import {resolveViewPath} from '@/pages/registry';
 import type {ViewPageProps} from '@/pages/types';
 import {useReloadOnTabActivate} from '@/store/tab-active-context';
@@ -14,6 +15,10 @@ import type {SewProcessWorkDetailContext} from '../../command/types';
 import type {SewProcessWorkFormApi, SewProcessWorkViewParams, StepRow} from '../../types';
 import {PasteStepModal} from '../dialogs/PasteStepModal';
 import {PreviewModal} from '../dialogs/PreviewModal';
+import {
+    createSewProcessWorkDetailBridge,
+    type SewProcessWorkDetailBridgeContext,
+} from './detailBridge';
 import {SewProcessWorkForm} from './SewProcessWorkForm';
 import {useSewProcessWorkDetail} from './useSewProcessWorkDetail';
 
@@ -95,6 +100,21 @@ export const SewProcessWorkDetailPage: React.FC<ViewPageProps> = ({view, trail, 
     );
     const commands = useSewProcessWorkDetailCommands(commandContext);
 
+    const bridgeContext = useMemo<SewProcessWorkDetailBridgeContext>(
+        () => ({
+            view,
+            title: styleCode || processID,
+            detail: data.detail,
+            error: data.error,
+            editing,
+            commands,
+            form: () => formRef.current,
+        }),
+        [view, styleCode, processID, data.detail, data.error, editing, commands],
+    );
+    const bridge = useMemo(() => createSewProcessWorkDetailBridge(() => bridgeContext), [bridgeContext]);
+    useUIBridgeHost(view, bridge);
+
     const breadcrumb = useMemo(
         () => [
             ...(trail ?? []),
@@ -124,23 +144,25 @@ export const SewProcessWorkDetailPage: React.FC<ViewPageProps> = ({view, trail, 
                                 detail={data.detail}
                                 editing={editing}
                                 copyMode={copyMode}
-                                onSaved={() => void data.reload()}
                             />
                         )
                         : null}
                 </Spin>
             </div>
             <PreviewModal
+                view={view}
                 open={previewOpen}
                 rows={previewRows}
                 onClose={() => setPreviewOpen(false)}
             />
             <PasteStepModal
+                view={view}
                 open={pasteOpen}
                 onClose={() => setPasteOpen(false)}
-                onConfirm={(id) => {
+                onConfirm={async (id) => {
+                    if (!formRef.current) throw new Error(t('表单还没加载完'));
+                    await formRef.current.copyFrom(id);
                     setPasteOpen(false);
-                    void formRef.current?.copyFrom(id);
                 }}
             />
         </div>

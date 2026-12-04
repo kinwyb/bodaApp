@@ -27,6 +27,19 @@ export type SewProcessWorkFormApi = {
     copyFrom: (processID: string) => Promise<void>;
     /** 当前四组工序合起来的行（预览弹窗用） */
     allRows: () => StepRow[];
+    /** 界面桥读取的名称、图片与四组工序 */
+    state: () => {
+        name: string;
+        image: string;
+        steps: Record<StepGroup, StepRow[]>;
+    };
+    setName: (value: string) => void;
+    /** 改一道工序；按 ND / 工价变化重算测试值与标准产量 */
+    updateStep: (rowId: string, values: Partial<StepRow>) => StepRow | null;
+    /** 在某组末尾或指定行后插入一道空工序 */
+    addStep: (group: StepGroup, afterRowId?: string) => string | null;
+    /** 删除一道工序；已保存的行先走后端删除，失败时保留本地行 */
+    removeStep: (rowId: string) => Promise<boolean>;
 };
 
 /** 页面入口参数：列表页无参打开；copy=true 表示「复制」进入的新单模式 */
