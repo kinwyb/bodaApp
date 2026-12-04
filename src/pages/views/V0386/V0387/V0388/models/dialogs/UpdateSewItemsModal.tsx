@@ -1,10 +1,12 @@
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {App, Button, Modal, Space, Table, Tag} from 'antd';
 import {dyOrderApi, dyOrderAuxApi, notifyApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
 import type {DyOrderList, DyOrderSewItem} from '@/api/schemas/plm/dyOrder.ts';
 import {SewItemsTable} from '../form/SewItemsTable';
 import {SEWITEM_NOTIFY_EMPLOYEES} from "@/pages/views/V0386/V0387/V0388/constants.ts";
+import {createDialogRowsBridge, useUIBridgeDialog} from '@/pages/agent/ui-bridge';
+import type {UIColumn} from '@/pages/agent/protocol';
 
 import { createPageTranslator } from '@/i18n';
 
@@ -12,13 +14,21 @@ const t = createPageTranslator("V0386_V0387_V0388");
 
 
 type Props = {
+    view: string;
     open: boolean;
     row: DyOrderList | null;
     onClose: () => void;
     onSaved: () => void;
 };
 
-export const UpdateSewItemsModal: React.FC<Props> = ({open, row, onClose, onSaved}) => {
+const COLUMNS: UIColumn[] = [
+    {field: 'ItemType', title: '辅料类别'},
+    {field: 'ItemColor', title: '辅料颜色'},
+    {field: 'ItemVendor', title: '指定供应商'},
+    {field: 'ExtendVal1', title: '备注'},
+];
+
+export const UpdateSewItemsModal: React.FC<Props> = ({view, open, row, onClose, onSaved}) => {
     const {message} = App.useApp();
     const [items, setItems] = useState<DyOrderSewItem[]>([]);
     const [logs, setLogs] = useState<Array<Record<string, unknown>>>([]);
@@ -38,8 +48,8 @@ export const UpdateSewItemsModal: React.FC<Props> = ({open, row, onClose, onSave
             .catch(() => setLogs([]));
     }, [open, row]);
 
-    const handleOk = async () => {
-        if (!row) return;
+    const submit = useCallback(async (): Promise<{ok: boolean; message: string}> => {
+        if (!row) return {ok: false, message: '这张单的详情还没加载完'};
         const clean = items.filter((item) =>
             [item.ItemType, item.ItemColor, item.ItemVendor, item.ExtendVal1]
                 .some((value) => String(value ?? '').trim()),
@@ -65,12 +75,52 @@ export const UpdateSewItemsModal: React.FC<Props> = ({open, row, onClose, onSave
             }
             void message.success(t("保存成功"));
             onSaved();
+            return {ok: true, message: `已保存 ${clean.length} 条缝制辅料`};
         } catch (error) {
-            void message.error(ErrorMessage(error, t('保存失败')));
+            const text = ErrorMessage(error, t('保存失败'));
+            void message.error(text);
+            return {ok: false, message: text};
         } finally {
             setSaving(false);
         }
+    }, [items, message, onSaved, row]);
+
+    const handleOk = () => {
+        void submit();
     };
+
+    const bridgeContext = useMemo(() => ({
+        id: 'dyOrderUpdateSewItems',
+        title: t('更新辅料'),
+        columns: COLUMNS,
+        rowKey: '_rowId',
+        getRows: () => items.map((item, index) => ({_rowId: String(index), ...item})),
+        setRows: (next: Array<Record<string, unknown>>) => setItems(next.map((item) => {
+            const {_rowId: _ignored, ...rest} = item;
+            return rest as unknown as DyOrderSewItem;
+        })),
+        lockReason: () => saving ? '保存中，暂时不能改' : !row ? '单据还没加载完' : null,
+        submit,
+        close: onClose,
+        ready: () => Boolean(row),
+        extraActions: () => [{
+            id: 'logs.get',
+            label: '读取辅料更新记录',
+            group: 'form' as const,
+            returns: 'result' as const,
+            effect: 'read' as const,
+        }],
+        extraHandlers: {
+            'logs.get': () => ({total: logs.length, rows: logs}),
+        },
+        guide: {
+            summary: '更新缝制辅料并查看历次更新记录',
+            steps: ['items.get 读辅料；items.update / items.set 改；logs.get 看更新记录；form.submit 保存'],
+            cautions: ['保存时会给固定人员发通知；只读分身不能修改'],
+        },
+    }), [items, logs, onClose, row, saving, submit]);
+    const bridge = useMemo(() => createDialogRowsBridge(() => bridgeContext), [bridgeContext]);
+    useUIBridgeDialog(view, bridge, open);
 
     return (
         <Modal

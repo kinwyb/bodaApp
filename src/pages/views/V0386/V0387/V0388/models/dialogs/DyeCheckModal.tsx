@@ -1,9 +1,11 @@
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {App, Button, Input, Modal, Radio, Space} from 'antd';
 import {dyOrderApi, dyOrderFlowApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
 import type {DyOrderDyeCheckData, DyOrderList} from '@/api/schemas/plm/dyOrder.ts';
 import {DYE_CHECK_QUESTIONS} from "@/pages/views/V0386/V0387/V0388/constants.ts";
+import {createDialogRowsBridge, useUIBridgeDialog} from '@/pages/agent/ui-bridge';
+import type {UIColumn} from '@/pages/agent/protocol';
 
 import { createPageTranslator } from '@/i18n';
 
@@ -11,6 +13,7 @@ const t = createPageTranslator("V0386_V0387_V0388");
 
 
 type Props = {
+    view: string;
     open: boolean;
     row: DyOrderList | null;
     onClose: () => void;
@@ -24,7 +27,13 @@ type Props = {
  * 保存时整表 POST `/produce/dy/order/dyeCheck`（旧系统同样传数组，不发单条）。
  * 选「否」才显示等级评估输入框——与旧界面一致。
  */
-export const DyeCheckModal: React.FC<Props> = ({open, row, onClose, onSaved}) => {
+const COLUMNS: UIColumn[] = [
+    {field: 'Question', title: '问题'},
+    {field: 'IsSucc', title: '是否合格', type: 'number', hint: '1=是，0=否'},
+    {field: 'LevelMemo', title: '等级评估'},
+];
+
+export const DyeCheckModal: React.FC<Props> = ({view, open, row, onClose, onSaved}) => {
     const {message} = App.useApp();
     const [rows, setRows] = useState<DyOrderDyeCheckData[]>([]);
     const [saving, setSaving] = useState(false);
@@ -60,8 +69,8 @@ export const DyeCheckModal: React.FC<Props> = ({open, row, onClose, onSaved}) =>
         setRows((prev) => prev.map((item, i) => (i === index ? {...item, ...next} : item)));
     };
 
-    const handleOk = async () => {
-        if (!row) return;
+    const submit = useCallback(async (): Promise<{ok: boolean; message: string}> => {
+        if (!row) return {ok: false, message: '这张单的详情还没加载完'};
         setSaving(true);
         try {
             await dyOrderFlowApi.saveDyeCheck(rows.map((item) => ({
@@ -72,12 +81,47 @@ export const DyeCheckModal: React.FC<Props> = ({open, row, onClose, onSaved}) =>
             })));
             void message.success(t("保存成功"));
             onSaved();
+            return {ok: true, message: `已保存 ${rows.length} 条染色师傅意见`};
         } catch (error) {
-            void message.error(ErrorMessage(error, t('保存失败')));
+            const text = ErrorMessage(error, t('保存失败'));
+            void message.error(text);
+            return {ok: false, message: text};
         } finally {
             setSaving(false);
         }
+    }, [message, onSaved, row, rows]);
+
+    const handleOk = () => {
+        void submit();
     };
+
+    const bridgeContext = useMemo(() => ({
+        id: 'dyOrderDyeCheck',
+        title: t('染色师傅意见'),
+        columns: COLUMNS,
+        rowKey: '_rowId',
+        getRows: () => rows.map((item, index) => ({
+            _rowId: String(index),
+            Question: item.Question,
+            IsSucc: item.IsSucc,
+            LevelMemo: item.LevelMemo,
+        })),
+        setRows: (next: Array<Record<string, unknown>>) => setRows(next.map((item) => {
+            const {_rowId: _ignored, ...rest} = item;
+            return rest as unknown as DyOrderDyeCheckData;
+        })),
+        lockReason: () => saving ? '保存中，暂时不能改' : !row ? '单据还没加载完' : null,
+        submit,
+        close: onClose,
+        ready: () => Boolean(row && rows.length > 0),
+        guide: {
+            summary: '填写染色师傅意见（是 / 否 + 等级评估）',
+            steps: ['items.get 读取问题行；items.update 按 rowId 改 IsSucc / LevelMemo；form.submit 保存'],
+            cautions: ['IsSucc 只能填 1（是）或 0（否）；选否时必须填 LevelMemo；只读分身不能修改'],
+        },
+    }), [onClose, row, rows, saving, submit]);
+    const bridge = useMemo(() => createDialogRowsBridge(() => bridgeContext), [bridgeContext]);
+    useUIBridgeDialog(view, bridge, open);
 
     return (
         <Modal

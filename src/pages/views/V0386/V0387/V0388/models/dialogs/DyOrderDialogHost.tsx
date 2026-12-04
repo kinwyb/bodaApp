@@ -72,24 +72,28 @@ export const DyOrderDialogHost: React.FC<Props> = ({
                 onSaved={onFormSaved}
             />
             <DifficultyModal
+                view={view}
                 open={dialogKind === 'difficulty'}
                 row={dialogRow}
                 onClose={closeDialog}
                 onSaved={onDialogSaved}
             />
             <WorkPriceModal
+                view={view}
                 open={dialogKind === 'workPrice'}
                 row={dialogRow}
                 onClose={closeDialog}
                 onSaved={onDialogSaved}
             />
             <AttachModal
+                view={view}
                 open={dialogKind === 'uploadAttach'}
                 row={dialogRow}
                 onClose={closeDialog}
                 onSaved={onDialogSaved}
             />
             <SimpleSettingModal
+                view={view}
                 open={simpleKind !== null}
                 kind={simpleKind}
                 row={dialogRow}
@@ -97,6 +101,7 @@ export const DyOrderDialogHost: React.FC<Props> = ({
                 onSaved={onDialogSaved}
             />
             <CheckModal
+                view={view}
                 open={dialogKind === 'boardCheck'}
                 checkType={CHECK_TYPE.BOARD}
                 row={dialogRow}
@@ -104,6 +109,7 @@ export const DyOrderDialogHost: React.FC<Props> = ({
                 onSaved={onDialogSaved}
             />
             <CheckModal
+                view={view}
                 open={dialogKind === 'customerQuality'}
                 checkType={CHECK_TYPE.CUSTOMER}
                 row={dialogRow}
@@ -111,42 +117,49 @@ export const DyOrderDialogHost: React.FC<Props> = ({
                 onSaved={onDialogSaved}
             />
             <TDQualityModal
+                view={view}
                 open={dialogKind === 'tdQuality'}
                 row={dialogRow}
                 onClose={closeDialog}
                 onSaved={onDialogSaved}
             />
             <PlanDateModal
+                view={view}
                 open={dialogKind === 'planDate'}
                 row={dialogRow}
                 onClose={closeDialog}
                 onSaved={onDialogSaved}
             />
             <AssignTdModal
+                view={view}
                 open={dialogKind === 'assignTD'}
                 rows={dialogRows}
                 onClose={closeDialog}
                 onSaved={onDialogSaved}
             />
             <AuthModal
+                view={view}
                 open={dialogKind === 'auth'}
                 row={dialogRow}
                 onClose={closeDialog}
                 onSaved={onDialogSaved}
             />
             <QuotationModal
+                view={view}
                 open={dialogKind === 'quotation'}
                 row={dialogRow}
                 onClose={closeDialog}
                 onSaved={onDialogSaved}
             />
             <DyeCheckModal
+                view={view}
                 open={dialogKind === 'dyeCheck'}
                 row={dialogRow}
                 onClose={closeDialog}
                 onSaved={onDialogSaved}
             />
             <UpdateSewItemsModal
+                view={view}
                 open={dialogKind === 'updateSewItems'}
                 row={dialogRow}
                 onClose={closeDialog}

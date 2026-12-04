@@ -57,6 +57,8 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const [activeRow, setActiveRow] = useState<DyOrderList | null>(null);
     /** activeRow 的 ref 副本：命令 handler 在 await 中途要读最新值 */
     const activeRowRef = useRef<DyOrderList | null>(null);
+    /** query.set 自己会等请求落地，跳过 setQuery 触发的那次 effect 重查 */
+    const skipNextLoadRef = useRef(false);
 
     const [simpleTypes, setSimpleTypes] = useState<DySimpleType[]>([]);
     /**
@@ -82,23 +84,33 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
 
     const {D: dyUsers, TD: tdCandidates} = employees;
 
-    const loadData = useCallback(async () => {
+    const fetchRows = useCallback(async (nextQuery: DyOrderQuery): Promise<boolean> => {
         setLoading(true);
         try {
             // 列表接口一次返回全量、不分页，按日期区间查询
-            const result = await dyOrderApi.list(query);
+            const result = await dyOrderApi.list(nextQuery);
             setRows(result.data ?? []);
             tableRef.current?.clearSelection();
             activeRowRef.current = null;
             setActiveRow(null);
+            return true;
         } catch (error) {
             void message.error(ErrorMessage(error, t('加载打样单失败')));
+            return false;
         } finally {
             setLoading(false);
         }
-    }, [message, query, t]);
+    }, [message, t]);
+
+    const loadData = useCallback(async () => {
+        await fetchRows(query);
+    }, [fetchRows, query]);
 
     useEffect(() => {
+        if (skipNextLoadRef.current) {
+            skipNextLoadRef.current = false;
+            return;
+        }
         void loadData();
     }, [loadData]);
 
@@ -242,6 +254,35 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
         tick();
     }), []);
 
+    const applyQuery = useCallback(async (next: DyOrderQuery) => {
+        /*
+         * 回写查询条：桥改的是 state，Form 的 store 不知道，
+         * 不回写的话用户一按「查询」就把桥的改动覆盖回去了。
+         *
+         * **每个查询字段都要回写**：漏一个就出现「桥说筛了打样师、界面上下拉还是空的」，
+         * 而下一次点查询恰好会把这个条件弄丢。字段名与 Form.Item 的 name 一一对应
+         * （见页面下方的 `<Form>`）。
+         */
+        form.setFieldsValue({
+            dateRange: [
+                toDayjs(next.StartDate) ?? now().add(-7, 'day'),
+                toDayjs(next.EndDate) ?? now().add(1, 'day'),
+            ],
+            styleCode: next.StyleCode,
+            ywy: next.Ywy,
+            dyUser: next.DyUser,
+            td: next.TD,
+            simpleTypeID: next.SimpleTypeID,
+            orderCode: next.OrderCode,
+            // 角色 71 的界面上没有这个勾选，写进 store 也不会被 onFinish 读到
+            ...(hideUnaudited ? {} : {unaudited: next.AuditStatus === 1}),
+        });
+        skipNextLoadRef.current = true;
+        setQuery({...next});
+        const ok = await fetchRows(next);
+        if (!ok) throw new Error('查询失败：页面已提示具体原因');
+    }, [fetchRows, form, hideUnaudited]);
+
     const bridgeContext = useMemo<DyOrderBridgeContext>(
         () => ({
             view,
@@ -259,35 +300,11 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
             hideUnaudited,
             openDetail,
             waitSelected: waitForActiveRow,
-            applyQuery: async (next) => {
-                /*
-                 * 回写查询条：桥改的是 state，Form 的 store 不知道，
-                 * 不回写的话用户一按「查询」就把桥的改动覆盖回去了。
-                 *
-                 * **每个查询字段都要回写**：漏一个就出现「桥说筛了打样师、界面上下拉还是空的」，
-                 * 而下一次点查询恰好会把这个条件弄丢。字段名与 Form.Item 的 name 一一对应
-                 * （见页面下方的 `<Form>`）。
-                 */
-                form.setFieldsValue({
-                    dateRange: [
-                        toDayjs(next.StartDate) ?? now().add(-7, 'day'),
-                        toDayjs(next.EndDate) ?? now().add(1, 'day'),
-                    ],
-                    styleCode: next.StyleCode,
-                    ywy: next.Ywy,
-                    dyUser: next.DyUser,
-                    td: next.TD,
-                    simpleTypeID: next.SimpleTypeID,
-                    orderCode: next.OrderCode,
-                    // 角色 71 的界面上没有这个勾选，写进 store 也不会被 onFinish 读到
-                    ...(hideUnaudited ? {} : {unaudited: next.AuditStatus === 1}),
-                });
-                setQuery({...next});
-            },
+            applyQuery,
         }),
         [
-            view, query, commands, activeRow, columns, form,
-            simpleTypes, dyUsers, tdCandidates, hideUnaudited, openDetail, waitForActiveRow,
+            view, query, commands, activeRow, columns,
+            simpleTypes, dyUsers, tdCandidates, hideUnaudited, openDetail, waitForActiveRow, applyQuery,
         ],
     );
     const bridge = useMemo(() => createDyOrderBridge(() => bridgeContext), [bridgeContext]);

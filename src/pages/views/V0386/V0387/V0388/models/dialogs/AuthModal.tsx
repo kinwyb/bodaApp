@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {LeftOutlined, RightOutlined, SafetyCertificateOutlined, SearchOutlined} from '@ant-design/icons';
 import type {TransferProps} from 'antd';
 import {App, Button, Input, Modal, Space, Spin, Transfer, Typography} from 'antd';
@@ -7,9 +7,12 @@ import {configApi, employeeApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
 import type {DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
 import {usePageI18n} from '@/i18n/context';
+import {useUIBridgeDialog} from '@/pages/agent/ui-bridge';
+import {createDialogFormBridge} from '@/pages/agent/ui-bridge';
 
 
 type Props = {
+    view: string;
     open: boolean;
     /** 权限设置与具体单据无关，这里只用来占住弹窗宿主的参数位 */
     row: DyOrderList | null;
@@ -58,7 +61,7 @@ function flattenDepartments(nodes: DepartmentNode[] | null | undefined): DeptIte
  * 3. 点确定 → 对右侧每个部门逐条 POST `/employee/departmentChange`（isUse=1），
  *    全部成功后提示并关窗。**旧站只增不删**（移出的部门不会发 isUse=0）。
  */
-export const AuthModal: React.FC<Props> = ({open, row: _row, onClose, onSaved}) => {
+export const AuthModal: React.FC<Props> = ({view, open, row: _row, onClose, onSaved}) => {
     const {message} = App.useApp();
     const {t} = usePageI18n();
     const [employeeNo, setEmployeeNo] = useState('');
@@ -85,11 +88,11 @@ export const AuthModal: React.FC<Props> = ({open, row: _row, onClose, onSaved}) 
     }, [open, message, t]);
 
     /** 员工号回车：查已分部门，回填到右侧 */
-    const queryAuth = async () => {
+    const queryAuth = useCallback(async (): Promise<boolean> => {
         const no = employeeNo.trim();
         if (!no) {
             message.warning(t("请输入员工号"));
-            return;
+            return false;
         }
         setQuerying(true);
         try {
@@ -100,26 +103,28 @@ export const AuthModal: React.FC<Props> = ({open, row: _row, onClose, onSaved}) 
             setTargetKeys(rows.map((item) => (
                 typeof item === 'string' ? item : String(item.ID ?? '')
             )).filter(Boolean));
+            return true;
         } catch (error) {
             void message.error(ErrorMessage(error, t('查询权限失败')));
+            return false;
         } finally {
             setQuerying(false);
         }
-    };
+    }, [employeeNo, message, t]);
 
     const handleTransferChange: TransferProps<DeptItem>['onChange'] = (next) => {
         setTargetKeys(next as string[]);
     };
 
-    const handleOk = async () => {
+    const submit = useCallback(async (): Promise<{ok: boolean; message: string}> => {
         const no = employeeNo.trim();
         if (!no) {
             message.warning(t("请输入员工号"));
-            return;
+            return {ok: false, message: '请输入员工号'};
         }
         if (targetKeys.length === 0) {
             message.warning(t("请至少选择一个部门"));
-            return;
+            return {ok: false, message: '请至少选择一个部门'};
         }
         setSaving(true);
         try {
@@ -129,12 +134,75 @@ export const AuthModal: React.FC<Props> = ({open, row: _row, onClose, onSaved}) 
             }
             message.success(t("设置成功"));
             onSaved();
+            return {ok: true, message: `已为员工 ${no} 设置 ${targetKeys.length} 个部门`};
         } catch (error) {
-            void message.error(ErrorMessage(error, t('设置失败')));
+            const text = ErrorMessage(error, t('设置失败'));
+            void message.error(text);
+            return {ok: false, message: text};
         } finally {
             setSaving(false);
         }
+    }, [employeeNo, message, onSaved, t, targetKeys]);
+
+    const handleOk = () => {
+        void submit();
     };
+
+    const bridgeContext = useMemo(() => ({
+        id: 'dyOrderAuth',
+        title: t('分配权限'),
+        mode: 'edit' as const,
+        fields: () => [
+            {id: 'employeeNo', label: t('员工号'), type: 'text' as const, required: true},
+            {
+                id: 'targetKeys',
+                label: t('已分部门'),
+                type: 'text' as const,
+                required: true,
+                hint: '部门 ID，多个用逗号分隔。' + (departments.length > 0
+                    ? departments.slice(0, 20).map((item) => `${item.title}=${item.key}`).join('、')
+                    : '部门还在加载'),
+            },
+        ],
+        values: () => ({employeeNo, targetKeys: targetKeys.join(',')}),
+        write: (patch: Record<string, unknown>) => {
+            if ('employeeNo' in patch) setEmployeeNo(String(patch.employeeNo ?? ''));
+            if ('targetKeys' in patch) {
+                setTargetKeys(String(patch.targetKeys ?? '')
+                    .split(/[,，;；\s]+/)
+                    .map((item) => item.trim())
+                    .filter(Boolean));
+            }
+        },
+        lockReason: () => saving ? '保存中，暂时不能改' : null,
+        submit,
+        close: onClose,
+        ready: () => !loading,
+        extraActions: () => [{
+            id: 'auth.query',
+            label: '按员工号查询已分部门',
+            group: 'form' as const,
+            effect: 'action' as const,
+            disabled: querying,
+            disabledReason: querying ? '查询中' : undefined,
+        }],
+        extraHandlers: {
+            'auth.query': async () => {
+                if (!(await queryAuth())) throw new Error('查询失败：请确认员工号，或稍后重试');
+                return `已查询员工 ${employeeNo.trim()} 的 ${targetKeys.length} 个已分部门`;
+            },
+        },
+        guide: {
+            summary: '给员工分配可访问部门（只增不删）',
+            steps: [
+                '先 form.setMany 写 employeeNo，然后执行 auth.query 查该员工现有部门',
+                '再 form.setMany 写 targetKeys（部门 ID，逗号分隔），最后 form.submit',
+            ],
+            cautions: ['只增不删；只读分身不能修改；部门列表较大时按 hint 里的对照写 ID'],
+        },
+    }), [departments, employeeNo, loading, onClose, queryAuth, querying, saving, submit, t, targetKeys]);
+    const bridge = useMemo(() => createDialogFormBridge(() => bridgeContext), [bridgeContext]);
+    useUIBridgeDialog(view, bridge, open);
 
     const locale = useMemo<TransferProps<DeptItem>['locale']>(() => ({
         itemUnit: t('项'),

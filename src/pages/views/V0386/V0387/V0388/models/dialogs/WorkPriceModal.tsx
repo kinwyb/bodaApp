@@ -1,9 +1,11 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {App, InputNumber, Modal, Space, Table} from 'antd';
 import {dyOrderAuxApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
 import {formatDateTime} from '@/utils';
 import type {DyOrderList, DyOrderProduceWork} from "@/api/schemas/plm/dyOrder.ts";
+import {createDialogRowsBridge, useUIBridgeDialog} from '@/pages/agent/ui-bridge';
+import type {UIColumn} from '@/pages/agent/protocol';
 
 import { createPageTranslator } from '@/i18n';
 
@@ -11,6 +13,7 @@ const t = createPageTranslator("V0386_V0387_V0388");
 
 
 type Props = {
+    view: string;
     open: boolean;
     row: DyOrderList | null;
     onClose: () => void;
@@ -23,7 +26,18 @@ type Props = {
  * 逐道工序填「工价 / 倍率 / 工时」，整表提交。工价与倍率的乘积怎么算在后端，
  * 这里只负责把用户填的值原样送上去 —— 前端不复算金额，避免两边口径不一。
  */
-export const WorkPriceModal: React.FC<Props> = ({open, row, onClose, onSaved}) => {
+const COLUMNS: UIColumn[] = [
+    {field: 'WorkSerial', title: '序号'},
+    {field: 'WorkCode', title: '编码'},
+    {field: 'WorkName', title: '工序名称'},
+    {field: 'WorkMmy', title: '工价', type: 'number'},
+    {field: 'Rate', title: '倍率', type: 'number'},
+    {field: 'WorkTime', title: '工时(S)', type: 'number'},
+    {field: 'UpdateUser', title: '更新人'},
+    {field: 'UpdateTime', title: '更新时间'},
+];
+
+export const WorkPriceModal: React.FC<Props> = ({view, open, row, onClose, onSaved}) => {
     const {message} = App.useApp();
     const [rows, setRows] = useState<DyOrderProduceWork[]>([]);
     const [loading, setLoading] = useState(false);
@@ -50,18 +64,48 @@ export const WorkPriceModal: React.FC<Props> = ({open, row, onClose, onSaved}) =
         setRows((previous) => previous.map((item, i) => (i === index ? {...item, ...patch} : item)));
     };
 
-    const handleOk = async () => {
+    const submit = useCallback(async (): Promise<{ok: boolean; message: string}> => {
         setSaving(true);
         try {
             await dyOrderAuxApi.saveProduceWork(rows);
             void message.success(t("保存成功"));
             onSaved();
+            return {ok: true, message: `已保存 ${rows.length} 道工序的工价信息`};
         } catch (error) {
-            void message.error(ErrorMessage(error, t('保存失败')));
+            const text = ErrorMessage(error, t('保存失败'));
+            void message.error(text);
+            return {ok: false, message: text};
         } finally {
             setSaving(false);
         }
+    }, [message, onSaved, rows]);
+
+    const handleOk = () => {
+        void submit();
     };
+
+    const bridgeContext = useMemo(() => ({
+        id: 'dyOrderWorkPrice',
+        title: t('维护工价'),
+        columns: COLUMNS,
+        rowKey: '_rowId',
+        getRows: () => rows.map((item, index) => ({_rowId: String(index), ...item})),
+        setRows: (next: Array<Record<string, unknown>>) => setRows(next.map((item) => {
+            const {_rowId: _ignored, ...rest} = item;
+            return rest as unknown as DyOrderProduceWork;
+        })),
+        lockReason: () => saving ? '保存中，暂时不能改' : loading ? '工序还在加载' : !row ? '单据还没加载完' : null,
+        submit,
+        close: onClose,
+        ready: () => !loading,
+        guide: {
+            summary: '逐道工序维护工价、倍率与工时，整表保存',
+            steps: ['items.get 读取工序行；items.update 改 WorkMmy / Rate / WorkTime；form.submit 保存'],
+            cautions: ['只读分身不能修改；工价与倍率由后端计算，这里只录入'],
+        },
+    }), [loading, onClose, row, rows, saving, submit]);
+    const bridge = useMemo(() => createDialogRowsBridge(() => bridgeContext), [bridgeContext]);
+    useUIBridgeDialog(view, bridge, open);
 
     return (
         <Modal

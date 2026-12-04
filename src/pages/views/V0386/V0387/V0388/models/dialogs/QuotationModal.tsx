@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {Alert, App, Button, Modal, Space, Table, Tag} from 'antd';
 import type {ColumnsType} from 'antd/es/table';
 import type {DyQuotationTask} from '@/api';
@@ -8,9 +8,12 @@ import type {DyOrderColorSize, DyOrderList} from '@/api/schemas/plm/dyOrder.ts';
 import {findEmployeeNoByName} from '@/services/employee';
 import {EXTRA_NOTIFY_EMPLOYEES} from "@/pages/views/V0386/V0387/V0388/constants.ts";
 import {usePageI18n} from '@/i18n/context';
+import {useUIBridgeDialog} from '@/pages/agent/ui-bridge';
+import type {UIDialogHost} from '@/pages/agent/ui-bridge';
 
 
 type Props = {
+    view: string;
     open: boolean;
     row: DyOrderList | null;
     onClose: () => void;
@@ -34,7 +37,7 @@ const yesNo = (value: unknown, t: (source: string) => string) => (
  * 2. 创建失败（缺工艺信息）时不是报错了事，而是问用户"是否通知相关人员"，
  *    确认后发消息给打样师 + 那 6 个固定工号，让他们去 PLM 补工艺。
  */
-export const QuotationModal: React.FC<Props> = ({open, row, onClose, onSaved}) => {
+export const QuotationModal: React.FC<Props> = ({view, open, row, onClose, onSaved}) => {
     const {message, modal} = App.useApp();
     const {t} = usePageI18n();
     const [colorSize, setColorSize] = useState<DyOrderColorSize[]>([]);
@@ -68,12 +71,12 @@ export const QuotationModal: React.FC<Props> = ({open, row, onClose, onSaved}) =
      * 通知收件人：打样师（按姓名查工号）+ 固定名单。查不到就只发固定名单。
      * 每次点通知时现查——员工表是会话缓存，不会有额外请求。
      */
-    const notifyEmployeeNos = async () => {
+    const notifyEmployeeNos = useCallback(async () => {
         const dyNo = row?.DyUser ? await findEmployeeNoByName(row.DyUser) : null;
         return [dyNo, ...EXTRA_NOTIFY_EMPLOYEES].filter((no): no is string => Boolean(no)).join(',');
-    };
+    }, [row]);
 
-    const sendNotice = async (target: DyOrderColorSize) => {
+    const sendNotice = useCallback(async (target: DyOrderColorSize) => {
         if (!row) return;
         const employeeNos = await notifyEmployeeNos();
         const msg = [
@@ -88,7 +91,7 @@ export const QuotationModal: React.FC<Props> = ({open, row, onClose, onSaved}) =
         ].join('\n');
         await notifyApi.send({msg, employeeNo: employeeNos});
         void message.success(t("通知成功"));
-    };
+    }, [message, notifyEmployeeNos, row, t]);
 
     const handleCreate = async (target: DyOrderColorSize) => {
         if (!row) return;
@@ -123,6 +126,105 @@ export const QuotationModal: React.FC<Props> = ({open, row, onClose, onSaved}) =
     };
 
     const canNotify = tasks.length > 0 && tasks[0].SewComplete === false;
+
+    const targetOf = useCallback((params: Record<string, unknown>) => {
+        const color = String(params.color ?? '').trim();
+        const size = String(params.size ?? '').trim();
+        const target = colorSize.find((item) => (item.Color ?? '') === color && (item.Size ?? '') === size);
+        if (!target) throw new Error(`没有颜色=${color}、尺码=${size} 的报价行：先 quotation.colorSize.get 取现有行`);
+        return target;
+    }, [colorSize]);
+
+    const bridge = useMemo<UIDialogHost>(() => ({
+        snapshot: () => ({
+            id: 'dyOrderQuotation',
+            title: t('发起报价'),
+            mode: 'view',
+            recordId: null,
+            fields: [],
+            errors: row?.IsSign ? [] : ['未产生报价任务：请先完成签字'],
+        }),
+        actions: () => [
+            {id: 'quotation.tasks.get', label: '读取报价任务', group: 'form', returns: 'result', effect: 'read'},
+            {id: 'quotation.colorSize.get', label: '读取颜色尺码行', group: 'form', returns: 'result', effect: 'read'},
+            {
+                id: 'quotation.create',
+                label: '创建报价单',
+                group: 'form',
+                effect: 'action',
+                disabled: loading || tasks.length === 0,
+                disabledReason: loading ? '报价任务还在加载' : tasks.length === 0 ? '没有可创建的报价任务' : undefined,
+                params: [
+                    {name: 'color', type: 'text', required: true, hint: '颜色，取 quotation.colorSize.get 的行'},
+                    {name: 'size', type: 'text', required: true, hint: '尺码，取 quotation.colorSize.get 的行'},
+                ],
+            },
+            {
+                id: 'quotation.notify',
+                label: '通知相关人员补工艺',
+                group: 'form',
+                effect: 'action',
+                disabled: loading || !canNotify,
+                disabledReason: loading ? '报价任务还在加载' : !canNotify ? '当前不需要通知（缝制任务已完成或没有任务）' : undefined,
+                params: [
+                    {name: 'color', type: 'text', required: true, hint: '颜色'},
+                    {name: 'size', type: 'text', required: true, hint: '尺码'},
+                ],
+            },
+            {id: 'form.cancel', label: '关闭', group: 'form', effect: 'action'},
+        ],
+        handlers: {
+            'quotation.tasks.get': () => ({total: tasks.length, rows: tasks}),
+            'quotation.colorSize.get': () => ({
+                total: colorSize.length,
+                rows: colorSize.map((item) => ({
+                    Color: item.Color,
+                    Size: item.Size,
+                    Qty: item.Qty,
+                })),
+            }),
+            'quotation.create': async (params) => {
+                if (!row) throw new Error('单据还没加载完');
+                const target = targetOf(params);
+                try {
+                    await dyQuotationApi.create({
+                        dyOrder: row.DyBillCode ?? '',
+                        color: target.Color ?? '',
+                        size: target.Size ?? '',
+                    });
+                    void message.success(t("创建成功"));
+                    onSaved();
+                    return `已创建报价单：${target.Color ?? ''}/${target.Size ?? ''}`;
+                } catch {
+                    throw new Error('创建报价失败：缺工艺信息。请让用户在界面上确认是否通知相关人员补工艺');
+                }
+            },
+            'quotation.notify': async (params) => {
+                const target = targetOf(params);
+                try {
+                    await sendNotice(target);
+                    return `已通知相关人员补齐 ${target.Color ?? ''}/${target.Size ?? ''} 的工艺信息`;
+                } catch (error) {
+                    throw new Error(ErrorMessage(error, t('通知失败')));
+                }
+            },
+            'form.cancel': () => {
+                onClose();
+                return '已关闭报价弹窗';
+            },
+        },
+        ready: () => !loading,
+        guide: {
+            summary: '查看报价任务完成情况，并按颜色 / 尺码创建报价单或通知补工艺',
+            steps: [
+                'quotation.tasks.get 看织造 / 缝制任务是否完成',
+                'quotation.colorSize.get 取颜色尺码行',
+                'quotation.create 传 color / size 创建报价单；不满足条件时用 quotation.notify 通知相关人员',
+            ],
+            cautions: ['只读分身不能创建或通知；创建失败通常表示缺少工艺信息'],
+        },
+    }), [canNotify, colorSize, loading, message, onClose, onSaved, row, sendNotice, t, targetOf, tasks]);
+    useUIBridgeDialog(view, bridge, open);
 
     const taskColumns: ColumnsType<DyQuotationTask> = [
         {title: t("织造任务完成"), width: 110, align: 'center', render: (_, item) => yesNo(item.KnitComplete, t)},

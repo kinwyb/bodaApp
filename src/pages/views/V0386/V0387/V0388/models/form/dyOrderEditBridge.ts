@@ -460,6 +460,7 @@ function formActions(): UIAction[] {
             id: 'form.setMany',
             label: '一次性设置多个字段',
             group: 'form',
+            effect: 'action',
             params: [
                 {
                     name: 'values',
@@ -477,6 +478,7 @@ function formActions(): UIAction[] {
             id: 'form.set',
             label: '设置单个字段',
             group: 'form',
+            effect: 'action',
             params: [
                 {name: 'field', type: 'text', required: true, hint: '字段 id（见 form.fields[].id），例如 Ywy'},
                 {name: 'value', type: 'text', hint: '新值；日期用 YYYY-MM-DD；业务员填姓名'},
@@ -487,6 +489,7 @@ function formActions(): UIAction[] {
             label: '读取明细（颜色矩阵 / 缝制辅料）',
             group: 'form',
             returns: 'result',
+            effect: 'read',
             params: [
                 {
                     name: 'table',
@@ -505,6 +508,7 @@ function formActions(): UIAction[] {
             id: 'items.update',
             label: '改明细的一行',
             group: 'form',
+            effect: 'action',
             params: [
                 {
                     name: 'table',
@@ -532,6 +536,7 @@ function formActions(): UIAction[] {
             id: 'items.add',
             label: '加一行明细',
             group: 'form',
+            effect: 'action',
             params: [
                 {
                     name: 'table',
@@ -558,6 +563,7 @@ function formActions(): UIAction[] {
             id: 'items.remove',
             label: '删明细的一行',
             group: 'form',
+            effect: 'action',
             params: [
                 {
                     name: 'table',
@@ -569,8 +575,8 @@ function formActions(): UIAction[] {
                 {name: 'rowId', type: 'text', required: true, hint: '要删的行 rowId（items.get 返回的）'},
             ],
         },
-        {id: 'form.submit', label: '保存', group: 'form'},
-        {id: 'form.cancel', label: '取消（关闭弹窗）', group: 'form'},
+        {id: 'form.submit', label: '保存', group: 'form', effect: 'action'},
+        {id: 'form.cancel', label: '取消（关闭弹窗）', group: 'form', effect: 'action'},
     ];
 }
 
@@ -897,7 +903,8 @@ export function createDyOrderEditBridge(read: () => DyOrderEditBridgeContext): U
             },
         },
         guide: FORM_GUIDE,
-        ready: () => read().isReady(),
+        // 加载失败也算“已落定”：让 agent 看到 errors，而不是在导航里白等 5 秒
+        ready: () => read().isReady() || Boolean(read().loadError()),
     };
 }
 

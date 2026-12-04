@@ -1,8 +1,10 @@
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {App, Form, Input, Modal, Radio, Select} from 'antd';
 import {dyDictApi, dyOrderFlowApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
 import type {DyMLType, DyOrderList} from "@/api/schemas/plm/dyOrder.ts";
+import {useUIBridgeDialog} from '@/pages/agent/ui-bridge';
+import {createDialogFormBridge} from '@/pages/agent/ui-bridge';
 
 import { createPageTranslator } from '@/i18n';
 
@@ -12,6 +14,7 @@ const t = createPageTranslator("V0386_V0387_V0388");
 export type SimpleSettingKind = 'category' | 'tdPlate' | 'special' | 'fabric';
 
 type Props = {
+    view: string;
     open: boolean;
     kind: SimpleSettingKind | null;
     row: DyOrderList | null;
@@ -35,7 +38,7 @@ const TITLES: Record<SimpleSettingKind, string> = {
  * 特殊设置是唯一没有输入的：它提交的是固定的难度系数与打样师（旧系统写死的常量），
  * 相当于把单据标记成「特殊件」，所以界面上只做确认。
  */
-export const SimpleSettingModal: React.FC<Props> = ({open, kind, row, onClose, onSaved}) => {
+export const SimpleSettingModal: React.FC<Props> = ({view, open, kind, row, onClose, onSaved}) => {
     const {message} = App.useApp();
     const [form] = Form.useForm<{ level?: string; memo?: string; mlTypeID?: string }>();
     const [mlTypes, setMlTypes] = useState<DyMLType[]>([]);
@@ -56,9 +59,14 @@ export const SimpleSettingModal: React.FC<Props> = ({open, kind, row, onClose, o
         }
     }, [open, kind, form]);
 
-    const handleOk = async () => {
-        if (!row || !kind) return;
-        const values = await form.validateFields();
+    const submit = useCallback(async (): Promise<{ok: boolean; message: string}> => {
+        if (!row || !kind) return {ok: false, message: '弹窗目标还未就绪'};
+        let values: { level?: string; memo?: string; mlTypeID?: string };
+        try {
+            values = await form.validateFields();
+        } catch {
+            return {ok: false, message: '请先填写必填项'};
+        }
         setSaving(true);
         try {
             if (kind === 'category') {
@@ -80,12 +88,69 @@ export const SimpleSettingModal: React.FC<Props> = ({open, kind, row, onClose, o
             }
             void message.success(t("设置成功"));
             onSaved();
+            return {ok: true, message: `${t(TITLES[kind])}已保存`};
         } catch (error) {
-            void message.error(ErrorMessage(error, t('设置失败')));
+            const text = ErrorMessage(error, t('设置失败'));
+            void message.error(text);
+            return {ok: false, message: text};
         } finally {
             setSaving(false);
         }
+    }, [form, kind, message, onSaved, row]);
+
+    const handleOk = () => {
+        void submit();
     };
+
+    const fields = useMemo(() => {
+        if (kind === 'category') {
+            return [{
+                id: 'level',
+                label: t('款式分类'),
+                type: 'select' as const,
+                required: true,
+                options: ['A', 'B', 'C'],
+                hint: 'A=简单类，B=复杂类，C=特殊类',
+            }];
+        }
+        if (kind === 'tdPlate') {
+            return [{id: 'memo', label: t('制版说明'), type: 'textarea' as const, required: true}];
+        }
+        if (kind === 'fabric') {
+            return [{
+                id: 'mlTypeID',
+                label: t('面料类型'),
+                type: 'select' as const,
+                required: true,
+                options: mlTypes.map((item) => String(item.ID ?? '')),
+            }];
+        }
+        return [];
+    }, [kind, mlTypes]);
+
+    const bridgeContext = useMemo(() => ({
+        id: `dyOrderSetting.${kind ?? 'none'}`,
+        title: kind ? t(TITLES[kind]) : t('辅助设置'),
+        mode: 'edit' as const,
+        fields: () => fields,
+        values: () => form.getFieldsValue(),
+        write: kind === 'special'
+            ? undefined
+            : (patch: Record<string, unknown>) => form.setFieldsValue(patch),
+        lockReason: () => saving ? '保存中，暂时不能改' : !row || !kind ? '弹窗目标还未就绪' : null,
+        submit,
+        close: onClose,
+        ready: () => Boolean(row && kind),
+        guide: {
+            summary: kind === 'special' ? '确认把单据标记为特殊件' : '填写一个设置字段并保存',
+            steps: kind === 'special'
+                ? ['直接 form.submit；这是固定值的确认操作，不需要填字段']
+                : ['form.setMany 写字段，再 form.submit'],
+            cautions: ['只读分身不能修改；取消用 form.cancel'],
+        },
+    }), [fields, form, kind, onClose, row, saving, submit]);
+    const bridge = useMemo(() => createDialogFormBridge(() => bridgeContext), [bridgeContext]);
+    useUIBridgeDialog(view, bridge, open);
 
     if (!kind) return null;
 

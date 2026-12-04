@@ -1,8 +1,9 @@
 import type {CommandItem} from '@/components/CommandBar';
+import {approvalForCommand} from '@/components/commandItem';
 import type {UIColumn, UIGuide, UISnapshotData} from '@/pages/agent/protocol';
 import type {UIBridgeHandler, UIBridgeHost} from '@/pages/agent/ui-bridge';
 import type {DyOrderCheckData, DyOrderErrData, DyOrderInfo} from '@/api/schemas/plm/dyOrder.ts';
-import {flattenCommands} from "@/components/commands/flatten.ts";
+import {flattenCommands, flattenCommandsHandler} from "@/components/commands/flatten.ts";
 
 /**
  * 打样单「详情页签」的界面桥。
@@ -63,6 +64,8 @@ const GUIDE: UIGuide = {
         '命令为什么不可用看 disabledReason：这张单还没加载完时全部禁用',
         '「返回列表」只是切回列表页签，不会关闭详情',
         '打印会拉起浏览器打印对话框，触发后不会自动确认',
+        '难度系数 / 维护工价 / 附件 / 辅助设置 / 核板 / 计划交期 / 指派TD / 授权 / 报价 / 染色意见 / 更新辅料等单行弹窗' +
+            '目前没有弹窗桥：命令只能打开入口，具体填写与确认需要用户在界面上完成',
     ],
 };
 
@@ -196,6 +199,7 @@ export function createDyOrderDetailBridge(
             danger: item.danger,
             disabled: item.disabled,
             waitConfirm: item.waitConfirm,
+            params: item.params,
             disabledReason: item.disabled
                 ? (loaded ? '当前状态不满足，界面上会给出具体原因' : '这张单的详情还没加载完')
                 : undefined,
@@ -266,27 +270,14 @@ export function createDyOrderDetailBridge(
         };
     };
 
-    /*
-     * handlers 与 actions 一一对应：命令是页面给的（`CommandItem.onClick`），桥只负责
-     * 「找到它、点一下、回报」。所以按 key 注册、执行时重新读最新命令，
-     * 不用创建桥那一刻的闭包（否则会拿到过期的 disabled / onClick）。
-     */
     const handlers: Record<string, UIBridgeHandler> = {};
-    flattenCommands(read().commands).forEach((item) => {
-        handlers[item.key] = () => {
-            const latest = flattenCommands(read().commands).find((command) => command.key === item.key);
-            if (!latest?.onClick) throw new Error(`「${item.label}」当前不可执行`);
-            latest.onClick();
-            return latest.waitConfirm
-                ? `「${latest.label}」已触发，等用户在界面上确认`
-                : `已执行：${latest.label}`;
-        };
-    });
+    flattenCommandsHandler(read().commands, handlers);
 
     return {
         snapshot,
         handlers,
+        approval: (actionId, params) => approvalForCommand(flattenCommands(read().commands), actionId, params),
         // 快照结构依赖详情数据（数据没到时给的是占位表）
-        ready: () => read().detail !== null,
+        ready: () => read().detail !== null || Boolean(read().error),
     };
 }
