@@ -1,7 +1,6 @@
 import type { LocaleMessages } from '../../../types';
 
 export default {
-  "取消": "Cancel",
   "在左侧选择报表，设置查询条件后点击「确定」": "Select a report on the left, set the query conditions, then click Apply.",
   "所在目录": "Folder",
   "执行查询": "Run query",

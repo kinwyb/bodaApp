@@ -1,10 +1,7 @@
 import type { LocaleMessages } from '../../../types';
 
 export default {
-  "保存": "Save",
   "出库单保存成功": "Outbound order saved.",
-  "删除": "Delete",
-  "删除成功": "Deleted",
   "制单人": "Created by",
   "制单人：": "Created by:",
   "制单日期：": "Created date:",
@@ -13,16 +10,9 @@ export default {
   "单据号": "Document number",
   "单据号：": "Document number:",
   "单据日期": "Bill Date",
-  "取消": "Cancel",
-  "尺码": "Size",
   "扫描或输入条码后回车": "Scan or enter a barcode and press Enter.",
-  "数量": "Number",
   "新增出库单": "Add outbound order",
   "新增白坯出库单": "Add greige outbound order",
-  "日期": "Date",
-  "机台号": "Machine no.",
-  "查询": "Query",
-  "没有任何记录": "No Records",
   "没有查到条码数据": "No barcode data found.",
   "派工单号": "Dispatch No",
   "物料号": "Material number",
@@ -31,9 +21,5 @@ export default {
   "班次时间": "Shift time",
   "白坯出库单": "Greige outbound order",
   "确定删除选中数据?": "Delete the selected data?",
-  "确认": "Confirm",
-  "行号": "Row No",
-  "订单号": "Order Code",
   "重复条码": "Duplicate barcode",
-  "颜色": "Color",
 } satisfies LocaleMessages;

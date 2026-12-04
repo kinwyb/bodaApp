@@ -11,11 +11,8 @@ export default {
   "出货期": "Ngày xuất hàng",
   "发货数": "Số lượng xuất",
   "已下单汇总": "Tổng hợp đã đặt",
-  "查询": "Yêu cầu",
   "欠发货数": "Số lượng còn thiếu xuất",
-  "组织": "DỆT",
   "美元": "USD",
   "计划下单数": "Số lượng dự kiến đặt",
-  "订单号": "Số đơn hàng",
   "货币": "Tiền tệ",
 } satisfies LocaleMessages;

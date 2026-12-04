@@ -1,7 +1,6 @@
 import type { LocaleMessages } from '../../../types';
 
 export default {
-  "取消": "Hủy",
   "在左侧选择报表，设置查询条件后点击「确定」": "Chọn báo cáo bên trái, đặt điều kiện truy vấn rồi nhấn Áp dụng.",
   "所在目录": "Thư mục",
   "执行查询": "Chạy truy vấn",

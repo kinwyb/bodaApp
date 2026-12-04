@@ -1,15 +1,11 @@
 import type { LocaleMessages } from '../../../types';
 
 export default {
-  "业务员": "Salesman",
   "业务组": "Business group",
-  "产地": "Origin",
   "实际下单期": "Actual order date",
   "客户": "Customer",
   "批次数": "Batch count",
   "染色总重量(kg)": "Total dyeing weight (kg)",
-  "查询": "Query",
-  "款号": "Product Code",
   "款式名称": "Style name",
   "款式数量": "Style quantity",
   "生产月份": "Production month",
@@ -19,7 +15,6 @@ export default {
   "缝制大类": "Sewing category",
   "缝制总工时(h)": "Total sewing hours (h)",
   "计划下单期": "Planned order date",
-  "订单号": "Order Code",
   "订单类型": "Order type",
   "走货月份": "Shipment month",
   "走货期": "Take the goods time",

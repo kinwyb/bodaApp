@@ -11,11 +11,8 @@ export default {
   "出货期": "Shipment date",
   "发货数": "Shipped quantity",
   "已下单汇总": "Ordered summary",
-  "查询": "Query",
   "欠发货数": "Outstanding shipment quantity",
-  "组织": "organization",
   "美元": "USD",
   "计划下单数": "Planned order quantity",
-  "订单号": "Order Code",
   "货币": "Currency",
 } satisfies LocaleMessages;

@@ -2,23 +2,18 @@ import type { LocaleMessages } from '../../../types';
 
 export default {
   // 命令条 / 查询条
-  "编辑": "Sửa",
   "发布": "Phát hành",
-  "查询": "Truy vấn",
   "款号:": "Mã kiểu:",
-  "款号": "Mã kiểu",
   "款号不能为空": "Mã kiểu không được để trống",
   "工艺包": "Gói công nghệ",
   "工艺包物料": "Vật tư gói công nghệ",
   "按款号查询后显示工艺包": "Truy vấn theo mã kiểu để hiển thị gói công nghệ",
-  "数据加载失败": "Tải dữ liệu thất bại",
   "BOM矩阵加载失败": "Tải ma trận BOM thất bại",
   "发布情况加载失败": "Tải trạng thái phát hành thất bại",
   "物料ID异常": "ID vật tư không hợp lệ",
   // 工艺包 / 物料表列头
   "打样单号": "Số đơn làm mẫu",
   "打样类型": "Loại làm mẫu",
-  "订单号": "Số đơn hàng",
   "款式名称": "Tên kiểu",
   "版本号": "Số phiên bản",
   "部件名称": "Tên bộ phận",
@@ -33,7 +28,6 @@ export default {
   "发布人": "Người phát hành",
   "发布时间": "Thời gian phát hành",
   // 子项物料表列头
-  "行号": "Số dòng",
   "项目专用": "Riêng dự án",
   "季度号/通用": "Số quý / Thông dụng",
   "色纱色": "Màu sợi",
@@ -51,16 +45,11 @@ export default {
   "向上取整": "Làm tròn lên",
   // 配色 / 配码分组列头
   "物料": "Vật tư",
-  "颜色": "Màu",
   "损耗数量": "Số lượng hao hụt",
   "尺码系数": "Hệ số cỡ",
   "尺码用量": "Lượng dùng theo cỡ",
   // 编辑弹窗
   "BOM矩阵": "Ma trận BOM",
-  "保存": "LƯU",
-  "复制": "Sao chép",
-  "取消": "Hủy",
-  "重试": "Thử lại",
   "知道了": "Đã hiểu",
   "复制后保存成功才可用": "Chỉ khả dụng sau khi lưu thành công",
   "产成品物料": "Vật tư thành phẩm",
@@ -70,7 +59,6 @@ export default {
   "保存校验没通过": "Kiểm tra dữ liệu lưu không đạt",
   "还有": "còn",
   "处没列出来，见表格里标红的格子": "mục chưa liệt kê; xem các ô tô đỏ trong bảng",
-  "保存成功": "Đã lưu",
   "请选择特征件": "Hãy chọn mặt hàng đặc trưng",
   "产成品颜色属性获取异常": "Lỗi lấy thuộc tính màu của thành phẩm",
   "产成品尺码属性获取异常": "Lỗi lấy thuộc tính cỡ của thành phẩm",
@@ -88,7 +76,6 @@ export default {
   "主单位": "Đơn vị chính",
   "换算率": "Tỷ lệ quy đổi",
   "单位": "Đơn vị",
-  "项目": "Dự án",
   // 设置NC物料弹窗
   "设置NC物料": "Thiết lập vật tư NC",
   "绑定": "Liên kết",

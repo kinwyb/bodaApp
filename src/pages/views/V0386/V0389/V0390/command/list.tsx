@@ -111,7 +111,7 @@ export const enableCommand: KnitProcessListFactory = ({getSelectedRows, setEnabl
     };
     return {
         key: 'enable',
-        label: t('停用'),
+        label: t('停用所选'),
         icon: <StopOutlined/>,
         danger: true,
         disabled: getSelectedRows().length === 0,
@@ -127,7 +127,7 @@ export const enableCommand: KnitProcessListFactory = ({getSelectedRows, setEnabl
             },
             {
                 key: 'enable.off',
-                label: t('停用'),
+                label: t('停用所选'),
                 icon: <StopOutlined/>,
                 menuCode: enablePowerID,
                 onClick: () => run(0),

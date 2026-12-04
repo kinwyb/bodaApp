@@ -2,23 +2,18 @@ import type { LocaleMessages } from '../../../types';
 
 export default {
   // 命令条 / 查询条
-  "编辑": "Edit",
   "发布": "Release",
-  "查询": "Query",
   "款号:": "Style code:",
-  "款号": "Style code",
   "款号不能为空": "Style code is required",
   "工艺包": "Process pack",
   "工艺包物料": "Process pack materials",
   "按款号查询后显示工艺包": "Query by style code to show process packs",
-  "数据加载失败": "Failed to load data",
   "BOM矩阵加载失败": "Failed to load BOM matrix",
   "发布情况加载失败": "Failed to load publish status",
   "物料ID异常": "Invalid material ID",
   // 工艺包 / 物料表列头
   "打样单号": "Sample order no.",
   "打样类型": "Sample type",
-  "订单号": "Order no.",
   "款式名称": "Style name",
   "版本号": "Version",
   "部件名称": "Part name",
@@ -33,7 +28,6 @@ export default {
   "发布人": "Released by",
   "发布时间": "Release time",
   // 子项物料表列头
-  "行号": "Row no.",
   "项目专用": "Project-specific",
   "季度号/通用": "Season / General",
   "色纱色": "Yarn color",
@@ -51,16 +45,11 @@ export default {
   "向上取整": "Round up",
   // 配色 / 配码分组列头
   "物料": "Material",
-  "颜色": "Color",
   "损耗数量": "Loss qty",
   "尺码系数": "Size coefficient",
   "尺码用量": "Size usage",
   // 编辑弹窗
   "BOM矩阵": "BOM matrix",
-  "保存": "Save",
-  "复制": "Copy",
-  "取消": "Cancel",
-  "重试": "Retry",
   "知道了": "Got it",
   "复制后保存成功才可用": "Available after a successful save",
   "产成品物料": "Finished product material",
@@ -70,7 +59,6 @@ export default {
   "保存校验没通过": "Save validation failed",
   "还有": "and",
   "处没列出来，见表格里标红的格子": "more not listed; see the red cells in the table",
-  "保存成功": "Saved",
   "请选择特征件": "Select a feature item",
   "产成品颜色属性获取异常": "Failed to get the finished product's color attributes",
   "产成品尺码属性获取异常": "Failed to get the finished product's size attributes",
@@ -88,7 +76,6 @@ export default {
   "主单位": "Primary unit",
   "换算率": "Conversion rate",
   "单位": "Unit",
-  "项目": "Project",
   // 设置NC物料弹窗
   "设置NC物料": "Set NC material",
   "绑定": "Bind",
