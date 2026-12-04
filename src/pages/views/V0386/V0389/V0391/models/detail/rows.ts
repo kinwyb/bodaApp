@@ -1,0 +1,33 @@
+import type {BomRow} from '../../types';
+
+/** BOM 新行：损耗默认 2（旧站 addTableRow 的默认值），辅助属性与供应商都留空 */
+export const createBomRow = (key: string): BomRow => ({
+    __key: key,
+    SortNo: 0,
+    MaterialCode: '',
+    MaterialName: '',
+    MaterialVID: '',
+    MaterialSpec: '',
+    MaterialType: '',
+    VFree1: '',
+    VFree1Name: '',
+    VFree4: '',
+    VFree4Name: '',
+    VFree5: '',
+    VFree5Name: '',
+    VFree6: '',
+    VFree6Name: '',
+    VFree7: '',
+    VFree7Name: '',
+    VFree8: '',
+    VFree8Name: '',
+    VFree9: '',
+    VFree9Name: '',
+    Num: '',
+    Unit: '',
+    UnitID: '',
+    Productor: '',
+    ProductorID: '',
+    Loss: '2',
+    Memo: '',
+});

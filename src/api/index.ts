@@ -89,6 +89,17 @@ export type {
     KnitProcessMaterial,
     KnitProcessSizeSpec,
 } from './modules/plm/knitProcess';
+export {sewProcessApi} from './modules/plm/sewProcess';
+export type {
+    SewProcess,
+    SewProcessQuery,
+    SewProcessPaging,
+    SewProcessListResult,
+    SewProcessMaterial,
+    SewProcessWork,
+    SewProcessWorkQuery,
+    SewProcessWorkStep,
+} from './modules/plm/sewProcess';
 export {dyDictApi, dyOrderAuxApi, dyOrderFlowApi, dyQuotationApi, notifyApi} from './modules/produce/dyOrderFlow';
 export type {DyQuotationTask} from './modules/produce/dyOrderFlow';
 export type {
