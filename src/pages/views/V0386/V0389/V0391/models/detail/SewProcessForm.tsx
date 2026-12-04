@@ -1,12 +1,12 @@
 import React, {useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState} from 'react';
 import {App, Button, Card, Descriptions, Empty, Image, Select, Spin, Upload} from 'antd';
 import {UploadOutlined} from '@ant-design/icons';
-import {getToken, sewProcessApi, UPLOAD_URL} from '@/api';
+import {getToken, resourceUrl, sewProcessApi, UPLOAD_URL} from '@/api';
 import {ErrorMessage} from '@/api/request';
 import {usePageI18n} from '@/i18n/context';
 import {toStringOrEmpty} from '@/utils';
 import type {SewProcessMaterial, SewProcessWorkStep} from '@/api';
-import {resourceUrl, STEP_GROUPS} from '../../constants';
+import {STEP_GROUPS} from '../../constants';
 import type {BomRow, SewProcessDetail, SewProcessFormApi, StepGroup, StepRow} from '../../types';
 import {BomTable, type BomTableApi} from './BomTable';
 /**

@@ -2,10 +2,9 @@ import React, {useCallback, useImperativeHandle, useMemo, useRef, useState} from
 import {App, Card, Col, Empty, Form, Input, InputNumber, Row, Select} from 'antd';
 import {MACHINE_SIZES, MACHINE_TYPES, machinePinOf, ND_LIST, RATIO_OPTIONS, SP_PROCESS_LIST,} from '../../constants';
 import type {KnitProcess, KnitProcessMaterial, KnitProcessSizeSpec} from '@/api';
-import {knitProcessApi} from '@/api';
+import {knitProcessApi, resourceUrl} from '@/api';
 import {ErrorMessage} from '@/api/request';
 import {isBlankExcept, toStringOrEmpty} from '@/utils';
-import {API_BASE_URL} from '@/utils/runtime-config';
 import {usePageI18n} from '@/i18n/context';
 import type {KnitProcessFormApi, MaterialRow, SizeSpecRow} from '../../types';
 import {MaterialTable, type MaterialTableApi} from './MaterialTable';
@@ -205,11 +204,7 @@ export const KnitProcessForm = React.forwardRef<KnitProcessFormApi, Props>(funct
     const WEAVE_FIELD_FLEX = '20%';
     const WEAVE_LABEL_FLEX = '92px';
 
-    const imageUrl = detail.KnitImage
-        ? /^https?:\/\//i.test(detail.KnitImage)
-            ? detail.KnitImage
-            : `${API_BASE_URL}/res/read?filename=${encodeURIComponent(detail.KnitImage)}`
-        : '';
+    const imageUrl = resourceUrl(detail.KnitImage);
 
     return (
         <Form

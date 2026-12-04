@@ -3,11 +3,11 @@ import {App, Button, Image, Input, InputNumber, Select, Table, Tooltip, Upload} 
 import type {ColumnsType} from 'antd/es/table';
 import type {UploadProps} from 'antd';
 import {DeleteOutlined, PlusOutlined, UploadOutlined, VerticalAlignTopOutlined} from '@ant-design/icons';
-import {getToken, UPLOAD_URL} from '@/api';
+import {getToken, resourceUrl, UPLOAD_URL} from '@/api';
 import WorkProcessSelect from '@/components/nc/workProcessSelect';
 import {usePageI18n} from '@/i18n/context';
 import {toStringOrEmpty} from '@/utils';
-import {calcTestVal, calcWorkQty, ND_LIST, resourceUrl} from '../../constants';
+import {calcTestVal, calcWorkQty, ND_LIST} from '../../constants';
 import type {StepGroup, StepRow} from '../../types';
 import {createStepRow} from './rows';
 

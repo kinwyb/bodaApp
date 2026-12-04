@@ -2,11 +2,11 @@ import React, {useCallback, useImperativeHandle, useMemo, useState} from 'react'
 import {App, Card, Descriptions, Empty, Image, Input, Upload} from 'antd';
 import {UploadOutlined} from '@ant-design/icons';
 import type {SewProcessWork, SewProcessWorkStep} from '@/api';
-import {getToken, sewProcessApi, UPLOAD_URL} from '@/api';
+import {getToken, resourceUrl, sewProcessApi, UPLOAD_URL} from '@/api';
 import {ErrorMessage} from '@/api/request';
 import {usePageI18n} from '@/i18n/context';
 import {toStringOrEmpty} from '@/utils';
-import {calcTestVal, calcWorkQty, resourceUrl, STEP_GROUPS} from '../../constants';
+import {calcTestVal, calcWorkQty, STEP_GROUPS} from '../../constants';
 import type {SewProcessWorkFormApi, StepGroup, StepRow} from '../../types';
 import {createStepRow} from './rows';
 import {StepTable, type StepGroupData} from './StepTable';

@@ -14,7 +14,7 @@ export {
     request,
     setToken,
 } from './request';
-export {UPLOAD_URL} from './modules/upload';
+export {resourceUrl, UPLOAD_URL} from './modules/upload';
 export {powerApi} from './modules/power.ts';
 export type {DesktopMenu, UserMenu} from './modules/power.ts';
 export {viewApi} from './modules/view';
