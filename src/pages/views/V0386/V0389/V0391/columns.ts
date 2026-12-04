@@ -14,7 +14,7 @@ export function buildSewProcessColumns(t: Translate): AppColumnDef[] {
         {field: 'OrderCode', title: t('订单号'), width: 150},
         {field: 'StyleCode', title: t('款号'), width: 100, sortable: true},
         {field: 'ProductType', title: t('样品类型'), width: 90},
-        {field: 'ProductName', title: t('款名称'), width: 180, fillRemaining: true},
+        {field: 'ProductName', title: t('款名称'), minWidth: 100, fillRemaining: true},
         {field: 'SewProcessName', title: t('工艺名称'), width: 180},
         {field: 'Color', title: t('颜色'), width: 100},
         {field: 'Size', title: t('尺码'), width: 70},

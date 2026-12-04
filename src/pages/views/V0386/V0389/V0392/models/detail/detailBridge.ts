@@ -24,6 +24,7 @@ const GUIDE: UIGuide = {
         '详情默认只读；先执行 edit 进入编辑态，改完再次执行 edit 保存',
         '工艺名称用 form.setMany 写 SewProcessWorkName',
         '工序用 steps.update / steps.add / steps.remove；rowId 取 steps.rows[].__key，group 取 FJStep / XJStep / SewStep / JYStep',
+        '工序描述 WorkDesc 由所选工序档案带出，只读；不要把 WorkDesc 放进 steps.update',
         '改 ND 或 GJ 会自动重算 TestVal 与 WorkQty；保存时再统一按测试值重算标准产量',
         '「粘贴工序」按另一条工序的单据编码复制四组工序；「预览」把四组合并查看并导出',
     ],
@@ -75,7 +76,6 @@ const STEP_COLUMNS: UIColumn[] = [
 
 const STEP_WRITABLE_FIELDS = [
     'WorkName',
-    'WorkDesc',
     'Memo',
     'WorkGroup',
     'ND',

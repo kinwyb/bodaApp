@@ -16,7 +16,7 @@ export function buildSewProcessWorkColumns(t: Translate): AppColumnDef[] {
         {field: 'StyleCode', title: t('款号'), width: 120, sortable: true},
         {
             field: 'WorkComplete',
-            title: t('是否工序完成'),
+            title: t('工序完成'),
             width: 110,
             dataType: 'boolean',
             sortable: true,
@@ -24,7 +24,7 @@ export function buildSewProcessWorkColumns(t: Translate): AppColumnDef[] {
         },
         {
             field: 'CostComplete',
-            title: t('是否完成工价'),
+            title: t('工价完成'),
             width: 110,
             dataType: 'boolean',
             sortable: true,
@@ -36,6 +36,6 @@ export function buildSewProcessWorkColumns(t: Translate): AppColumnDef[] {
         {field: 'SewProcessWorkName', title: t('工艺名称'), width: 200},
         {field: 'UpdateUser', title: t('更新人'), width: 70},
         {field: 'UpdateTime', title: t('更新时间'), width: 140, dataType: 'datetime'},
-        {field: 'SewProcessWorkID', title: t('单据编码'), width: 170, fillRemaining: true},
+        {field: 'SewProcessWorkID', title: t('单据编码'), minWidth: 100, fillRemaining: true},
     ];
 }

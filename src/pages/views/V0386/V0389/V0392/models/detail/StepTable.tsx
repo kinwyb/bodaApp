@@ -1,7 +1,7 @@
 import React, {useCallback, useMemo, useState} from 'react';
-import {App, Button, Image, Input, InputNumber, Select, Table, Tooltip, Upload} from 'antd';
-import type {ColumnsType} from 'antd/es/table';
 import type {UploadProps} from 'antd';
+import {App, Button, ConfigProvider, Image, Input, InputNumber, Select, Table, Tooltip, Upload} from 'antd';
+import type {ColumnsType} from 'antd/es/table';
 import {DeleteOutlined, PlusOutlined, UploadOutlined, VerticalAlignTopOutlined} from '@ant-design/icons';
 import {getToken, resourceUrl, UPLOAD_URL} from '@/api';
 import WorkProcessSelect from '@/components/nc/workProcessSelect';
@@ -46,7 +46,7 @@ type GroupRecord = {
     count: number;
 };
 
-type RowRecord = StepRow & {__type: 'row'; __group: StepGroup};
+type RowRecord = StepRow & { __type: 'row'; __group: StepGroup };
 type TableRecord = GroupRecord | RowRecord;
 
 const isGroup = (record: TableRecord): record is GroupRecord => record.__type === 'group';
@@ -85,7 +85,7 @@ const ImagesCell: React.FC<{
         },
         onChange: (info) => {
             if (info.file.status !== 'done') return;
-            const response = info.file.response as {code?: number; data?: string; errmsg?: string} | undefined;
+            const response = info.file.response as { code?: number; data?: string; errmsg?: string } | undefined;
             if (response?.code !== 0 || !response.data) {
                 void message.error(response?.errmsg || t('图片上传失败'));
                 return;
@@ -112,7 +112,14 @@ const ImagesCell: React.FC<{
                                     danger
                                     type="text"
                                     icon={<DeleteOutlined/>}
-                                    style={{position: 'absolute', top: -6, right: -6, padding: 0, height: 16, minWidth: 16}}
+                                    style={{
+                                        position: 'absolute',
+                                        top: -6,
+                                        right: -6,
+                                        padding: 0,
+                                        height: 16,
+                                        minWidth: 16
+                                    }}
                                     onClick={() => onChange?.({Images: images.filter((item) => item !== name)})}
                                 />
                             )}
@@ -134,18 +141,18 @@ const ImagesCell: React.FC<{
  *
  * 四组工序（分检 / 修剪 / 缝制 / 检验）合到**一张表**里，用整行分组标题隔开：
  * 列头、横向滚动、列宽只有一份，滚到哪儿都不会出现「内容和标题对不上」。
- * 表格自带纵向滚动（`scroll.y`），列头始终吸在表头位置。
+ * 表格不设固定高度：明细随数据自然撑开，整页只有页面外层一条滚动条。
  *
  * 写操作只在 `variant='work'` 且 `editable` 时开放；工艺页面以 `process` 引用，
  * 全部列只读、没有添加/删除/插入按钮。
  */
 export const StepTable: React.FC<Props> = ({
-    variant = 'work',
-    groups,
-    onChange,
-    onDelete,
-    editable = true,
-}) => {
+                                               variant = 'work',
+                                               groups,
+                                               onChange,
+                                               onDelete,
+                                               editable = true,
+                                           }) => {
     const {t} = usePageI18n();
     const [deletingKey, setDeletingKey] = useState('');
     const writable = variant === 'work' && editable && Boolean(onChange);
@@ -222,7 +229,7 @@ export const StepTable: React.FC<Props> = ({
         const indexColumn = (count: number) => ({
             title: t('序号'),
             dataIndex: 'RowNo',
-            width: 50,
+            width: 40,
             onCell: (record: TableRecord) => (
                 isGroup(record)
                     ? {colSpan: count, style: {padding: 0, background: '#f5f5f5'}}
@@ -321,25 +328,14 @@ export const StepTable: React.FC<Props> = ({
                             value={toStringOrEmpty(row.WorkName)}
                             onChange={(code, process) => cellPatch(group, row, {
                                 WorkName: process ? toStringOrEmpty(process.CrcName) || code : code,
+                                WorkDesc: process ? toStringOrEmpty(process.CrcDesc) : '',
                             })}
                         />
                     )
                     : readonly(row, 'WorkName');
             }),
-            dataColumn(t('工序描述'), 'WorkDesc', 240, (row) => {
-                const group = groupOf(row.__group);
-                if (!group) return null;
-                return writable
-                    ? (
-                        <Input.TextArea
-                            size="small"
-                            autoSize={{minRows: 1, maxRows: 4}}
-                            value={toStringOrEmpty(row.WorkDesc)}
-                            onChange={(event) => cellPatch(group, row, {WorkDesc: event.target.value})}
-                        />
-                    )
-                    : readonly(row, 'WorkDesc');
-            }),
+            /** 工序描述由所选工序档案带出，不能在表格里改 */
+            dataColumn(t('工序描述'), 'WorkDesc', 240, (row) => readonly(row, 'WorkDesc')),
             dataColumn(t('操作要求'), 'Memo', 340, (row) => {
                 const group = groupOf(row.__group);
                 if (!group) return null;
@@ -368,7 +364,7 @@ export const StepTable: React.FC<Props> = ({
                 if (!group) return null;
                 return writable ? text(group, row, 'WorkGroup') : readonly(row, 'WorkGroup');
             }),
-            dataColumn(t('难易度'), 'ND', 100, (row) => {
+            dataColumn(t('难易度'), 'ND', 70, (row) => {
                 const group = groupOf(row.__group);
                 if (!group) return null;
                 return writable
@@ -384,22 +380,22 @@ export const StepTable: React.FC<Props> = ({
                     )
                     : readonly(row, 'ND');
             }),
-            dataColumn(t('用针型号'), 'PinSpec', 90, (row) => {
+            dataColumn(t('用针型号'), 'PinSpec', 70, (row) => {
                 const group = groupOf(row.__group);
                 if (!group) return null;
                 return writable ? text(group, row, 'PinSpec') : readonly(row, 'PinSpec');
             }),
-            dataColumn(t('针距'), 'PinWidth', 90, (row) => {
+            dataColumn(t('针距'), 'PinWidth', 70, (row) => {
                 const group = groupOf(row.__group);
                 if (!group) return null;
                 return writable ? text(group, row, 'PinWidth') : readonly(row, 'PinWidth');
             }),
-            dataColumn(t('测试S/PC'), 'TestVal', 95, (row) => {
+            dataColumn(t('测试S/PC'), 'TestVal', 70, (row) => {
                 const group = groupOf(row.__group);
                 if (!group) return null;
                 return writable ? text(group, row, 'TestVal') : readonly(row, 'TestVal');
             }),
-            dataColumn(t('报价工价'), 'GJ', 95, (row) => {
+            dataColumn(t('报价工价'), 'GJ', 80, (row) => {
                 const group = groupOf(row.__group);
                 if (!group) return null;
                 if (!writable) return readonly(row, 'GJ');
@@ -413,7 +409,7 @@ export const StepTable: React.FC<Props> = ({
                     />
                 );
             }),
-            dataColumn(t('标准产量'), 'WorkQty', 95, (row) => <span>{calcWorkQty(row.TestVal)}</span>),
+            dataColumn(t('标准产量'), 'WorkQty', 80, (row) => <span>{calcWorkQty(row.TestVal)}</span>),
             ...(writable
                 ? [{
                     title: t('操作'),
@@ -463,16 +459,19 @@ export const StepTable: React.FC<Props> = ({
     }, [addRow, cellPatch, deletingKey, groupOf, insertAt, recalc, removeAt, t, variant, writable]);
 
     return (
-        <Table<TableRecord>
-            rowKey="__key"
-            size="small"
-            bordered
-            pagination={false}
-            columns={columns}
-            dataSource={records}
-            scroll={{x: variant === 'process' ? 1460 : 1660, y: 'calc(100vh - 400px)'}}
-            rowClassName={(record) => (isGroup(record) ? 'step-group-row' : '')}
-            locale={{emptyText: t('暂无工序')}}
-        />
+        // 外层 Card 已经负责圆角，表头再圆一次会在左上角露出底色缺口
+        <ConfigProvider theme={{components: {Table: {headerBorderRadius: 0}}}}>
+            <Table<TableRecord>
+                rowKey="__key"
+                size="small"
+                bordered
+                pagination={false}
+                columns={columns}
+                dataSource={records}
+                scroll={{x: variant === 'process' ? 1460 : 1660}}
+                rowClassName={(record) => (isGroup(record) ? 'step-group-row' : '')}
+                locale={{emptyText: t('暂无工序')}}
+            />
+        </ConfigProvider>
     );
 };
