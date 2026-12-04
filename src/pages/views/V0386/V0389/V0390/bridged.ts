@@ -1,11 +1,11 @@
 import type {KnitProcess, KnitProcessQuery} from '@/api';
-import type {CommandItem} from '@/components/CommandBar';
-import {runCommandItem} from '@/components/commandItem';
+import {type CommandItem} from '@/components/CommandBar';
 import type {AppColumnDef, FilterTableApi} from '@/components/grid-table';
 import type {UIField, UIGuide, UISnapshotData} from '@/pages/agent/protocol';
 import type {UIBridgeHandler, UIBridgeHost} from '@/pages/agent/ui-bridge';
 import {createTableBridge} from '@/pages/agent/ui-bridge';
 import {stableStringify, toStringOrEmpty} from '@/utils';
+import {flattenCommands, flattenCommandsHandler} from "@/components/commands/flatten.ts";
 
 /**
  * 织造工艺列表的界面桥（`bridged.ts` 同时也是本目录已接桥的标记）。
@@ -39,10 +39,6 @@ const GUIDE: UIGuide = {
         '停用不会删除工艺，只是让默认查询不再显示它',
     ],
 };
-
-function flatten(items: CommandItem[]): CommandItem[] {
-    return items.flatMap((item) => [item, ...flatten(item.children ?? [])]);
-}
 
 function toBooleanFlag(value: unknown): boolean | null {
     if (typeof value === 'boolean') return value;
@@ -135,13 +131,7 @@ export function createKnitProcessBridge(getContext: () => KnitProcessBridgeConte
         },
     };
 
-    flatten(read().commands).forEach((item) => {
-        if (!item.onClick) return;
-        handlers[item.key] = (params, execCtx) => {
-            const latest = flatten(read().commands).find((command) => command.key === item.key) ?? item;
-            return runCommandItem(latest, {...execCtx, params});
-        };
-    });
+    flattenCommandsHandler(read().commands, handlers);
 
     return {
         snapshot: (): UISnapshotData => {
@@ -151,7 +141,7 @@ export function createKnitProcessBridge(getContext: () => KnitProcessBridgeConte
                 title: '织造工艺',
                 mode: 'list',
                 guide: GUIDE,
-                actions: flatten(ctx.commands).map((item) => ({
+                actions: flattenCommands(ctx.commands).map((item) => ({
                     id: item.key,
                     label: item.label,
                     disabled: item.disabled ?? false,

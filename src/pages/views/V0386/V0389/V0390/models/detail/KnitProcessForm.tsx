@@ -4,12 +4,14 @@ import {MACHINE_SIZES, MACHINE_TYPES, machinePinOf, ND_LIST, RATIO_OPTIONS, SP_P
 import type {KnitProcess, KnitProcessMaterial, KnitProcessSizeSpec} from '@/api';
 import {knitProcessApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
-import {toStringOrEmpty} from '@/utils';
+import {isBlankExcept, toStringOrEmpty} from '@/utils';
 import {API_BASE_URL} from '@/utils/runtime-config';
-import type {AppColumnDef} from '@/components/grid-table';
 import {usePageI18n} from '@/i18n/context';
-import type {KnitProcessFormApi} from '../../types';
-import {type DetailRow, EditableDetailTable, type EditableTableApi} from './EditableDetailTable';
+import type {KnitProcessFormApi, MaterialRow, SizeSpecRow} from '../../types';
+import {MaterialTable, type MaterialTableApi} from './MaterialTable';
+import {SizeSpecTable, type SizeSpecTableApi} from './SizeSpecTable';
+import type {DetailRowBase} from './EditableDetailTable';
+import {createMaterialRow, createSizeSpecRow} from './rows';
 import {stripRowIdentity} from './rowIdentity';
 
 type Props = {
@@ -20,21 +22,31 @@ type Props = {
     onSaved?: () => void;
 };
 
-const toDetailRows = <T extends Record<string, unknown>>(rows: T[] | undefined): DetailRow[] =>
-    (rows ?? []).map((row, index) => ({...row, __key: `init${index}`}));
+const toSizeSpecRows = (rows: KnitProcessSizeSpec[] | null | undefined): SizeSpecRow[] =>
+    (rows ?? []).map((row, index) => ({...createSizeSpecRow(`si${index}`), ...row}));
 
-const hasContent = (row: DetailRow) =>
-    Object.entries(row).some(([key, value]) =>
-        key !== '__key' && key !== SEQUENCE_FIELD && String(value ?? '').trim());
+const toMaterialRows = (rows: KnitProcessMaterial[] | null | undefined): MaterialRow[] =>
+    (rows ?? []).map((row, index) => ({...createMaterialRow(`mi${index}`), ...row}));
 
-const stripKeys = (rows: DetailRow[]): Array<Record<string, unknown>> => rows
+const hasContent = <TRow extends DetailRowBase>(row: TRow) =>
+    !isBlankExcept(row, ['__key', SEQUENCE_FIELD]);
+
+const stripKeys = <TRow extends DetailRowBase>(rows: TRow[]): Array<Omit<TRow, '__key'>> => rows
     .filter(hasContent)
-    .map(({__key: _key, ...rest}) => rest);
+    .map(({__key: _key, ...rest}) => rest as Omit<TRow, '__key'>);
 
 /** 只在编辑态调用：末尾补一行可输入的空白行；只读态不补 */
-const ensureTail = (rows: DetailRow[], blank: () => DetailRow): DetailRow[] => {
+const ensureTail = <TRow extends DetailRowBase>(rows: TRow[], blank: () => TRow): TRow[] => {
     if (rows.length === 0) return [blank()];
     return hasContent(rows[rows.length - 1]) ? [...rows, blank()] : rows;
+};
+
+/** 尾行只存在于界面上，但 key 必须全局唯一：从行数推导会在增删后复用旧 key */
+const nextTailKey = (prefix: string, revision: number): string => {
+    const random = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    return `${prefix}-tail-${revision}-${random}`;
 };
 
 /** 分组标题底色：整页白底太单调，给 Card 头一层浅灰 */
@@ -61,7 +73,8 @@ function numericPayload(values: Record<string, unknown>): Record<string, unknown
  * 「复制工艺」用旧站同样的规则：按款号查工艺，复制时保留 Ident 类字段（款号、款名、
  * 部件、尺码、工艺名、ID）不覆盖，其余字段整段套用来源工艺。
  *
- * 表单初值走 `initialValues`：父级用 `key={KnitProcessID}` 保证数据到了才挂载，
+ * 表单初值走 `initialValues`：父级用 `key={processID:formVersion}` 保证数据到了才挂载、
+ * 取消编辑时能整页重铺，
  * 避免首帧空值 + 后面 effect 灌值带来的闪烁与校验抖动。
  */
 export const KnitProcessForm = React.forwardRef<KnitProcessFormApi, Props>(function KnitProcessForm(
@@ -71,61 +84,45 @@ export const KnitProcessForm = React.forwardRef<KnitProcessFormApi, Props>(funct
     const {t} = usePageI18n(view);
     const {message} = App.useApp();
     const [form] = Form.useForm<Record<string, unknown>>();
-    const sizeSeed = useRef(0);
-    const matSeed = useRef(0);
-    const sizeRef = useRef<EditableTableApi | null>(null);
-    const matRef = useRef<EditableTableApi | null>(null);
-    const sizeBlank = useCallback(() => ({__key: `s${++sizeSeed.current}`}), []);
-    const matBlank = useCallback(() => ({__key: `m${++matSeed.current}`}), []);
+    const sizeRef = useRef<SizeSpecTableApi | null>(null);
+    const matRef = useRef<MaterialTableApi | null>(null);
+    /** 编辑期删掉但还没保存的明细主键：保存时先调删除接口，再提交主单 */
+    const deletedSizeSpecIDs = useRef(new Set<string>());
+    const deletedMaterialIDs = useRef(new Set<string>());
 
     // state 里只存真实行；空白行是编辑态的辅助显示，交给下面的 useMemo 补
-    const [sizeSpecs, setSizeSpecs] = useState<DetailRow[]>(() => {
-        const rows = toDetailRows(detail.SizeSpecs as Array<Record<string, unknown>>);
-        sizeSeed.current = rows.length;
-        return rows;
-    });
-    const [materials, setMaterials] = useState<DetailRow[]>(() => {
-        const rows = toDetailRows(detail.Materials as Array<Record<string, unknown>>);
-        matSeed.current = rows.length;
-        return rows;
-    });
+    const [sizeSpecs, setSizeSpecs] = useState<SizeSpecRow[]>(() => toSizeSpecRows(detail.SizeSpecs));
+    const [materials, setMaterials] = useState<MaterialRow[]>(() => toMaterialRows(detail.Materials));
 
     /** 编辑态才在末尾补空白行，用户点它就能直接新增；只读态保持原样 */
+    const sizeTailKey = useMemo(() => nextTailKey('s', sizeSpecs.length), [sizeSpecs.length]);
+    const materialTailKey = useMemo(() => nextTailKey('m', materials.length), [materials.length]);
     const sizeRows = useMemo(
-        () => (editing ? ensureTail(sizeSpecs, sizeBlank) : sizeSpecs),
-        [editing, sizeBlank, sizeSpecs],
+        () => (editing
+            ? ensureTail(sizeSpecs, () => createSizeSpecRow(sizeTailKey))
+            : sizeSpecs),
+        [editing, sizeSpecs, sizeTailKey],
     );
     const materialRows = useMemo(
-        () => (editing ? ensureTail(materials, matBlank) : materials),
-        [editing, matBlank, materials],
+        () => (editing
+            ? ensureTail(materials, () => createMaterialRow(materialTailKey))
+            : materials),
+        [editing, materials, materialTailKey],
     );
 
     /** 表格回传的行可能含空白尾行，存回 state 前剥掉，避免只读态留下空行 */
-    const updateSizeSpecs = useCallback((rows: DetailRow[]) => setSizeSpecs(rows.filter(hasContent)), []);
-    const onSizeSpecDelete = useCallback(async (row: DetailRow): Promise<boolean> => {
-        // 本地新增、尚未保存的行没有主键，只删本地
+    const updateSizeSpecs = useCallback((rows: SizeSpecRow[]) => setSizeSpecs(rows.filter(hasContent)), []);
+    const onSizeSpecDelete = useCallback(async (row: SizeSpecRow): Promise<boolean> => {
         const id = toStringOrEmpty(row.KnitProcessSizeSpecID);
-        if (!id) return true;
-        try {
-            await knitProcessApi.delSizeSpec(id);
-            return true;
-        } catch (e) {
-            message.error(ErrorMessage(e, t('删除失败')));
-            return false;
-        }
-    }, [message, t]);
-    const updateMaterials = useCallback((rows: DetailRow[]) => setMaterials(rows.filter(hasContent)), []);
-    const onMaterialDelete = useCallback(async (row: DetailRow): Promise<boolean> => {
+        if (id) deletedSizeSpecIDs.current.add(id);
+        return true;
+    }, []);
+    const updateMaterials = useCallback((rows: MaterialRow[]) => setMaterials(rows.filter(hasContent)), []);
+    const onMaterialDelete = useCallback(async (row: MaterialRow): Promise<boolean> => {
         const id = toStringOrEmpty(row.KnitProcessMaterialID);
-        if (!id) return true;
-        try {
-            await knitProcessApi.delMaterial(id);
-            return true;
-        } catch (e) {
-            message.error(ErrorMessage(e, t('删除失败')));
-            return false;
-        }
-    }, [message, t]);
+        if (id) deletedMaterialIDs.current.add(id);
+        return true;
+    }, []);
 
     /** 复制工艺：弹窗选中的工艺 ID 由页面传进来，身份字段保留当前单的 */
     const copyFrom = useCallback(async (sourceID: string) => {
@@ -149,10 +146,8 @@ export const KnitProcessForm = React.forwardRef<KnitProcessFormApi, Props>(funct
             form.setFieldsValue(next);
 
             // 来源明细的主键不能跟着复制过来：否则删除 / 保存会作用到来源工艺
-            const srcSizes = toDetailRows(source.SizeSpecs as Array<Record<string, unknown>>).map(stripRowIdentity);
-            const srcMats = toDetailRows(source.Materials as Array<Record<string, unknown>>).map(stripRowIdentity);
-            sizeSeed.current += srcSizes.length;
-            matSeed.current += srcMats.length;
+            const srcSizes = toSizeSpecRows(source.SizeSpecs).map(stripRowIdentity);
+            const srcMats = toMaterialRows(source.Materials).map(stripRowIdentity);
             setSizeSpecs(srcSizes);
             setMaterials(srcMats);
             void message.success(t('复制成功'));
@@ -174,6 +169,15 @@ export const KnitProcessForm = React.forwardRef<KnitProcessFormApi, Props>(funct
                 Materials: stripKeys(matRef.current?.getRows() ?? []) as KnitProcessMaterial[],
                 SizeSpecs: stripKeys(sizeRef.current?.getRows() ?? []) as KnitProcessSizeSpec[],
             };
+            // 先删明细、再存主单：删除接口是独立调用，顺序反了会先把已删行的数据又存回去
+            for (const id of [...deletedSizeSpecIDs.current]) {
+                await knitProcessApi.delSizeSpec(id);
+                deletedSizeSpecIDs.current.delete(id);
+            }
+            for (const id of [...deletedMaterialIDs.current]) {
+                await knitProcessApi.delMaterial(id);
+                deletedMaterialIDs.current.delete(id);
+            }
             await knitProcessApi.save(payload);
             void message.success(t('保存成功'));
             onSaved?.();
@@ -187,41 +191,11 @@ export const KnitProcessForm = React.forwardRef<KnitProcessFormApi, Props>(funct
     useImperativeHandle(ref, () => ({
         save,
         copyFrom,
-        materials: () => stripKeys(matRef.current?.getRows() ?? []),
-        sizeSpecs: () => stripKeys(sizeRef.current?.getRows() ?? []),
+        materials: () => matRef.current?.getRows() ?? [],
+        sizeSpecs: () => sizeRef.current?.getRows() ?? [],
+        materialTable: () => matRef.current,
+        sizeSpecTable: () => sizeRef.current,
     }));
-
-    // 其他列保留 maxWidth，中间这列备注用 fillRemaining 吃掉剩余宽度（不改列顺序）
-    const sizeColumns = useMemo<AppColumnDef[]>(() => [
-        {field: 'SortNo', title: t('序号'), maxWidth: 50, dataType: 'int'},
-        {field: 'SpecID', title: t('部位编码'), maxWidth: 110},
-        {field: 'SpecName', title: t('部位名称'), maxWidth: 130},
-        {field: 'HotDownSize', title: t('热下机'), maxWidth: 100},
-        {field: 'DyeBackSize', title: t('回染尺寸'), maxWidth: 100},
-        {field: 'CompSize', title: t('定型尺寸'), maxWidth: 100},
-        {field: 'Memo', title: t('备注'), width: 180, fillRemaining: true},
-        {field: 'EndProduct', title: t('成品尺寸'), maxWidth: 100},
-        {field: 'Allowance', title: t('公差'), maxWidth: 100},
-    ], [t]);
-    const sizeFields = useMemo(() => sizeColumns.map((column) => 'field' in column ? String(column.field) : ''), [sizeColumns]);
-
-    // BOM 的「原材料」放中间吸收剩余宽度，其他列保留 maxWidth
-    const materialColumns = useMemo<AppColumnDef[]>(() => [
-        {field: 'SortNo', title: t('序号'), maxWidth: 40, dataType: 'int'},
-        {field: 'MaterialCode', title: t('原料编码'), maxWidth: 130},
-        {field: 'MaterialName', title: t('原材料'), width: 170, fillRemaining: true},
-        {field: 'VFree4Name', title: t('批号/规格'), maxWidth: 130},
-        {field: 'VFree6Name', title: t('颜色'), maxWidth: 100},
-        {field: 'VFree7Name', title: t('捻向'), maxWidth: 100},
-        {field: 'VFree8Name', title: t('特性'), maxWidth: 100},
-        {field: 'Productor', title: t('生产厂商'), maxWidth: 130},
-        {field: 'Tension', title: t('张力'), maxWidth: 90},
-        {field: 'ComponentVal', title: t('成分比(%)'), maxWidth: 110},
-    ], [t]);
-    const materialFields = useMemo(
-        () => materialColumns.map((column) => 'field' in column ? String(column.field) : ''),
-        [materialColumns],
-    );
 
     const selectProps = {showSearch: true, optionFilterProp: 'label', allowClear: true};
     // 与 V0388 等表单一致：label 在输入框左侧同一行，不用上下占两行。
@@ -348,15 +322,12 @@ export const KnitProcessForm = React.forwardRef<KnitProcessFormApi, Props>(funct
                 styles={{...CARD_STYLES, body: {padding: 0}}}
                 style={{marginBottom: 12, overflow: 'hidden'}}
             >
-                <EditableDetailTable
+                <SizeSpecTable
                     ref={sizeRef}
                     value={sizeRows}
-                    fields={sizeFields}
-                    columns={sizeColumns}
                     onChange={updateSizeSpecs}
                     onDelete={onSizeSpecDelete}
                     editable={editing}
-                    flush
                 />
                 <Row gutter={12} style={{marginTop: 12, padding: '0 12px 12px'}}>
                     <Col span={12}>
@@ -378,15 +349,12 @@ export const KnitProcessForm = React.forwardRef<KnitProcessFormApi, Props>(funct
                 styles={{...CARD_STYLES, body: {padding: 0}}}
                 style={{marginBottom: 12, overflow: 'hidden'}}
             >
-                <EditableDetailTable
+                <MaterialTable
                     ref={matRef}
                     value={materialRows}
-                    fields={materialFields}
-                    columns={materialColumns}
                     onChange={updateMaterials}
                     onDelete={onMaterialDelete}
                     editable={editing}
-                    flush
                 />
             </Card>
 

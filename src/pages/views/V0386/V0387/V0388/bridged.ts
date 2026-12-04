@@ -7,7 +7,7 @@ import type {UIBridgeHandler, UIBridgeHost} from '@/pages/agent/ui-bridge';
 import {createTableBridge} from '@/pages/agent/ui-bridge';
 import {formatDate, stableStringify, toStringOrEmpty} from '@/utils';
 import type {DyOrderList} from '@/api/schemas/plm/dyOrder.ts';
-import {flattenCommands} from './command/flatten';
+import {flattenCommands} from "@/components/commands/flatten.ts";
 
 export type DyOrderBridgeContext = {
     view: string;

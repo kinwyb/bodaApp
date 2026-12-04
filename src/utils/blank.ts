@@ -30,8 +30,8 @@ export function isBlank(value: unknown): boolean {
  * 如果**要判的字段比不判的还多**（比如「除了主键，其余都算内容」），
  * 用 `isBlankExcept` 从反面数更省事。
  */
-export function isBlankFields(row: Record<string, unknown>, fields: string[]): boolean {
-  return fields.length === 0 || fields.every((field) => isBlank(row[field]));
+export function isBlankFields<T extends object>(row: T, fields: readonly string[]): boolean {
+  return fields.length === 0 || fields.every((field) => isBlank((row as Record<string, unknown>)[field]));
 }
 
 /**
@@ -48,7 +48,7 @@ export function isBlankFields(row: Record<string, unknown>, fields: string[]): b
  *
  * `ignoreFields` 把整行的键都排除掉时返回 true（没有可判的字段 = 没有内容）。
  */
-export function isBlankExcept(row: Record<string, unknown>, ignoreFields: string[]): boolean {
+export function isBlankExcept<T extends object>(row: T, ignoreFields: readonly string[]): boolean {
   const keys = Object.keys(row).filter((key) => !ignoreFields.includes(key));
-  return keys.length === 0 || keys.every((key) => isBlank(row[key]));
+  return keys.length === 0 || keys.every((key) => isBlank((row as Record<string, unknown>)[key]));
 }

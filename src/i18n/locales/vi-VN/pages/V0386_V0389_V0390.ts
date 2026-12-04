@@ -42,6 +42,7 @@ export default {
   "删除本行": "Xóa dòng",
   "序号": "STT",
   "复制工艺": "Sao chép công nghệ",
+  "取消编辑": "Hủy chỉnh sửa",
   "输入款号查找工艺": "Nhập mã hàng để tìm công nghệ",
   "选择复制的工艺名称": "Chọn công nghệ cần sao chép",
   "确定复制": "Xác nhận sao chép",

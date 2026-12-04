@@ -29,6 +29,8 @@ export type KnitProcessDetailDeps = {
     /** 当前是否处于编辑态：一个命令按钮在「编辑 / 保存」之间切换 */
     editing: boolean;
     setEditing: (value: boolean) => void;
+    /** 放弃本次未保存的编辑，回到加载时的数据 */
+    cancelEdit: () => void;
     /** 打开复制工艺弹窗 */
     openCopy: () => void;
 };

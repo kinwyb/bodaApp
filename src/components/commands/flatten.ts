@@ -1,4 +1,6 @@
 import type {CommandItem} from '@/components/CommandBar';
+import type {UIBridgeHandler} from "@/pages/agent/ui-bridge";
+import {runCommandItem} from '@/components/commandItem';
 
 /**
  * 命令条 → 叶子命令。
@@ -19,5 +21,21 @@ export function flattenCommands(items: CommandItem[], inheritedDisabled = false)
         if (item.children?.length) return flattenCommands(item.children, disabled);
         // 没有继承到禁用时原样返回：CommandItem 可能带图标等字段，不必复制
         return disabled === Boolean(item.disabled) ? [item] : [{...item, disabled}];
+    });
+}
+
+/**
+ * 命令行执行handler
+ * @param commands
+ * @param handler
+ */
+export function flattenCommandsHandler(commands: CommandItem[], handler: Record<string, UIBridgeHandler>) {
+    flattenCommands(commands).forEach((item) => {
+        handler[item.key] = (params, execCtx) => {
+            const latest = flattenCommands(commands).find((command) => command.key === item.key);
+            if (!latest) throw new Error(`「${item.label}」当前不存在`);
+            if (!latest.onClick && !latest.execute) throw new Error(`「${item.label}」当前不可执行`);
+            return runCommandItem(latest, {...execCtx, params});
+        };
     });
 }

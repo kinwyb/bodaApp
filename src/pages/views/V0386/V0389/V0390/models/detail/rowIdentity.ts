@@ -13,7 +13,7 @@ export const DETAIL_IDENTITY_FIELDS = [
 ] as const;
 
 /** 复制明细行时剥掉身份字段，保留其余业务字段（含 __key，供调用方按需覆盖） */
-export function stripRowIdentity<T extends Record<string, unknown>>(row: T): T {
+export function stripRowIdentity<T extends object>(row: T): T {
     const next = {...row};
     DETAIL_IDENTITY_FIELDS.forEach((field) => {
         Reflect.deleteProperty(next, field);

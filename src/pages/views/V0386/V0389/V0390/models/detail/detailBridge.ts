@@ -1,8 +1,16 @@
 import type {KnitProcess} from '@/api';
-import type {CommandItem} from '@/components/CommandBar';
-import type {UIColumn, UIGuide, UISnapshotData} from '@/pages/agent/protocol';
+import {ncBaseApi} from '@/api/modules/nc/base';
+import {ncMaterialApi} from '@/api/modules/nc/material';
+import type {NCProductor} from '@/api/schemas/nc/NCBase';
+import type {NCMaterial, NCMaterialVFree} from '@/api/schemas/nc/NCMaterial';
+import {type CommandItem} from '@/components/CommandBar';
+import type {UIAction, UIColumn, UIGuide, UISnapshotData} from '@/pages/agent/protocol';
 import type {UIBridgeHandler, UIBridgeHost} from '@/pages/agent/ui-bridge';
-import type {DetailRow} from './EditableDetailTable';
+import {toStringOrEmpty} from '@/utils';
+import {flattenCommands, flattenCommandsHandler} from "@/components/commands/flatten.ts";
+import type {MaterialRow, SizeSpecRow} from '../../types';
+import type {EditableTableApi} from './EditableDetailTable';
+import {createMaterialRow} from './rows';
 
 /**
  * 织造工艺「详情页签」的界面桥。
@@ -15,8 +23,12 @@ export type KnitProcessDetailBridgeContext = {
     title: string;
     detail: KnitProcess | null;
     /** 明细行从表单组件实时取（它在内部 state 里维护末尾空白行与 __key） */
-    sizeSpecs: () => DetailRow[];
-    materials: () => DetailRow[];
+    sizeSpecs: () => SizeSpecRow[];
+    materials: () => MaterialRow[];
+    /** 当前是否处于编辑态：明细写入只在编辑态开放 */
+    editing: boolean;
+    sizeSpecTable: () => EditableTableApi<SizeSpecRow> | null;
+    materialTable: () => EditableTableApi<MaterialRow> | null;
     error: string;
     commands: CommandItem[];
 };
@@ -26,11 +38,26 @@ const GUIDE: UIGuide = {
     steps: [
         'order 表是当前工艺（只有一行），sizeSpecs 与 materials 是两张明细表',
         '详情默认只读，先点命令条的「编辑」才允许改字段与明细；再点一次（此时是「保存」）才入库',
+        '编辑态另有「取消编辑」：会丢弃本次未保存的字段与明细改动，回到加载时的数据',
         '编辑态的明细表右键可复制 / 插入 / 上移 / 下移，移动后序号列按当前行序自动重排',
+        '改明细用 sizeSpecs.update / materials.update，按 rowId（表里的 __key）定位；' +
+            '加行用 sizeSpecs.add / materials.add，删行用 sizeSpecs.remove / materials.remove',
+        'BOM 换物料只写 MaterialCode：名称、物料ID、规格、型号、单位由桥按 NC 物料档案一起带出；' +
+            '辅助属性写名称或编码，主键自动补；供应商写编码或名称，名称与主键一起写',
         '「复制工艺」先按款号查候选工艺，选一条后把它的参数覆盖到当前工艺（款号 / 款名 / 部件 / 尺码 / 工艺名保留）',
     ],
+    terms: {
+        rowId: '明细行的 __key（见 sizeSpecs.rows / materials.rows），不是屏幕行号；排序或删除后不要沿用旧值',
+        MaterialCode: 'BOM 的物料编码，是换物料的唯一入口；MaterialName / MaterialVID 等由它带出',
+        'VFreeXName': 'BOM 的辅助属性列（VFree4 / 6 / 7 / 8），值必须来自这一行物料的 NC 辅助属性字典',
+        Productor: '生产厂商，写编码或名称都行；ProductorID 由桥一起补',
+        'Tension / ComponentVal': '张力 / 成分比，都是数字列；空值表示没填',
+    },
     cautions: [
         '尺寸规格与 BOM 的末尾空白行不算数据，保存时会自动去掉',
+        '物料名称 MaterialName 不可写，由 MaterialCode 带出；不要传 MaterialVID / VFreeX / ProductorID 这类内部主键',
+        '辅助属性要先有物料：没有 MaterialCode 时写 VFree4Name 等会被拒绝',
+        '明细改动只在编辑态有效，且要点「保存」（再执行一次 edit）才入库；保存时先删掉本次移除的明细，再提交主单',
         '启停 / 删除 / 同步工艺在列表页做，详情页只有编辑 / 保存 / 复制工艺 / 返回列表',
     ],
 };
@@ -91,7 +118,340 @@ const MATERIAL_COLUMNS: UIColumn[] = [
     {field: 'ComponentVal', title: '成分比(%)'},
 ];
 
-function table(name: string, rowKey: string, columns: UIColumn[], rows: Array<Record<string, unknown>>) {
+/** 尺寸规格行里 agent 可写的列；序号由表格重排，主键 / 时间戳不可写 */
+const SIZE_WRITABLE_FIELDS = [
+    'SpecID',
+    'SpecName',
+    'HotDownSize',
+    'DyeBackSize',
+    'CompSize',
+    'Memo',
+    'EndProduct',
+    'Allowance',
+] as const;
+
+/** BOM 行里 agent 可写的列；MaterialName 与各类主键由桥带出 */
+const MATERIAL_WRITABLE_FIELDS = [
+    'MaterialCode',
+    'VFree4Name',
+    'VFree6Name',
+    'VFree7Name',
+    'VFree8Name',
+    'Productor',
+    'Tension',
+    'ComponentVal',
+] as const;
+
+/** 辅助属性列 → NC 字典字段名（与 MaterialTable 的编辑器同一口径） */
+const MATERIAL_VFREE_FIELDS: Record<string, string> = {
+    VFree4Name: 'vfree4',
+    VFree6Name: 'vfree6',
+    VFree7Name: 'vfree7',
+    VFree8Name: 'vfree8',
+};
+
+/** 换物料时旧物料的辅助属性全部失效 */
+const MATERIAL_VFREE_CLEAR: Partial<MaterialRow> = {
+    VFree4Name: '',
+    VFree4: '',
+    VFree6Name: '',
+    VFree6: '',
+    VFree7Name: '',
+    VFree7: '',
+    VFree8Name: '',
+    VFree8: '',
+};
+
+/** BOM 里的数字列（schema 仍按字符串提交，但不接受非数字） */
+const MATERIAL_NUMERIC_FIELDS = new Set(['Tension', 'ComponentVal']);
+
+const READONLY_REASON = '详情当前只读：先执行 edit 进入编辑态，改完再执行 edit 保存';
+
+function parseValues(input: unknown): Record<string, unknown> | null {
+    let source = input;
+    if (typeof source === 'string') {
+        try {
+            source = JSON.parse(source) as unknown;
+        } catch {
+            return null;
+        }
+    }
+    if (!source || typeof source !== 'object' || Array.isArray(source)) return null;
+    return source as Record<string, unknown>;
+}
+
+function describeOptions(names: string[]): string {
+    if (names.length === 0) return '（当前没有候选）';
+    return names.length <= 20 ? names.join(' / ') : `${names.slice(0, 20).join(' / ')} 等 ${names.length} 个`;
+}
+
+function requireSizeTable(ctx: KnitProcessDetailBridgeContext): EditableTableApi<SizeSpecRow> {
+    if (!ctx.detail) throw new Error('详情数据还没加载');
+    if (!ctx.editing) throw new Error(READONLY_REASON);
+    const table = ctx.sizeSpecTable();
+    if (!table) throw new Error('尺寸规格表还没渲染出来：稍后重试');
+    return table;
+}
+
+function requireMaterialTable(ctx: KnitProcessDetailBridgeContext): EditableTableApi<MaterialRow> {
+    if (!ctx.detail) throw new Error('详情数据还没加载');
+    if (!ctx.editing) throw new Error(READONLY_REASON);
+    const table = ctx.materialTable();
+    if (!table) throw new Error('BOM 表还没渲染出来：稍后重试');
+    return table;
+}
+
+function requireRow<TRow extends {__key: string}>(
+    table: EditableTableApi<TRow>,
+    rowId: unknown,
+): TRow {
+    const key = toStringOrEmpty(rowId).trim();
+    if (!key) throw new Error('需要 rowId：取表 rows[].__key（不是行号）');
+    const rows = table.getRows();
+    const row = rows.find((item) => item.__key === key);
+    if (!row) {
+        throw new Error(
+            `没有 rowId=${key} 的行。现有 rowId：${rows.map((item) => item.__key).join('、') || '（这张表还没有数据行）'}`,
+        );
+    }
+    return row;
+}
+
+function pickSizePatch(values: Record<string, unknown>): Partial<SizeSpecRow> {
+    const patch: Record<string, string> = {};
+    Object.entries(values).forEach(([field, value]) => {
+        if (!(SIZE_WRITABLE_FIELDS as readonly string[]).includes(field)) {
+            throw new Error(
+                `尺寸规格里没有可写的列「${field}」。可写：${SIZE_WRITABLE_FIELDS.join(' / ')}`,
+            );
+        }
+        patch[field] = toStringOrEmpty(value);
+    });
+    return patch as Partial<SizeSpecRow>;
+}
+
+/** 物料档案 → 行上要一起换的整套字段 */
+function materialFields(material: NCMaterial): Partial<MaterialRow> {
+    return {
+        MaterialCode: toStringOrEmpty(material.code),
+        MaterialVID: toStringOrEmpty(material.pk_material),
+        MaterialName: toStringOrEmpty(material.name),
+        MaterialSpec: toStringOrEmpty(material.materialspec),
+        MaterialType: toStringOrEmpty(material.materialtype),
+        Unit: toStringOrEmpty(material.measdoc),
+        UnitID: toStringOrEmpty(material.pk_measdoc),
+    };
+}
+
+/** 辅助属性：名称换成「名称 + 字典主键」两列 */
+async function resolveVFree(
+    row: Record<string, unknown>,
+    field: string,
+    value: unknown,
+): Promise<Partial<MaterialRow>> {
+    const idField = field.replace(/Name$/, '');
+    const keyword = toStringOrEmpty(value).trim();
+    if (!keyword) return {[field]: '', [idField]: ''} as Partial<MaterialRow>;
+    const materialVID = toStringOrEmpty(row.MaterialVID);
+    if (!materialVID) {
+        throw new Error(`「${field}」要先有物料：这一行还没有 MaterialCode，先写物料编码`);
+    }
+    const vfreeField = MATERIAL_VFREE_FIELDS[field];
+    let items: NCMaterialVFree[] = [];
+    try {
+        items = (await ncMaterialApi.vfree({fieldName: vfreeField, pkMaterial: materialVID})).data ?? [];
+    } catch {
+        throw new Error(`「${field}」字典查询失败（网络 / 后端），稍后重试`);
+    }
+    const hit = items.find((item) =>
+        toStringOrEmpty(item.name).trim() === keyword || toStringOrEmpty(item.code).trim() === keyword,
+    );
+    if (!hit) {
+        const names = items.map((item) => toStringOrEmpty(item.name).trim()).filter(Boolean);
+        throw new Error(`「${keyword}」不在这个物料的 ${vfreeField} 字典里：可选 ${describeOptions(names)}`);
+    }
+    return {
+        [field]: toStringOrEmpty(hit.name),
+        [idField]: toStringOrEmpty(hit.pk_defdoc),
+    } as Partial<MaterialRow>;
+}
+
+/** 供应商：名称 + 基础档案主键一起写 */
+async function resolveProductor(value: unknown): Promise<Partial<MaterialRow>> {
+    const keyword = toStringOrEmpty(value).trim();
+    if (!keyword) return {Productor: '', ProductorID: ''};
+    let list: NCProductor[] = [];
+    try {
+        list = (await ncBaseApi.productor()).data ?? [];
+    } catch {
+        throw new Error(`生产厂商「${keyword}」查库失败（网络 / 后端），稍后重试`);
+    }
+    const hit = list.find((item) =>
+        toStringOrEmpty(item.code).trim() === keyword || toStringOrEmpty(item.name).trim() === keyword,
+    );
+    if (!hit) {
+        throw new Error(
+            `查不到生产厂商「${keyword}」：可选 ${describeOptions(list.slice(0, 20).map((item) => toStringOrEmpty(item.name)))}`,
+        );
+    }
+    return {
+        Productor: toStringOrEmpty(hit.name),
+        ProductorID: toStringOrEmpty(hit.pk_defdoc),
+    };
+}
+
+/**
+ * BOM 行的一批改动 → 真正要写的字段。
+ *
+ * 物料先解析：辅助属性挂在这一行的物料上，同一批里既换物料又改 VFree 时必须按新物料查字典。
+ */
+async function buildMaterialPatch(
+    values: Record<string, unknown>,
+    baseRow: Record<string, unknown>,
+): Promise<{fields: Partial<MaterialRow>; notes: string[]}> {
+    const fields: Record<string, unknown> = {};
+    const notes: string[] = [];
+    const effective = () => ({...baseRow, ...fields});
+    const ordered = [
+        ...Object.entries(values).filter(([field]) => field === 'MaterialCode'),
+        ...Object.entries(values).filter(([field]) => field !== 'MaterialCode'),
+    ];
+
+    for (const [field, raw] of ordered) {
+        if (!(MATERIAL_WRITABLE_FIELDS as readonly string[]).includes(field)) {
+            throw new Error(
+                `BOM 里没有可写的列「${field}」。可写：${MATERIAL_WRITABLE_FIELDS.join(' / ')}` +
+                '（物料名称由 MaterialCode 带出）',
+            );
+        }
+        if (field === 'MaterialCode') {
+            const code = toStringOrEmpty(raw).trim();
+            if (!code) throw new Error('物料编码不能是空串：要清空物料请让用户在界面上操作');
+            let materials: NCMaterial[] = [];
+            try {
+                materials = (await ncMaterialApi.query({code})).data ?? [];
+            } catch {
+                throw new Error(`物料编码「${code}」查库失败（网络 / 后端），稍后重试`);
+            }
+            const material = materials.find((item) => toStringOrEmpty(item.code) === code) ?? materials[0];
+            if (!material) throw new Error(`查不到物料编码「${code}」：确认编码，或让用户在界面上选`);
+            Object.assign(fields, materialFields(material));
+            if (toStringOrEmpty(baseRow.MaterialVID) && toStringOrEmpty(baseRow.MaterialVID) !== toStringOrEmpty(material.pk_material)) {
+                Object.assign(fields, MATERIAL_VFREE_CLEAR);
+            }
+            notes.push(`物料换成 ${code}（${toStringOrEmpty(material.name)}），名称 / 规格 / 单位一并带出`);
+            continue;
+        }
+        if (MATERIAL_VFREE_FIELDS[field]) {
+            Object.assign(fields, await resolveVFree(effective(), field, raw));
+            continue;
+        }
+        if (field === 'Productor') {
+            Object.assign(fields, await resolveProductor(raw));
+            continue;
+        }
+        if (MATERIAL_NUMERIC_FIELDS.has(field)) {
+            const text = toStringOrEmpty(raw).trim();
+            if (!text) {
+                fields[field] = '';
+                continue;
+            }
+            const number = Number(text);
+            if (!Number.isFinite(number)) throw new Error(`「${field}」不是数字：${text}`);
+            fields[field] = String(number);
+            continue;
+        }
+        fields[field] = toStringOrEmpty(raw);
+    }
+    return {fields: fields as Partial<MaterialRow>, notes};
+}
+
+function writeActionState(ctx: KnitProcessDetailBridgeContext): Pick<UIAction, 'disabled' | 'disabledReason'> {
+    if (!ctx.detail) return {disabled: true, disabledReason: '详情数据还没加载'};
+    if (!ctx.editing) return {disabled: true, disabledReason: READONLY_REASON};
+    return {};
+}
+
+/** 两张明细表的写入命令；只读时也列出来，让模型知道需要先进入编辑态 */
+function detailWriteActions(ctx: KnitProcessDetailBridgeContext): UIAction[] {
+    const state = writeActionState(ctx);
+    return [
+        {
+            id: 'sizeSpecs.update',
+            label: '改尺寸规格行的若干格',
+            group: 'form',
+            ...state,
+            params: [
+                {name: 'rowId', type: 'text', required: true, hint: '行的 __key（见 sizeSpecs.rows[].__key），不是行号'},
+                {
+                    name: 'values',
+                    type: 'object',
+                    required: true,
+                    hint: `字段 → 新值（对象或 JSON 字符串）。可写：${SIZE_WRITABLE_FIELDS.join(' / ')}`,
+                },
+            ],
+        },
+        {
+            id: 'sizeSpecs.add',
+            label: '新增尺寸规格行',
+            group: 'form',
+            ...state,
+            params: [
+                {name: 'values', type: 'object', hint: `新行字段。可写：${SIZE_WRITABLE_FIELDS.join(' / ')}`},
+                {name: 'afterRowId', type: 'text', hint: '插在这一行后面；不给就接在最后一条数据行后面'},
+            ],
+        },
+        {
+            id: 'sizeSpecs.remove',
+            label: '删除尺寸规格行',
+            group: 'form',
+            ...state,
+            params: [{name: 'rowId', type: 'text', required: true, hint: '行的 __key'}],
+        },
+        {
+            id: 'materials.update',
+            label: '改 BOM 行的若干格',
+            group: 'form',
+            ...state,
+            params: [
+                {name: 'rowId', type: 'text', required: true, hint: '行的 __key（见 materials.rows[].__key），不是行号'},
+                {
+                    name: 'values',
+                    type: 'object',
+                    required: true,
+                    hint:
+                        `字段 → 新值（对象或 JSON 字符串）。可写：${MATERIAL_WRITABLE_FIELDS.join(' / ')}。` +
+                        '写 MaterialCode 会按物料档案带出名称 / ID / 规格 / 单位；' +
+                        'VFreeXName 写名称或编码，主键自动补；Productor 写供应商编码或名称，主键自动补；' +
+                        'Tension / ComponentVal 只接受数字',
+                },
+            ],
+        },
+        {
+            id: 'materials.add',
+            label: '新增 BOM 行',
+            group: 'form',
+            ...state,
+            params: [
+                {
+                    name: 'values',
+                    type: 'object',
+                    hint: `新行字段。可写：${MATERIAL_WRITABLE_FIELDS.join(' / ')}；只给 MaterialCode 也会带出其余物料字段`,
+                },
+                {name: 'afterRowId', type: 'text', hint: '插在这一行后面；不给就接在最后一条数据行后面'},
+            ],
+        },
+        {
+            id: 'materials.remove',
+            label: '删除 BOM 行',
+            group: 'form',
+            ...state,
+            params: [{name: 'rowId', type: 'text', required: true, hint: '行的 __key'}],
+        },
+    ];
+}
+
+function table<T extends object>(name: string, rowKey: string, columns: UIColumn[], rows: readonly T[]) {
     return {
         name,
         rowKey,
@@ -100,7 +460,7 @@ function table(name: string, rowKey: string, columns: UIColumn[], rows: Array<Re
         columns,
         sorts: [],
         grouped: false,
-        rows,
+        rows: rows as unknown as Array<Record<string, unknown>>,
         window: {offset: 0, limit: rows.length},
     };
 }
@@ -122,11 +482,6 @@ function unreadableTable(name: string, rowKey: string, columns: UIColumn[], reas
     };
 }
 
-/** 命令展平：下拉子项也要变成可执行的 action */
-function flatten(items: CommandItem[]): CommandItem[] {
-    return items.flatMap((item) => [item, ...flatten(item.children ?? [])]);
-}
-
 export function createKnitProcessDetailBridge(getContext: () => KnitProcessDetailBridgeContext): UIBridgeHost {
     // 必须每次读最新 context：commands / 明细行会随用户操作变化，桥本身只创建一次
     const read = getContext;
@@ -140,35 +495,108 @@ export function createKnitProcessDetailBridge(getContext: () => KnitProcessDetai
             title: current.title,
             mode: 'detail',
             guide: GUIDE,
-            actions: flatten(current.commands).map((item) => ({
-                id: item.key,
-                label: item.label,
-                disabled: item.disabled ?? false,
-            })),
+            actions: [
+                ...flattenCommands(current.commands).map((item) => ({
+                    id: item.key,
+                    label: item.label,
+                    disabled: item.disabled ?? false,
+                })),
+                ...detailWriteActions(current),
+            ],
             query: [],
             tables: [
                 detail
-                    ? table('order', 'KnitProcessID', ORDER_COLUMNS, [detail as unknown as Record<string, unknown>])
+                    ? table('order', 'KnitProcessID', ORDER_COLUMNS, [detail])
                     : unreadableTable('order', 'KnitProcessID', ORDER_COLUMNS, reason),
                 detail
-                    ? table('sizeSpecs', '__key', SIZE_COLUMNS, current.sizeSpecs() as Array<Record<string, unknown>>)
+                    ? table('sizeSpecs', '__key', SIZE_COLUMNS, current.sizeSpecs())
                     : unreadableTable('sizeSpecs', '__key', SIZE_COLUMNS, reason),
                 detail
-                    ? table('materials', '__key', MATERIAL_COLUMNS, current.materials() as Array<Record<string, unknown>>)
+                    ? table('materials', '__key', MATERIAL_COLUMNS, current.materials())
                     : unreadableTable('materials', '__key', MATERIAL_COLUMNS, reason),
             ],
         };
     };
 
     const handlers: Record<string, UIBridgeHandler> = {};
-    flatten(read().commands).forEach((item) => {
-        handlers[item.key] = () => {
-            const latest = flatten(read().commands).find((command) => command.key === item.key);
-            if (!latest?.onClick) throw new Error(`「${item.label}」当前不可执行`);
-            latest.onClick();
-            return `已执行：${latest.label}`;
-        };
-    });
+    flattenCommandsHandler(read().commands, handlers);
+
+    handlers['sizeSpecs.update'] = (params) => {
+        const ctx = read();
+        const table = requireSizeTable(ctx);
+        const row = requireRow(table, params.rowId);
+        const values = parseValues(params.values);
+        if (!values) throw new Error('需要 values：{字段: 新值}（对象或 JSON 字符串）');
+        const patch = pickSizePatch(values);
+        if (Object.keys(patch).length === 0) throw new Error('values 是空的，没有要改的格子');
+        table.applyRow(row.__key, patch);
+        return `已改尺寸规格行 rowId ${row.__key} 共 ${Object.keys(patch).length} 个字段；` +
+            '改动只在编辑态里，执行 edit 保存才入库';
+    };
+
+    handlers['sizeSpecs.add'] = (params) => {
+        const ctx = read();
+        const table = requireSizeTable(ctx);
+        const values = parseValues(params.values) ?? {};
+        if (Object.keys(values).length === 0) throw new Error('values 是空的：至少要给一个字段');
+        const afterRowId = toStringOrEmpty(params.afterRowId).trim();
+        if (afterRowId && !table.getRows().some((row) => row.__key === afterRowId)) {
+            throw new Error(`afterRowId=${afterRowId} 这一行不存在：现有 rowId 见 sizeSpecs.rows[].__key`);
+        }
+        const rowId = table.addRow(pickSizePatch(values), afterRowId || undefined);
+        return `已新增尺寸规格行 rowId ${rowId}；改动只在编辑态里，执行 edit 保存才入库`;
+    };
+
+    handlers['sizeSpecs.remove'] = async (params) => {
+        const ctx = read();
+        const table = requireSizeTable(ctx);
+        const row = requireRow(table, params.rowId);
+        if (!(await table.removeRow(row.__key))) throw new Error(`删除尺寸规格行 ${row.__key} 失败`);
+        return `已删除尺寸规格行 rowId ${row.__key}；改动只在编辑态里，执行 edit 保存才入库`;
+    };
+
+    handlers['materials.update'] = async (params) => {
+        const ctx = read();
+        const table = requireMaterialTable(ctx);
+        const row = requireRow(table, params.rowId);
+        const values = parseValues(params.values);
+        if (!values) throw new Error('需要 values：{字段: 新值}（对象或 JSON 字符串）');
+        if (Object.keys(values).length === 0) throw new Error('values 是空的，没有要改的格子');
+        const {fields, notes} = await buildMaterialPatch(values, row);
+        if (Object.keys(fields).length === 0) return '没有要改的格子';
+        table.applyRow(row.__key, fields);
+        return [
+            `已改 BOM 行 rowId ${row.__key} 共 ${Object.keys(fields).length} 个字段`,
+            ...notes,
+            '改动只在编辑态里，执行 edit 保存才入库',
+        ].join('；');
+    };
+
+    handlers['materials.add'] = async (params) => {
+        const ctx = read();
+        const table = requireMaterialTable(ctx);
+        const values = parseValues(params.values) ?? {};
+        if (Object.keys(values).length === 0) throw new Error('values 是空的：至少要给一个字段');
+        const afterRowId = toStringOrEmpty(params.afterRowId).trim();
+        if (afterRowId && !table.getRows().some((row) => row.__key === afterRowId)) {
+            throw new Error(`afterRowId=${afterRowId} 这一行不存在：现有 rowId 见 materials.rows[].__key`);
+        }
+        const {fields, notes} = await buildMaterialPatch(values, createMaterialRow('draft'));
+        const rowId = table.addRow(fields, afterRowId || undefined);
+        return [
+            `已新增 BOM 行 rowId ${rowId}`,
+            ...notes,
+            '改动只在编辑态里，执行 edit 保存才入库',
+        ].join('；');
+    };
+
+    handlers['materials.remove'] = async (params) => {
+        const ctx = read();
+        const table = requireMaterialTable(ctx);
+        const row = requireRow(table, params.rowId);
+        if (!(await table.removeRow(row.__key))) throw new Error(`删除 BOM 行 ${row.__key} 失败`);
+        return `已删除 BOM 行 rowId ${row.__key}；改动只在编辑态里，执行 edit 保存才入库`;
+    };
 
     return {snapshot, handlers, ready: () => read().detail !== null};
 }

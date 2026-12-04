@@ -2,7 +2,7 @@ import type {CommandItem} from '@/components/CommandBar';
 import type {UIColumn, UIGuide, UISnapshotData} from '@/pages/agent/protocol';
 import type {UIBridgeHandler, UIBridgeHost} from '@/pages/agent/ui-bridge';
 import type {DyOrderCheckData, DyOrderErrData, DyOrderInfo} from '@/api/schemas/plm/dyOrder.ts';
-import {flattenCommands} from '../../command/flatten';
+import {flattenCommands} from "@/components/commands/flatten.ts";
 
 /**
  * 打样单「详情页签」的界面桥。
@@ -53,10 +53,10 @@ const GUIDE: UIGuide = {
     steps: [
         '单据头是 `order` 表（只有一行），其余是按业务分的明细表，定位一律用 name',
         '客户要求要分清「当前值」与「历史」：`order.CustomerMemo` 是当前生效的要求，'
-            + '`customerMemoLogs` 是历次变更（每次一条：改成了什么、谁改的、什么时候）',
+        + '`customerMemoLogs` 是历次变更（每次一条：改成了什么、谁改的、什么时候）',
         '明细行很少且在快照里直接给了，要看具体值读行数据即可，不用再取 page',
         '本页的按钮就是 `actions`：发布、编辑、复制、删除、派工、审核、签字、辅助功能、'
-            + '研发计划交期、指派TD、加急、打印、刷新、返回列表 —— 它们作用于**当前这张单**',
+        + '研发计划交期、指派TD、加急、打印、刷新、返回列表 —— 它们作用于**当前这张单**',
         '改完数据（审核、派工、辅助功能保存…）页面会自动重拉，再 observe 一次就是新状态',
     ],
     cautions: [

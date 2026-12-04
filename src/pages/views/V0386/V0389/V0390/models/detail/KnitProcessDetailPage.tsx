@@ -15,7 +15,6 @@ import {useKnitProcessDetailCommands} from '../../command/detail';
 import type {KnitProcessDetailContext} from '../../command/types';
 import {CopyProcessModal} from '../dialogs/CopyProcessModal';
 import {createKnitProcessDetailBridge, type KnitProcessDetailBridgeContext} from './detailBridge';
-import type {DetailRow} from './EditableDetailTable';
 import {KnitProcessForm} from './KnitProcessForm';
 import {useKnitProcessDetail} from './useKnitProcessDetail';
 
@@ -40,6 +39,8 @@ export const KnitProcessDetailPage: React.FC<ViewPageProps> = ({view, trail, par
     const tableRef = useRef<GridTableApi | null>(null);
     /** 详情默认只读；命令条那一个按钮在「编辑 / 保存」之间切换 */
     const [editing, setEditing] = useState(false);
+    /** 取消编辑时换一个 key 重挂表单，用已加载的 detail 重新铺字段与明细 */
+    const [formVersion, setFormVersion] = useState(0);
     const [copyOpen, setCopyOpen] = useState(false);
 
     useReloadOnTabActivate(data.reload);
@@ -65,6 +66,10 @@ export const KnitProcessDetailPage: React.FC<ViewPageProps> = ({view, trail, par
     }, [reload, t]);
 
     const openCopy = useCallback(() => setCopyOpen(true), []);
+    const cancelEdit = useCallback(() => {
+        setEditing(false);
+        setFormVersion((version) => version + 1);
+    }, []);
 
     const commandContext = useMemo<KnitProcessDetailContext>(
         () => ({
@@ -77,9 +82,10 @@ export const KnitProcessDetailPage: React.FC<ViewPageProps> = ({view, trail, par
             save,
             editing,
             setEditing,
+            cancelEdit,
             openCopy,
         }),
-        [message, modal, row, reload, back, save, editing, setEditing, openCopy],
+        [message, modal, row, reload, back, save, editing, setEditing, cancelEdit, openCopy],
     );
     const commands = useKnitProcessDetailCommands(commandContext);
 
@@ -88,12 +94,15 @@ export const KnitProcessDetailPage: React.FC<ViewPageProps> = ({view, trail, par
             view,
             title: styleCode || processID,
             detail: data.detail,
-            sizeSpecs: () => (formRef.current?.sizeSpecs() ?? []) as DetailRow[],
-            materials: () => (formRef.current?.materials() ?? []) as DetailRow[],
+            sizeSpecs: () => formRef.current?.sizeSpecs() ?? [],
+            materials: () => formRef.current?.materials() ?? [],
+            editing,
+            sizeSpecTable: () => formRef.current?.sizeSpecTable() ?? null,
+            materialTable: () => formRef.current?.materialTable() ?? null,
             error: data.error,
             commands,
         }),
-        [view, styleCode, processID, data.detail, data.error, commands],
+        [view, styleCode, processID, data.detail, data.error, commands, editing],
     );
     const bridge = useMemo(() => createKnitProcessDetailBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);
@@ -112,7 +121,7 @@ export const KnitProcessDetailPage: React.FC<ViewPageProps> = ({view, trail, par
                     {data.detail
                         ? (
                             <KnitProcessForm
-                                key={processID}
+                                key={`${processID}:${formVersion}`}
                                 ref={formRef}
                                 view={view}
                                 detail={data.detail}

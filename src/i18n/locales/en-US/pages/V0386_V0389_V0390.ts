@@ -43,6 +43,7 @@ export default {
   "删除本行": "Delete row",
   "序号": "No.",
   "复制工艺": "Copy process",
+  "取消编辑": "Cancel edit",
   "输入款号查找工艺": "Enter style code to find process",
   "选择复制的工艺名称": "Select process to copy",
   "确定复制": "Confirm copy",
