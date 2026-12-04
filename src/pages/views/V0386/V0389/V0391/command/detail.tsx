@@ -6,6 +6,8 @@ import type {SewProcessDetailContext, SewProcessDetailFactory} from './types';
 
 const t = createPageTranslator('V0386_V0389_V0391');
 
+const editPowerID = '1E27D6FB-223E-4D43-BF76-D7DE945BFE97' //编辑权限ID
+
 /**
  * 编辑 / 保存共用一个按钮：默认只读，点一下进入编辑态并放开 BOM 与工序表；
  * 再点一下提交，保存成功才退回只读。校验失败时留在编辑态，用户改完接着存。
@@ -16,6 +18,7 @@ const editCommand: SewProcessDetailFactory = ({editing, setEditing, save, messag
     icon: editing ? <SaveOutlined/> : <EditOutlined/>,
     type: 'primary',
     dividerBefore: true,
+    menuCode: editPowerID,
     onClick: () => {
         if (!editing) {
             setEditing(true);
@@ -56,6 +59,7 @@ const copyCommand: SewProcessDetailFactory = ({openCopy}) => ({
     label: t('复制工艺'),
     icon: <CopyOutlined/>,
     dividerBefore: true,
+    menuCode: editPowerID,
     onClick: openCopy,
 });
 

@@ -13,6 +13,8 @@ import type {SewProcessWorkDetailContext, SewProcessWorkDetailFactory} from './t
 
 const t = createPageTranslator('V0386_V0389_V0392');
 
+const editPowerID = '44C69312-4075-402F-94DD-5CD7D8256751' //编辑权限ID
+
 /**
  * 编辑 / 保存共用一个按钮：默认只读，点一下进入编辑态并放开工艺名称与四组工序表；
  * 再点一下提交，保存成功才退回只读。
@@ -23,6 +25,7 @@ const editCommand: SewProcessWorkDetailFactory = ({editing, setEditing, save, me
     icon: editing ? <SaveOutlined/> : <EditOutlined/>,
     type: 'primary',
     dividerBefore: true,
+    menuCode: editPowerID,
     onClick: () => {
         if (!editing) {
             setEditing(true);
@@ -72,6 +75,7 @@ const pasteCommand: SewProcessWorkDetailFactory = ({openPaste}) => ({
     label: t('粘贴工序'),
     icon: <SnippetsOutlined/>,
     dividerBefore: true,
+    menuCode: editPowerID,
     onClick: openPaste,
 });
 

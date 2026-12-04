@@ -19,6 +19,12 @@ import type {SewProcessWorkListContext, SewProcessWorkListFactory} from './types
 
 const t = createPageTranslator('V0386_V0389_V0392');
 
+const infoEditPowerID = '44C69312-4075-402F-94DD-5CD7D8256751' //明细编辑权限ID
+const listEditPowerID = 'B6D78576-4DF0-4FD3-95D3-296B7A246362' //列表编辑权限ID
+const workCompletePowerID = 'CDB80F42-D965-43FB-851C-A288DA6E3F84' //工序完成权限ID
+const costCompletePowerID = 'D8339793-44C4-4C44-B70A-AA0F85906BA7' //工价完成权限ID
+const deletePowerID = 'DFB039D3-FD18-432A-964A-D0B72E8111F4' //删除权限ID
+
 const rowIDOf = (row: { SewProcessWorkID?: string | null } | null): string =>
     toStringOrEmpty(row?.SewProcessWorkID);
 
@@ -28,6 +34,7 @@ export const copyCommand: SewProcessWorkListFactory = ({activeRow, openDetail, m
     label: t('复制'),
     icon: <CopyOutlined/>,
     disabled: !activeRow,
+    menuCode: infoEditPowerID,
     onClick: () => {
         if (!activeRow) {
             void message.warning(t('请选择复制数据'));
@@ -53,6 +60,7 @@ export const editCommand: SewProcessWorkListFactory = ({activeRow, editRowID, be
             disabled: !activeRow,
             onClick: beginEdit,
             dividerBefore: true,
+            menuCode: listEditPowerID,
         }
 );
 
@@ -64,6 +72,7 @@ export const saveEditCommand: SewProcessWorkListFactory = ({editRowID, saveEdit,
             label: t('保存'),
             icon: <SaveOutlined/>,
             type: 'primary',
+            menuCode: listEditPowerID,
             onClick: () => {
                 void saveEdit().catch((error: unknown) => {
                     void message.error(String(error));
@@ -127,15 +136,17 @@ export const completeCostCommand: SewProcessWorkListFactory = (context) => {
 
     return {
         key: 'completeCost',
-        label: t('保存完成工价'),
+        label: t('工价完成'),
         icon: <NumberOutlined/>,
         disabled: !activeRow,
         dividerBefore: true,
+        menuCode: costCompletePowerID,
         children: [
             {
                 key: 'completeCost.undo',
                 label: t('取消完成'),
                 icon: <UndoOutlined/>,
+                menuCode: costCompletePowerID,
                 onClick: () => void uncomplete().catch(() => {
                 }),
                 execute: uncomplete,
@@ -169,6 +180,7 @@ export const completeStepCommand: SewProcessWorkListFactory = ({activeRow, patch
         label: t('工序完成'),
         icon: <SafetyCertificateOutlined/>,
         disabled: !activeRow,
+        menuCode: workCompletePowerID,
         onClick: () => void execute().catch(() => {
         }),
         execute,
@@ -215,6 +227,7 @@ export const deleteCommand: SewProcessWorkListFactory = ({activeRow, message, mo
         waitConfirm: true,
         dividerBefore: true,
         disabled: !activeRow,
+        menuCode: deletePowerID,
         onClick: () => {
             if (!activeRow) {
                 void message.warning(t('请先选中一条'));
