@@ -1,4 +1,4 @@
-import type {Dayjs} from 'dayjs';
+import dayjs, {type Dayjs} from 'dayjs';
 import type {
     SewProcess,
     SewProcessMaterial,
@@ -67,4 +67,20 @@ export function toQuery(values: SearchValues): SewProcessQuery {
     const styleCode = values.StyleCode?.trim();
     if (styleCode) query.StyleCode = styleCode;
     return query;
+}
+
+/**
+ * 接口入参 → 查询条的值。
+ *
+ * 界面桥的 `query.set` 改的是页面 state，Ant Design Form 的 store 不知道；
+ * 不回写的话界面会停在旧条件，用户再点一次「查询」还会把桥改的条件覆盖回去。
+ */
+export function toSearchValues(query: SewProcessQuery): SearchValues {
+    return {
+        range: [
+            query.CreateStartDate ? dayjs(query.CreateStartDate) : null,
+            query.CreateEndDate ? dayjs(query.CreateEndDate) : null,
+        ],
+        StyleCode: query.StyleCode ?? '',
+    };
 }

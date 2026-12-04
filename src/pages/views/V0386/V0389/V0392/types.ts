@@ -1,4 +1,4 @@
-import type {Dayjs} from 'dayjs';
+import dayjs, {type Dayjs} from 'dayjs';
 import type {
     SewProcessWork,
     SewProcessWorkQuery,
@@ -66,6 +66,19 @@ export function toQuery(values: SearchValues): SewProcessWorkQuery {
     const processName = values.SewProcessWorkName?.trim();
     if (processName) query.SewProcessWorkName = processName;
     return query;
+}
+
+/** 接口入参 → 查询条的值；界面桥 query.set 后用它回写 Form */
+export function toSearchValues(query: SewProcessWorkQuery): SearchValues {
+    return {
+        range: [
+            query.CreateStartDate ? dayjs(query.CreateStartDate) : null,
+            query.CreateEndDate ? dayjs(query.CreateEndDate) : null,
+        ],
+        StyleCode: query.StyleCode ?? '',
+        WorkName: query.WorkName ?? '',
+        SewProcessWorkName: query.SewProcessWorkName ?? '',
+    };
 }
 
 /** 列表行就是接口的工序列 */

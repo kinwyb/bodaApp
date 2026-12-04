@@ -87,9 +87,17 @@ const KnitProcessListPage: React.FC<ViewPageProps> = ({view, trail}) => {
     }, []);
 
     const applyQuery = useCallback(async (next: KnitProcessQuery) => {
+        // 桥改的是 state，Form 的 store 不会跟着变；逐字段回写，避免界面停在旧条件
+        form.setFieldsValue({
+            StyleCode: next.StyleCode ?? '',
+            ProgramName: next.ProgramName ?? '',
+            ProductName: next.ProductName ?? '',
+            CreateUser: next.CreateUser ?? '',
+            disabled: next.Enable === -1,
+        });
         setQuery(next);
         setPage(1);
-    }, []);
+    }, [form]);
 
     const openDetail = useCallback((row: KnitProcess) => {
         const processID = String(row.KnitProcessID ?? '');

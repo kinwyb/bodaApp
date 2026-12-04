@@ -15,7 +15,7 @@ import {useReloadOnTabActivate} from '@/store/tab-active-context';
 import {useTabs} from '@/store/tabs';
 import {toStringOrEmpty} from '@/utils';
 import type {SearchValues, SewProcessWorkViewParams} from './types';
-import {toQuery} from './types';
+import {toQuery, toSearchValues} from './types';
 import {buildSewProcessWorkColumns} from './columns';
 import {createSewProcessWorkBridge, type SewProcessWorkBridgeContext} from './bridged';
 import {useSewProcessWorkCommands} from './command/list';
@@ -109,11 +109,12 @@ const SewProcessWorkListPage: React.FC<ViewPageProps> = ({view, trail}) => {
     useReloadOnTabActivate(loadData);
 
     const applyQuery = useCallback(async (next: SewProcessWorkQuery) => {
+        form.setFieldsValue(toSearchValues(next));
         skipNextLoadRef.current = {query: next, page: 1, pageSize};
         setQuery(next);
         setPage(1);
         await loadData({query: next, page: 1, pageSize});
-    }, [loadData, pageSize]);
+    }, [form, loadData, pageSize]);
 
     const openDetail = useCallback((row: SewProcessWork, copy = false) => {
         const workID = String(row.SewProcessWorkID ?? '');

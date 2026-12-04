@@ -15,7 +15,7 @@ import {useTabs} from '@/store/tabs';
 import {toStringOrEmpty} from '@/utils';
 import {createSewProcessBridge, type SewProcessBridgeContext} from './bridged';
 import type {SearchValues, SewProcessViewParams} from './types';
-import {toQuery} from './types';
+import {toQuery, toSearchValues} from './types';
 import {buildSewProcessColumns} from './columns';
 import {SewProcessDetailPage} from './models/detail/SewProcessDetailPage';
 
@@ -85,11 +85,12 @@ const SewProcessListPage: React.FC<ViewPageProps> = ({view, trail}) => {
     useReloadOnTabActivate(loadData);
 
     const applyQuery = useCallback(async (next: SewProcessQuery) => {
+        form.setFieldsValue(toSearchValues(next));
         skipNextLoadRef.current = {query: next, page: 1, pageSize};
         setQuery(next);
         setPage(1);
         await loadData({query: next, page: 1, pageSize});
-    }, [loadData, pageSize]);
+    }, [form, loadData, pageSize]);
 
     const openDetail = useCallback((row: SewProcess) => {
         const processID = String(row.SewProcessID ?? '');
