@@ -74,8 +74,9 @@ export interface GridTableEditableCellInfo {
  * | `canEditCell` | **双击 / 单击 / 回车时**，编辑器还没创建 | 「这一格让不让改」 |
  * | `validator` | 用户提交时 | 「改成的这个值行不行」 |
  *
- * 被它拦下时**没有任何提示**（双击就是没反应），要让用户知道原因得自己配
- * `cellStyle`（灰显）+ `cellTooltip`（悬停说明），见 docs/表格编辑器用法.md。
+ * 被它拦下时**双击没有反应**，需要自己配 `cellTooltip` 写悬停说明；
+ * 列级只读的灰显由 `markReadonlyCells` 负责，不跟着逐格拦截变化。
+ * 见 docs/表格编辑器用法.md。
  *
  * ⚠️ 它是**渲染路径上的回调**（勾选框列的 `disable` 每帧每格都会问一次），
  * 只做内存判断，别在这里发请求。

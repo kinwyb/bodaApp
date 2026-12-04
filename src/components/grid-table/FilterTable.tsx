@@ -162,6 +162,8 @@ export interface FilterTableProps {
      * 不传 = 整表只读。详见 GridTable.editableFields。
      */
     editableFields?: Record<string, string | true>;
+    /** 编辑态下给不支持编辑的列铺灰底，默认开启。详见 GridTable.markReadonlyCells */
+    markReadonlyCells?: boolean;
     /** 进入编辑的触发方式，默认双击 */
     editCellTrigger?: EditCellTrigger;
     /**
@@ -292,6 +294,7 @@ export const FilterTable = React.forwardRef<FilterTableApi, FilterTableProps>(
             widthMode,
             heightMode,
             editableFields,
+            markReadonlyCells,
             editCellTrigger,
             canEditCell,
             onCellValueChange,
@@ -759,6 +762,7 @@ export const FilterTable = React.forwardRef<FilterTableApi, FilterTableProps>(
                         widthMode={widthMode}
                         heightMode={heightMode}
                         editableFields={editableFields}
+                        markReadonlyCells={markReadonlyCells}
                         editCellTrigger={editCellTrigger}
                         canEditCell={canEditCell}
                         onCellValueChange={onCellValueChange}

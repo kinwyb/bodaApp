@@ -11,6 +11,16 @@ import { themes } from '@visactor/vtable';
  */
 export const BODY_CELL_PADDING: [number, number] = [2, 8];
 
+/**
+ * 编辑态下不可编辑单元格的底色。
+ *
+ * 比统计行 / 组行的 `#fafafa` 再深一档，让「这格不能改」和「这是汇总行」区分开。
+ */
+export const READONLY_CELL_BG_COLOR = '#f5f5f5';
+
+/** 不可编辑单元格的文字色：比正文浅一档，选中行被蓝色高亮盖住底色时仍能分辨。 */
+export const READONLY_CELL_TEXT_COLOR = '#6b6b6b';
+
 export const THEME: themes.TableTheme = themes.DEFAULT.extends({
   underlayBackgroundColor: '#ffffff',
   // 内容没撑满容器时，横向滚动条也贴到容器边缘，避免停在数据行下方

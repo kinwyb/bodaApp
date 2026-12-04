@@ -62,7 +62,7 @@ import {
   normalizeColumns,
   type AppColumnDef,
 } from './columnBuilder';
-import { THEME } from './theme';
+import { READONLY_CELL_BG_COLOR, READONLY_CELL_TEXT_COLOR, THEME } from './theme';
 import type {
   StyleArgs,
   GridTableCellInfo,
@@ -354,6 +354,17 @@ export interface GridTableProps {
    * 只要把字段写进本属性（值随意），该列就变成可点，**单击直接切换并写回 1 / 0**。
    */
   editableFields?: Record<string, string | true>;
+  /**
+   * 编辑态下给不可编辑的单元格铺灰底，默认开启。
+   *
+   * 配了 `editableFields` 才生效：没进可编辑列表的列显示 `READONLY_CELL_BG_COLOR`，
+   * 双击前就能看出哪些列支持编辑。
+   *
+   * 只按**列**判断，不看 `canEditCell`：行内编辑这类「同一列只有当前行放行」的场景，
+   * 若逐格刷灰会让整张表几乎全灰，反而看不出哪列能改。逐格拦截交给 `cellStyle` 表达。
+   * 页面自己的 `cellStyle` 返回背景色时仍以页面为准；整表只读时不做任何提示。
+   */
+  markReadonlyCells?: boolean;
   /** 进入编辑的触发方式，默认双击 */
   editCellTrigger?: EditCellTrigger;
   /**
@@ -370,8 +381,8 @@ export interface GridTableProps {
    *   点击不派发 `checkbox_state_change`，所以也不会写回 1 / 0；
    * - 粘贴 / 剪切（vtable 用它判断「哪些格子可写入」）同样按这个判断走。
    *
-   * ⚠️ 拦下来是**静默**的（双击就是没反应），用户不知道为什么点不动 ——
-   * 配 `cellStyle` 灰显 + `cellTooltip` 写明原因，别让表格看起来像坏了。
+   * ⚠️ 拦下来时双击没反应，但组件会自动把该格灰显（`markReadonlyCells`）——
+   * 「为什么不能改」还要配 `cellTooltip` 写明原因，别让用户只看到灰底。
    *
    * ⚠️ 它在渲染路径上被调用（勾选框列每帧每格问一次），只做内存判断，别在这里发请求。
    */
@@ -466,6 +477,7 @@ export const GridTable = React.forwardRef<GridTableApi, GridTableProps>(({
   cellStyle,
   cellTooltip,
   editableFields,
+  markReadonlyCells = true,
   editCellTrigger = 'doubleclick',
   canEditCell,
   onCellValueChange,
@@ -753,6 +765,7 @@ export const GridTable = React.forwardRef<GridTableApi, GridTableProps>(({
           return { ...col, columns: decorate(grouped.columns) } as (typeof cols)[number];
         }
         const cell = col as { style?: unknown; field?: string; dataType?: unknown; cellType?: unknown };
+        const field = String(cell.field ?? '');
         const previous = cell.style;
         const configured = cell.field ? editableFields?.[cell.field] : undefined;
         /**
@@ -786,9 +799,9 @@ export const GridTable = React.forwardRef<GridTableApi, GridTableProps>(({
          * 判定函数只闭包住字段名，规则本身现读 ref —— 页面换回调引用不会让这份列配置失效。
          */
         const resolveEditor = (args: EditableGateArgs) =>
-          isEditableCell(args, String(cell.field ?? '')) ? editor : undefined;
+          isEditableCell(args, field) ? editor : undefined;
         // checkbox 列：放开只读（buildColumns 里写死 disable: () => true）
-        const checkDisable = (args: StyleArgs) => !isEditableCell(args, String(cell.field ?? ''));
+        const checkDisable = (args: StyleArgs) => !isEditableCell(args, field);
         // 树形分组的入口：@visactor/vtable 要求至少一列 `tree: true` 才会走层级模式，
         // 展开箭头就画在这一列文字的左侧。它必须是绑定分组字段的那一列。
         const isGroupColumn = Boolean(groupField) && cell.field === groupField;
@@ -822,10 +835,25 @@ export const GridTable = React.forwardRef<GridTableApi, GridTableProps>(({
             if (rowIsGroup) {
               return { ...base, bgColor: '#fafafa', fontWeight: 'bold' };
             }
+            // 编辑态可编辑性提示只看列：canEditCell 是逐格收窄，行内编辑时几乎每格都拦，
+            // 跟着刷灰会让整张表全灰，反而看不出哪一列支持编辑。
+            const readonlyHint =
+              markReadonlyCells &&
+              editableFields !== undefined &&
+              args.row >= headerLevel &&
+              configured === undefined;
+            const styledBase = readonlyHint
+              ? {
+                  ...base,
+                  bgColor: READONLY_CELL_BG_COLOR,
+                  // 选中行的高亮是不透明底色，会盖住灰底；文字色再浅一档，保证高亮时仍能分辨
+                  ...(base.color === undefined ? { color: READONLY_CELL_TEXT_COLOR } : {}),
+                }
+              : base;
             // 展开行：内容留在原行高那一段里居中，否则会跟着撑高的行居中、
             // 正好落进下方的展开层里被盖住（整行看起来是空的）。详见 expandedRowCellStyle。
             const expandedPadding = expandedRowPadding(args.row, headerLevel);
-            if (expandedPadding) return { ...base, ...expandedPadding };
+            if (expandedPadding) return { ...styledBase, ...expandedPadding };
             // 页面自定义样式（业务提醒）
             const index = args.row - headerLevel;
             // 树形分组后「显示行号」与「顶层数组下标」不再一一对应（组行、收起的明细都不占下标），
@@ -837,7 +865,7 @@ export const GridTable = React.forwardRef<GridTableApi, GridTableProps>(({
             const custom = cellStyleRef.current?.({
               row: args.row,
               rowIndex: index,
-              field: (col as { field?: string }).field ?? '',
+              field,
               rowKey: rowKeyAt,
               isSummaryRow: isSummary,
               isGroupRow: rowIsGroup,
@@ -847,9 +875,9 @@ export const GridTable = React.forwardRef<GridTableApi, GridTableProps>(({
             if (custom) {
               // 语义化字段在这里落到 @visactor/vtable 原生样式名上；空对象翻译成 undefined，等于不改
               const translated = toDataTableCellStyle(custom);
-              if (translated) return { ...base, ...translated };
+              if (translated) return { ...styledBase, ...translated };
             }
-            return base;
+            return styledBase;
           },
         } as unknown as (typeof cols)[number];
       });
@@ -882,6 +910,7 @@ export const GridTable = React.forwardRef<GridTableApi, GridTableProps>(({
   }, [
     columns,
     editableFields,
+    markReadonlyCells,
     hasCellStyle,
     hasSummary,
     hasGroup,
