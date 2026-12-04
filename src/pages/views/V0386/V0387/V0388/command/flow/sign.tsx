@@ -4,10 +4,11 @@ import {ErrorMessage} from '@/api/request';
 import type {DyOrderListCommandFactory} from '../types';
 import {assertFlowable} from './guards';
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
 
 const t = createPageTranslator("V0386_V0387_V0388");
 
+const signPowerID = 'BEAFF077-FFCD-4D6E-85B8-CA2C1C01B4E1' //签字权限ID
 
 /**
  * 签字 / 取消签字。
@@ -33,9 +34,16 @@ export const signCommand: DyOrderListCommandFactory = ({activeRow, message, relo
         label: t("签字"),
         icon: <EditOutlined/>,
         disabled: !activeRow,
+        menuCode: signPowerID,
         children: [
-            {key: 'sign.confirm', label: t("签字"), icon: null, onClick: () => void run(true)},
-            {key: 'sign.cancel', label: t("取消签字"), icon: null, onClick: () => void run(false)},
+            {key: 'sign.confirm', label: t("签字"), icon: null, menuCode: signPowerID, onClick: () => void run(true)},
+            {
+                key: 'sign.cancel',
+                label: t("取消签字"),
+                icon: null,
+                menuCode: signPowerID,
+                onClick: () => void run(false)
+            },
         ],
     };
 };

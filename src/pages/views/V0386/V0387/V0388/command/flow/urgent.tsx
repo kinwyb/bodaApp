@@ -1,23 +1,18 @@
 import {ThunderboltOutlined} from '@ant-design/icons';
 import {dyOrderFlowApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
-import {isSuperAdminOrHasRole, ROLE_ID} from '@/services/dyOrder';
 import type {DyOrderListCommandFactory} from '../types';
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
 
 const t = createPageTranslator("V0386_V0387_V0388");
 
+const jjPowerID = 'A7DF8C0C-2F9B-464B-822D-D926FBD09CEF' //加急权限ID
 
 /**
  * 打样加急 / 取消加急。
- *
- * 只有研发经理（角色 125）或超管能看到这个按钮 —— 旧系统是整块隐藏，
- * 这里返回空数组（命令工厂支持「这个角色没有这条命令」），不是灰掉。
  */
-export const urgentCommand: DyOrderListCommandFactory = ({activeRow, userInfo, message, reload}) => {
-    if (!isSuperAdminOrHasRole(userInfo, ROLE_ID.RND_MANAGER)) return [];
-
+export const urgentCommand: DyOrderListCommandFactory = ({activeRow, message, reload}) => {
     const run = async (isJJ: boolean) => {
         if (!activeRow) {
             void message.warning(t("没选中数据"));
@@ -38,9 +33,10 @@ export const urgentCommand: DyOrderListCommandFactory = ({activeRow, userInfo, m
         icon: <ThunderboltOutlined/>,
         danger: true,
         disabled: !activeRow,
+        menuCode: jjPowerID,
         children: [
-            {key: 'urgent.on', label: t("加急"), icon: null, onClick: () => void run(true)},
-            {key: 'urgent.off', label: t("取消加急"), icon: null, onClick: () => void run(false)},
+            {key: 'urgent.on', label: t("加急"), icon: null, menuCode: jjPowerID, onClick: () => void run(true)},
+            {key: 'urgent.off', label: t("取消加急"), icon: null, menuCode: jjPowerID, onClick: () => void run(false)},
         ],
     };
 };

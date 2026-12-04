@@ -1,7 +1,8 @@
 import {CopyOutlined} from '@ant-design/icons';
 import type {DyOrderListCommandFactory} from '../types';
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
+import {dyOrderEditPowerID} from "@/pages/views/V0386/V0387/V0388/command/crud/add.tsx";
 
 const t = createPageTranslator("V0386_V0387_V0388");
 
@@ -17,6 +18,7 @@ export const copyCommand: DyOrderListCommandFactory = ({activeRow, openForm, mes
     label: t("复制"),
     icon: <CopyOutlined/>,
     disabled: !activeRow,
+    menuCode: dyOrderEditPowerID,
     onClick: () => {
         if (!activeRow) {
             void message.warning(t("没选中数据"));

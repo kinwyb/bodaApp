@@ -16,10 +16,6 @@ export const ROLE_ID = {
     HIDE_UNAUDITED_FILTER: '71',
     /** 研发文员：特殊设置、辅料染色样新增 */
     RND_CLERK: '116',
-    /** 指派 TD */
-    ASSIGN_TD: '124',
-    /** 研发经理：研发计划交期、打样加急 */
-    RND_MANAGER: '125',
 } as const;
 
 /**

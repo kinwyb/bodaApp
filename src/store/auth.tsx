@@ -15,7 +15,7 @@ import {getSsoLogoutUrl, isSsoEnabled, markSsoManualLogout} from '../utils/sso';
 /**
  * 超级管理员的 UserID。
  */
-const SUPER_ADMIN_USER_ID = '00000000-0000-0000-0000-000000000000';
+export const SUPER_ADMIN_USER_ID = '00000000-0000-0000-0000-000000000000';
 
 /**
  * 用户信息缓存键：凭据有效时先用它渲染，避免首屏空白。

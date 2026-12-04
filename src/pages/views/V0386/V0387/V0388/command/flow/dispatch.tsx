@@ -3,10 +3,12 @@ import {dyOrderFlowApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
 import type {DyOrderListCommandFactory} from '../types';
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
 
 const t = createPageTranslator("V0386_V0387_V0388");
 
+
+const dispatchPowerID = '14293BAC-BB69-4CF8-88F9-CC52B86F0ADC' //派工权限ID
 
 /**
  * 派工。
@@ -20,6 +22,7 @@ export const dispatchCommand: DyOrderListCommandFactory = ({activeRow, message, 
     icon: <ScheduleOutlined/>,
     disabled: !activeRow,
     dividerBefore: true,
+    menuCode: dispatchPowerID,
     onClick: async () => {
         if (!activeRow) {
             void message.warning(t("没选中数据"));

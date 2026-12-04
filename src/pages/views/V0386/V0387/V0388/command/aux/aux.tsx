@@ -12,7 +12,8 @@ import {isSuperAdminOrHasRole, ROLE_ID} from '@/services/dyOrder';
 import {SIMPLE_TYPE_ID, SPECIAL_SETTING_TYPE_IDS} from '../../constants';
 import type {DyOrderListCommandContext, DyOrderListCommandFactory} from '../types';
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
+import type {CommandItem} from "@/components/CommandBar.tsx";
 
 const t = createPageTranslator("V0386_V0387_V0388");
 
@@ -60,6 +61,13 @@ function assertCanSpecial(row: DyOrderList | null, message: DyOrderListCommandCo
     return true;
 }
 
+// 权限ID
+const difficultyPowerID = '1FE79B62-21D1-45B4-92B4-5687BF2B607B' //难度系数
+const workPricePowerID = 'AA6EB380-622A-4972-AB21-FD84720F9E05' //维护工价
+const boardCheckPowerID = 'DE4BF2A8-8C35-4A44-B201-2E9C4DCBC81D' //打样核版
+const tdQualityPowerID = '24025742-3D91-4B94-A13F-9483E69F8E91' //TD确认
+const tdPlatePowerID = 'A609C552-593A-414D-93F0-30FB47BE3D9F' //TD制版
+
 /**
  * 辅助功能下拉。
  *
@@ -70,7 +78,7 @@ function assertCanSpecial(row: DyOrderList | null, message: DyOrderListCommandCo
 export const auxCommand: DyOrderListCommandFactory = ({activeRow, userInfo, message, openDialog}) => {
     const canSpecial = isSuperAdminOrHasRole(userInfo, ROLE_ID.RND_CLERK);
 
-    const children = [
+    const children: CommandItem[] = [
         {
             key: 'aux.uploadAttach',
             label: t("上传附件"),
@@ -81,6 +89,7 @@ export const auxCommand: DyOrderListCommandFactory = ({activeRow, userInfo, mess
             key: 'aux.difficulty',
             label: t("难度系数"),
             icon: <ExperimentOutlined/>,
+            menuCode: difficultyPowerID,
             onClick: () => {
                 if (assertCanEditDifficulty(activeRow, message)) openDialog('difficulty');
             },
@@ -89,18 +98,21 @@ export const auxCommand: DyOrderListCommandFactory = ({activeRow, userInfo, mess
             key: 'aux.workPrice',
             label: t("维护工价"),
             icon: <DollarOutlined/>,
+            menuCode: workPricePowerID,
             onClick: () => openDialog('workPrice'),
         },
         {
             key: 'aux.boardCheck',
             label: t("打样核板"),
             icon: <FileProtectOutlined/>,
+            menuCode: boardCheckPowerID,
             onClick: () => openDialog('boardCheck'),
         },
         {
             key: 'aux.tdQuality',
             label: t("TD确认品质"),
             icon: <ExperimentOutlined/>,
+            menuCode: tdQualityPowerID,
             onClick: () => openDialog('tdQuality'),
         },
         {
@@ -119,6 +131,7 @@ export const auxCommand: DyOrderListCommandFactory = ({activeRow, userInfo, mess
             key: 'aux.tdPlate',
             label: t("TD/制版"),
             icon: <FileProtectOutlined/>,
+            menuCode: tdPlatePowerID,
             onClick: () => openDialog('tdPlate'),
         },
         // 只有研发文员（角色 116）或超管能看到「特殊设置」

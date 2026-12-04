@@ -3,10 +3,11 @@ import {dyOrderApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
 import type {DyOrderListCommandFactory} from '../types';
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
 
 const t = createPageTranslator("V0386_V0387_V0388");
 
+const deletePowerID = 'A12D6B56-7C4C-4130-84A6-F19767826003' //删除权限ID
 
 /**
  * 删除。
@@ -45,6 +46,7 @@ export const deleteCommand: DyOrderListCommandFactory = ({activeRow, message, mo
         danger: true,
         disabled: !activeRow,
         waitConfirm: true,
+        menuCode: deletePowerID,
         onClick: () => {
             const target = targetOf();
             if (!target) {
@@ -61,7 +63,8 @@ export const deleteCommand: DyOrderListCommandFactory = ({activeRow, message, mo
                 cancelText: t("取消"),
                 onOk: async () => {
                     // 真人路径保持原行为：失败关框，原因交给 message
-                    await execute().catch(() => {});
+                    await execute().catch(() => {
+                    });
                 },
             });
         },

@@ -4,10 +4,11 @@ import {ErrorMessage} from '@/api/request';
 import type {DyOrderListCommandFactory} from '../types';
 import {assertFlowable} from './guards';
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
 
 const t = createPageTranslator("V0386_V0387_V0388");
 
+const auditPowerID = 'CFE3B96E-82C2-4022-86B3-EEFDE3DDEE10'
 
 /**
  * 审核 / 取消审核。
@@ -34,9 +35,16 @@ export const auditCommand: DyOrderListCommandFactory = ({activeRow, message, rel
         icon: <AuditOutlined/>,
         disabled: !activeRow,
         dividerBefore: true,
+        menuCode: auditPowerID,
         children: [
-            {key: 'audit.confirm', label: t("审核"), icon: null, onClick: () => void run(true)},
-            {key: 'audit.cancel', label: t("取消审核"), icon: null, onClick: () => void run(false)},
+            {key: 'audit.confirm', label: t("审核"), icon: null, menuCode: auditPowerID, onClick: () => void run(true)},
+            {
+                key: 'audit.cancel',
+                label: t("取消审核"),
+                icon: null,
+                menuCode: auditPowerID,
+                onClick: () => void run(false)
+            },
         ],
     };
 };
