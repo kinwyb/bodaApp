@@ -89,6 +89,10 @@ export type {
     KnitProcessMaterial,
     KnitProcessSizeSpec,
 } from './modules/plm/knitProcess';
+export {materialClassApi, partApi, PART_TYPE_COMPONENT, PART_TYPE_PART} from './modules/plm/part';
+export type {PartListReq} from './modules/plm/part';
+export type {Part} from './schemas/plm/part';
+export type {MaterialClassTree} from './schemas/plm/materialClass';
 export {sewProcessApi} from './modules/plm/sewProcess';
 export type {
     SewProcess,
