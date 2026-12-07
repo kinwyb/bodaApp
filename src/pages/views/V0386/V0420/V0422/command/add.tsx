@@ -1,8 +1,11 @@
 import {PlusOutlined} from '@ant-design/icons';
 import {createPageTranslator} from '@/i18n';
 import type {PartCommandFactory} from './types';
+import {v0421EditPowerID} from "@/pages/views/V0386/V0420/V0421/command/add.tsx";
 
 const t = createPageTranslator('V0386_V0420_V0422');
+
+export const v0422EditPowerID = '55F42D85-0461-45A9-BBBC-DEA60D4460DC'; //编辑权限ID
 
 /**
  * 新增部位：打开空白弹窗。
@@ -14,7 +17,6 @@ export const addCommand: PartCommandFactory = ({openForm}) => ({
     key: 'add',
     label: t('新增'),
     icon: <PlusOutlined/>,
-    // 权限名取菜单里的按钮名；本菜单没配按钮节点时页面会退化成「按钮都显示」（见 index.tsx）
-    permission: '新增',
+    menuCode: v0421EditPowerID,
     onClick: () => openForm('add', null),
 });

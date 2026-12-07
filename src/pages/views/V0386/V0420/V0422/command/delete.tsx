@@ -13,6 +13,8 @@ type DeleteTarget = {
     name: string;
 };
 
+const deletePowerID = '9BC106EE-EF9A-4FA4-B54E-9BCD1ACB1398'; //删除权限ID
+
 /**
  * 删除部位：选中行逐条删（旧站是行内删除按钮，一次一条；这里允许多选，按勾选逐条提交）。
  *
@@ -56,7 +58,7 @@ export const deleteCommand: PartCommandFactory = ({getSelectedRows, message, mod
         key: 'delete',
         label: t('删除'),
         icon: <DeleteOutlined/>,
-        permission: '删除',
+        menuCode: deletePowerID,
         danger: true,
         disabled: getSelectedRows().length === 0,
         dividerBefore: true,

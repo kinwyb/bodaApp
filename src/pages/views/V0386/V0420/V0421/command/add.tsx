@@ -4,6 +4,8 @@ import type {PartCommandFactory} from './types';
 
 const t = createPageTranslator('V0386_V0420_V0421');
 
+export const v0421EditPowerID = '069385A6-1661-4295-8242-6665C970294A' //编辑器权限
+
 /**
  * 新增部件：打开空白弹窗。
  *
@@ -14,7 +16,6 @@ export const addCommand: PartCommandFactory = ({openForm}) => ({
     key: 'add',
     label: t('新增'),
     icon: <PlusOutlined/>,
-    // 权限名取菜单里的按钮名；本菜单没配按钮节点时页面会退化成「按钮都显示」（见 index.tsx）
-    permission: '新增',
+    menuCode: v0421EditPowerID,
     onClick: () => openForm('add', null),
 });

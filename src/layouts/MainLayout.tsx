@@ -1,11 +1,12 @@
 import React, {Suspense, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import type {MenuProps} from 'antd';
-import {Avatar, Button, Dropdown, Input, Layout, Menu, Spin, Tag, theme, Typography} from 'antd';
+import {Avatar, Button, Dropdown, Input, Layout, Menu, Spin, Tag, theme, Tooltip, Typography} from 'antd';
 import {
     ApiOutlined,
     AppstoreOutlined,
     BarChartOutlined,
     ClusterOutlined,
+    CodeOutlined,
     ControlOutlined,
     DatabaseOutlined,
     DeploymentUnitOutlined,
@@ -25,7 +26,6 @@ import {
     ToolOutlined,
     UserOutlined,
 } from '@ant-design/icons';
-import {Tooltip} from 'antd';
 import {useNavigate} from 'react-router-dom';
 import {useAuth} from '../store/auth-context';
 import {usePermission} from '../store/permission-context';
@@ -106,6 +106,7 @@ const iconByMenuName: Record<string, React.ReactNode> = {
     销售治理: <ShopOutlined/>,
     生产治理: <ControlOutlined/>,
     经营治理: <FundOutlined/>,
+    PLM: <CodeOutlined/>
 };
 
 /** 按关键字过滤菜单树，命中的节点保留整棵子树，否则只保留匹配的孩子 */
@@ -489,7 +490,7 @@ const MainLayout: React.FC<{
                 // 面板上下文（agent / 附件 / 页签存档）走 useFilesDock，
                 // 保证 keep-alive 缓存元素也能读到最新值；
                 // 主页签不可关闭（与工作台同级），面板不显示关闭按钮，只留固定入口
-                return <WorkbenchFilePanel />;
+                return <WorkbenchFilePanel/>;
             }
             // 页面组件按 **view** 解析（页签 key 可能带 `::实例标识` 后缀，不是 View 路径）
             const PageComponent = resolveView(meta.view);

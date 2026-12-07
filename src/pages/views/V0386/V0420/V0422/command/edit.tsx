@@ -1,6 +1,7 @@
 import {EditOutlined} from '@ant-design/icons';
 import {createPageTranslator} from '@/i18n';
 import type {PartCommandFactory} from './types';
+import {v0421EditPowerID} from "@/pages/views/V0386/V0420/V0421/command/add.tsx";
 
 const t = createPageTranslator('V0386_V0420_V0422');
 
@@ -13,7 +14,7 @@ export const editCommand: PartCommandFactory = ({activeRow, openForm, message}) 
     key: 'edit',
     label: t('编辑'),
     icon: <EditOutlined/>,
-    permission: '编辑',
+    menuCode: v0421EditPowerID,
     disabled: !activeRow,
     onClick: () => {
         if (!activeRow) {
