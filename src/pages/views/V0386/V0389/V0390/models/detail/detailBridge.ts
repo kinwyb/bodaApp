@@ -10,6 +10,7 @@ import {toStringOrEmpty} from '@/utils';
 import {flattenCommands, flattenCommandsHandler} from "@/components/commands/flatten.ts";
 import type {MaterialRow, SizeSpecRow} from '../../types';
 import type {EditableTableApi} from './EditableDetailTable';
+import {findPartByKeyword} from './partDirectory';
 import {createMaterialRow} from './rows';
 
 /**
@@ -44,10 +45,14 @@ const GUIDE: UIGuide = {
             '加行用 sizeSpecs.add / materials.add，删行用 sizeSpecs.remove / materials.remove',
         'BOM 换物料只写 MaterialCode：名称、物料ID、规格、型号、单位由桥按 NC 物料档案一起带出；' +
             '辅助属性写名称或编码，主键自动补；供应商写编码或名称，名称与主键一起写',
+        '尺寸规格写 SpecID / SpecName 任意一个时，另一个按部位档案（PartType=2）匹配后一起带出' +
+            '（编码 / 名称精确优先，唯一包含也算）；匹配不到就只写所给字段',
         '「复制工艺」先按款号查候选工艺，选一条后把它的参数覆盖到当前工艺（款号 / 款名 / 部件 / 尺码 / 工艺名保留）',
     ],
     terms: {
         rowId: '明细行的 __key（见 sizeSpecs.rows / materials.rows），不是屏幕行号；排序或删除后不要沿用旧值',
+        'SpecID / SpecName':
+            '尺寸规格的部位编码 / 名称；只写一个时另一个按部位档案自动补（精确优先，唯一包含也算），两个都写按给定值',
         MaterialCode: 'BOM 的物料编码，是换物料的唯一入口；MaterialName / MaterialVID 等由它带出',
         'VFreeXName': 'BOM 的辅助属性列（VFree4 / 6 / 7 / 8），值必须来自这一行物料的 NC 辅助属性字典',
         Productor: '生产厂商，写编码或名称都行；ProductorID 由桥一起补',
@@ -57,6 +62,7 @@ const GUIDE: UIGuide = {
         '尺寸规格与 BOM 的末尾空白行不算数据，保存时会自动去掉',
         '物料名称 MaterialName 不可写，由 MaterialCode 带出；不要传 MaterialVID / VFreeX / ProductorID 这类内部主键',
         '辅助属性要先有物料：没有 MaterialCode 时写 VFree4Name 等会被拒绝',
+        '部位档案匹配不到不会阻断保存，但编码 / 名称可能不同步；要完整回填请使用档案里存在的编码或名称',
         '明细改动只在编辑态有效，且要点「保存」（再执行一次 edit）才入库；保存时先删掉本次移除的明细，再提交主单',
         '启停 / 删除 / 同步工艺在列表页做，详情页只有编辑 / 保存 / 复制工艺 / 返回列表',
     ],
@@ -129,6 +135,9 @@ const SIZE_WRITABLE_FIELDS = [
     'EndProduct',
     'Allowance',
 ] as const;
+
+const SIZE_PART_HINT =
+    'SpecID / SpecName 只写一个时，另一个按部位档案自动补（精确优先，唯一包含也算）；两个都写按给定值';
 
 /** BOM 行里 agent 可写的列；MaterialName 与各类主键由桥带出 */
 const MATERIAL_WRITABLE_FIELDS = [
@@ -228,6 +237,30 @@ function pickSizePatch(values: Record<string, unknown>): Partial<SizeSpecRow> {
         patch[field] = toStringOrEmpty(value);
     });
     return patch as Partial<SizeSpecRow>;
+}
+
+/** 尺寸规格写部位编码或名称时，按部位档案把另一个字段一起补上；匹配不到保留原值 */
+async function resolveSizePartPatch(
+    patch: Partial<SizeSpecRow>,
+): Promise<{patch: Partial<SizeSpecRow>; note?: string}> {
+    const code = toStringOrEmpty(patch.SpecID).trim();
+    const name = toStringOrEmpty(patch.SpecName).trim();
+    // 两个字段都给了明确值，尊重调用方；只给一个时才查档案补另一个
+    if (code && name) return {patch};
+    const keyword = code || name;
+    if (!keyword) return {patch};
+    const hit = await findPartByKeyword(keyword).catch(() => {
+        throw new Error(`部位「${keyword}」查库失败（网络 / 后端），稍后重试`);
+    });
+    if (!hit) return {patch, note: `未找到部位「${keyword}」，只写入所给字段`};
+    return {
+        patch: {
+            ...patch,
+            SpecID: toStringOrEmpty(hit.Code),
+            SpecName: toStringOrEmpty(hit.Name),
+        },
+        note: `已按部位档案带出编码「${toStringOrEmpty(hit.Code)}」与名称「${toStringOrEmpty(hit.Name)}」`,
+    };
 }
 
 /** 物料档案 → 行上要一起换的整套字段 */
@@ -387,7 +420,9 @@ function detailWriteActions(ctx: KnitProcessDetailBridgeContext): UIAction[] {
                     name: 'values',
                     type: 'object',
                     required: true,
-                    hint: `字段 → 新值（对象或 JSON 字符串）。可写：${SIZE_WRITABLE_FIELDS.join(' / ')}`,
+                    hint:
+                        `字段 → 新值（对象或 JSON 字符串）。可写：${SIZE_WRITABLE_FIELDS.join(' / ')}。` +
+                        SIZE_PART_HINT,
                 },
             ],
         },
@@ -397,7 +432,11 @@ function detailWriteActions(ctx: KnitProcessDetailBridgeContext): UIAction[] {
             group: 'form',
             ...state,
             params: [
-                {name: 'values', type: 'object', hint: `新行字段。可写：${SIZE_WRITABLE_FIELDS.join(' / ')}`},
+                {
+                    name: 'values',
+                    type: 'object',
+                    hint: `新行字段。可写：${SIZE_WRITABLE_FIELDS.join(' / ')}。${SIZE_PART_HINT}`,
+                },
                 {name: 'afterRowId', type: 'text', hint: '插在这一行后面；不给就接在最后一条数据行后面'},
             ],
         },
@@ -521,7 +560,7 @@ export function createKnitProcessDetailBridge(getContext: () => KnitProcessDetai
     const handlers: Record<string, UIBridgeHandler> = {};
     flattenCommandsHandler(read().commands, handlers);
 
-    handlers['sizeSpecs.update'] = (params) => {
+    handlers['sizeSpecs.update'] = async (params) => {
         const ctx = read();
         const table = requireSizeTable(ctx);
         const row = requireRow(table, params.rowId);
@@ -529,12 +568,19 @@ export function createKnitProcessDetailBridge(getContext: () => KnitProcessDetai
         if (!values) throw new Error('需要 values：{字段: 新值}（对象或 JSON 字符串）');
         const patch = pickSizePatch(values);
         if (Object.keys(patch).length === 0) throw new Error('values 是空的，没有要改的格子');
-        table.applyRow(row.__key, patch);
-        return `已改尺寸规格行 rowId ${row.__key} 共 ${Object.keys(patch).length} 个字段；` +
-            '改动只在编辑态里，执行 edit 保存才入库';
+        const resolved = await resolveSizePartPatch(patch);
+        if (!read().editing) throw new Error(READONLY_REASON);
+        if (!table.applyRow(row.__key, resolved.patch)) {
+            throw new Error(`尺寸规格行 ${row.__key} 已不在表里：重新读取 rows 后再试`);
+        }
+        return [
+            `已改尺寸规格行 rowId ${row.__key} 共 ${Object.keys(resolved.patch).length} 个字段`,
+            resolved.note,
+            '改动只在编辑态里，执行 edit 保存才入库',
+        ].filter((part): part is string => Boolean(part)).join('；');
     };
 
-    handlers['sizeSpecs.add'] = (params) => {
+    handlers['sizeSpecs.add'] = async (params) => {
         const ctx = read();
         const table = requireSizeTable(ctx);
         const values = parseValues(params.values) ?? {};
@@ -543,8 +589,14 @@ export function createKnitProcessDetailBridge(getContext: () => KnitProcessDetai
         if (afterRowId && !table.getRows().some((row) => row.__key === afterRowId)) {
             throw new Error(`afterRowId=${afterRowId} 这一行不存在：现有 rowId 见 sizeSpecs.rows[].__key`);
         }
-        const rowId = table.addRow(pickSizePatch(values), afterRowId || undefined);
-        return `已新增尺寸规格行 rowId ${rowId}；改动只在编辑态里，执行 edit 保存才入库`;
+        const resolved = await resolveSizePartPatch(pickSizePatch(values));
+        if (!read().editing) throw new Error(READONLY_REASON);
+        const rowId = table.addRow(resolved.patch, afterRowId || undefined);
+        return [
+            `已新增尺寸规格行 rowId ${rowId}`,
+            resolved.note,
+            '改动只在编辑态里，执行 edit 保存才入库',
+        ].filter((part): part is string => Boolean(part)).join('；');
     };
 
     handlers['sizeSpecs.remove'] = async (params) => {

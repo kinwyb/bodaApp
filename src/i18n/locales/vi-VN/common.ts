@@ -44,6 +44,7 @@ export default {
   汇总: 'Tổng',
   清空: 'Xóa hết',
   确定: 'Áp dụng',
+  选择: 'Chọn',
   清空筛选: 'Xóa bộ lọc',
   包含关键字: 'Chứa từ khóa',
   往外层: 'Ra ngoài',

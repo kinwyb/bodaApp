@@ -1,6 +1,12 @@
 import type { LocaleMessages } from '../../../types';
 
 export default {
+  "部位编码": "Mã bộ phận",
+  "部位名称": "Tên bộ phận",
+  "选择部位": "Chọn bộ phận",
+  "部位": "Bộ phận",
+  "按部位编码或名称过滤": "Lọc theo mã hoặc tên bộ phận",
+  "没有匹配的部位": "Không có bộ phận phù hợp",
   "下机时间": "Thời gian xuống máy",
   "捻向": "Hướng sợi",
   "机型": "Loại máy",

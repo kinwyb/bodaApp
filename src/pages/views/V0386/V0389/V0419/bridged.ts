@@ -51,7 +51,7 @@ function isDetailTab(value: unknown): value is DetailTab {
 
 /** 本页自述：告诉 agent 这一页该怎么操作 */
 const GUIDE: UIGuide = {
-    summary: '工艺包查询：按款号（可不填）查工艺包，选工艺包看它全部历史版本，选版本看物料 / 织造 / 染色 / 缝制四段工艺',
+    summary: 'PLM工艺包查询：按款号（可不填）查工艺包，选工艺包看它全部历史版本，选版本看物料 / 织造 / 染色 / 缝制四段工艺',
     steps: [
         '用 query.set 传 StyleCode（款号）查工艺包：**款号可以不传或传空**，等于查全部（数据量大，能填就填）',
         'packs 是工艺包列表（AllVersion=false，每个打样单一条）：用 packs.page 按显示行号取行，packs.select 传 rowId（ProcessPackID）选中',

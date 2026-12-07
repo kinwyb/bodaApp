@@ -44,6 +44,7 @@ export default {
   汇总: 'Total',
   清空: 'Clear',
   确定: 'Apply',
+  选择: 'Select',
   清空筛选: 'Clear filters',
   包含关键字: 'Contains keyword',
   往外层: 'Move outward',

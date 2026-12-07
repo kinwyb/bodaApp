@@ -1,6 +1,12 @@
 import type { LocaleMessages } from '../../../types';
 
 export default {
+  "部位编码": "Part code",
+  "部位名称": "Part name",
+  "选择部位": "Select part",
+  "部位": "Part",
+  "按部位编码或名称过滤": "Filter by part code or name",
+  "没有匹配的部位": "No matching parts",
   "下机时间": "Plane of time",
   "客款号": "Guest style number",
   "捻向": "lay",
