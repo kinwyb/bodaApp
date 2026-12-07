@@ -1,0 +1,26 @@
+import type { LocaleMessages } from '../../../types';
+
+export default {
+  "单位": "Đơn vị",
+  "子项用量": "Lượng dùng chi tiết",
+  "工艺包": "Gói công nghệ",
+  "工艺包历史记录": "Lịch sử gói công nghệ",
+  "工艺包详情加载失败": "Tải chi tiết gói công nghệ thất bại",
+  "工艺名称": "Tên công nghệ",
+  "底数": "Cơ số",
+  "打样单号": "Số đơn làm mẫu",
+  "打样类型": "Loại làm mẫu",
+  "按款号查询后显示工艺包": "Truy vấn theo mã kiểu để hiển thị gói công nghệ",
+  "款号:": "Mã kiểu:",
+  "款式名称": "Tên kiểu",
+  "版本号": "Số phiên bản",
+  "物料名称": "Tên gọi vật liệu",
+  "物料型号": "Model vật tư",
+  "物料编码": "Số hiệu vật liệu",
+  "物料规格": "Quy cách vật tư",
+  "织造色": "Màu dệt",
+  "选中左侧工艺包后显示历史版本": "Chọn gói công nghệ bên trái để hiển thị các phiên bản",
+  "部件": "Bộ phận",
+  "部件名称": "Tên bộ phận",
+  "部件尺码": "Kích cỡ bộ phận",
+} satisfies LocaleMessages;

@@ -1,0 +1,26 @@
+import type { LocaleMessages } from '../../../types';
+
+export default {
+  "单位": "Unit",
+  "子项用量": "Item usage",
+  "工艺包": "Process pack",
+  "工艺包历史记录": "Process pack history",
+  "工艺包详情加载失败": "Failed to load process pack details",
+  "工艺名称": "Process name",
+  "底数": "Base number",
+  "打样单号": "Sample order no.",
+  "打样类型": "Sample type",
+  "按款号查询后显示工艺包": "Query by style code to show process packs",
+  "款号:": "Style code:",
+  "款式名称": "Style name",
+  "版本号": "Version",
+  "物料名称": "Product Name",
+  "物料型号": "Material model",
+  "物料编码": "Product Code",
+  "物料规格": "Material spec",
+  "织造色": "Weaving color",
+  "选中左侧工艺包后显示历史版本": "Select a process pack on the left to show its versions",
+  "部件": "Part",
+  "部件名称": "Part name",
+  "部件尺码": "Part size",
+} satisfies LocaleMessages;

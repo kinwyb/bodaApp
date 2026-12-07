@@ -7,11 +7,14 @@ import {PlmBomMatrixSchema} from './bomMatrix.ts';
 /**
  * 工艺包列表请求参数（C# ProcessPackListReq）。
  *
- * V0375 按款号查、且带全部版本（AllVersion=true）；OrgID 由后端按当前组织处理，
- * 旧客户端也没传，这里不暴露。
+ * 两种查法：
+ * - 按款号查（`StyleCode`）：V0375 带全部版本（AllVersion=true）；
+ * - 按打样单查（`DesignStyleID`）：V0419 右侧历史记录用它取同一打样单的全部版本。
+ * OrgID 由后端按当前组织处理，旧客户端也没传，这里不暴露。
  */
 export type ProcessPackListReq = {
     StyleCode?: string;
+    DesignStyleID?: string;
     AllVersion?: boolean;
 }
 

@@ -17,7 +17,7 @@ const Dashboard: React.FC = () => {
                         <Card
                             hoverable
                             style={{cursor: 'pointer'}}
-                            onClick={() => openView('V0386_V0387_V0388')}
+                            onClick={() => openView('V0386_V0389_V0419')}
                         >
                             <Statistic
                                 title={t('总订单数')}
@@ -44,20 +44,6 @@ const Dashboard: React.FC = () => {
                                 value={42}
                                 prefix={<FileTextOutlined/>}
                                 styles={{content: {color: '#faad14'}}}
-                            />
-                        </Card>
-                    </Col>
-                    <Col xs={24} sm={12} lg={6}>
-                        <Card
-                            hoverable
-                            style={{cursor: 'pointer'}}
-                            onClick={() => openView('V0386_V0389_V0390')}
-                        >
-                            <Statistic
-                                title={t('织造工艺')}
-                                value={0}
-                                prefix={<FileTextOutlined/>}
-                                styles={{content: {color: '#722ed1'}}}
                             />
                         </Card>
                     </Col>

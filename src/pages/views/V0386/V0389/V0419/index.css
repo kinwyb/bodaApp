@@ -1,0 +1,41 @@
+/*
+ * V0419 上方两张表的组框（对应旧客户端 GroupControl：标题条 + 单层边框）。
+ *
+ * GridTable 根节点 `.grid-table-host` 自带一圈边框；组框再包一圈会出现双层边框，
+ * 所以组框内的表格边框在页面侧抑制掉（组件不动，只覆盖样式），边框统一由组框提供。
+ * 组框是 flex 列：标题条固定高，表体吃剩余高度（`flex:1 + min-height:0` 给表格确定高度）。
+ */
+.v0419-table-group {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid #f0f0f0;
+    border-radius: 4px;
+    background: #fff;
+    overflow: hidden;
+}
+
+.v0419-table-group-title {
+    flex: none;
+    padding: 4px 8px;
+    font-size: 12px;
+    font-weight: 500;
+    color: rgba(0, 0, 0, 0.72);
+    background: #fafafa;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.v0419-table-group-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 4px;
+}
+
+/* 组框已提供边框，内部表格去掉自己的边框与圆角，避免双层 */
+.v0419-table-group .grid-table-host {
+    border: none;
+    border-radius: 0;
+}
