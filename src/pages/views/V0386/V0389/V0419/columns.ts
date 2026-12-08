@@ -17,7 +17,6 @@
  */
 
 import type {AppColumnDef} from '@/components/grid-table';
-import {t} from "@/i18n";
 
 /** 左上：工艺包列表（与 V0375 的工艺包表同形，列顺序按旧客户端 VisibleIndex） */
 export const PACK_COLUMNS: AppColumnDef[] = [
@@ -58,8 +57,8 @@ export const MATERIAL_COLUMNS: AppColumnDef[] = [
     {field: 'Measdoc', title: '单位', width: 70, minWidth: 60},
     {
         field: 'Status', title: 'NC绑定', width: 70, minWidth: 60, dataType: 'tag', tagMap: {
-            '已绑定': {label: t('绑定'), color: 'green'},
-            '未绑定': {label: t('未绑定'), color: 'red'},
+            '已绑定': {label: '绑定', color: 'green'},
+            '未绑定': {label: '未绑定', color: 'red'},
         }
     },
 ];

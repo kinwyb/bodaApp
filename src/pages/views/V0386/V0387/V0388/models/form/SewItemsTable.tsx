@@ -253,12 +253,12 @@ export const SewItemsTable = React.forwardRef<SewItemsTableApi, Props>(function 
     }, [disabled]);
 
     const columns = useMemo<AppColumnDef[]>(() => [
-        {field: 'ItemType', title: t('辅料类别'), width: 180},
-        {field: 'ItemColor', title: t('辅料颜色'), width: 140},
-        {field: 'ItemVendor', title: t('指定供应商'), width: 180},
+        {field: 'ItemType', title: '辅料类别', width: 180},
+        {field: 'ItemColor', title: '辅料颜色', width: 140},
+        {field: 'ItemVendor', title: '指定供应商', width: 180},
         // 备注给更大的 width：autoFillWidth 是按列宽比例放大，不写就会被压得很窄
-        {field: 'ExtendVal1', title: t('备注'), width: 360},
-    ], [t]);
+        {field: 'ExtendVal1', title: '备注', width: 360},
+    ], []);
 
     /** 行操作走右键菜单：GridTable 是 canvas 渲染，单元格里放不了按钮 */
     const menu = useMemo<GridTableMenuConfig | undefined>(() => (disabled ? undefined : {

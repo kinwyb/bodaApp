@@ -13,7 +13,6 @@ import NCMaterialModal, {MATERIAL_EDITOR} from '@/components/nc/materialModal';
 import NCMaterialVFreeModal, {MATERIAL_VFREE_EDITOR} from '@/components/nc/materialVFreeModal';
 import NCProductorModal, {PRODUCTOR_EDITOR} from '@/components/nc/productorModal';
 import {scopedEditorKey, useEditorScope} from '@/components/nc/bomMatrix/editorScope';
-import {usePageI18n} from '@/i18n/context';
 import {toStringOrEmpty} from '@/utils';
 import type {MaterialRow} from '../../types';
 import {EditableDetailTable, type EditableTableApi} from './EditableDetailTable';
@@ -79,7 +78,6 @@ export const MaterialTable = forwardRef<MaterialTableApi, Props>(function Materi
     {value, onChange, onDelete, editable = true},
     ref,
 ) {
-    const {t} = usePageI18n();
     const tableRef = useRef<MaterialTableApi | null>(null);
     /** 每个表实例领一个编辑器名：vtable 的编辑器注册是全局同名先到先得 */
     const editorScope = useEditorScope();
@@ -211,17 +209,17 @@ export const MaterialTable = forwardRef<MaterialTableApi, Props>(function Materi
     }, []);
 
     const columns = useMemo<AppColumnDef[]>(() => [
-        {field: 'SortNo', title: t('序号'), maxWidth: 40, dataType: 'int'},
-        {field: 'MaterialCode', title: t('原料编码'), maxWidth: 130},
-        {field: 'MaterialName', title: t('原材料'), width: 170, fillRemaining: true},
-        {field: 'VFree4Name', title: t('批号/规格'), maxWidth: 130},
-        {field: 'VFree6Name', title: t('颜色'), maxWidth: 100},
-        {field: 'VFree7Name', title: t('捻向'), maxWidth: 100},
-        {field: 'VFree8Name', title: t('特性'), maxWidth: 100},
-        {field: 'Productor', title: t('生产厂商'), maxWidth: 130},
-        {field: 'Tension', title: t('张力'), maxWidth: 90, dataType: 'double', style: {textAlign: 'right'}},
-        {field: 'ComponentVal', title: t('成分比(%)'), maxWidth: 110, dataType: 'double', style: {textAlign: 'right'}},
-    ], [t]);
+        {field: 'SortNo', title: '序号', maxWidth: 40, dataType: 'int'},
+        {field: 'MaterialCode', title: '原料编码', maxWidth: 130},
+        {field: 'MaterialName', title: '原材料', width: 170, fillRemaining: true},
+        {field: 'VFree4Name', title: '批号/规格', maxWidth: 130},
+        {field: 'VFree6Name', title: '颜色', maxWidth: 100},
+        {field: 'VFree7Name', title: '捻向', maxWidth: 100},
+        {field: 'VFree8Name', title: '特性', maxWidth: 100},
+        {field: 'Productor', title: '生产厂商', maxWidth: 130},
+        {field: 'Tension', title: '张力', maxWidth: 90, dataType: 'double', style: {textAlign: 'right'}},
+        {field: 'ComponentVal', title: '成分比(%)', maxWidth: 110, dataType: 'double', style: {textAlign: 'right'}},
+    ], []);
 
     const createRow = useCallback((key: string) => createMaterialRow(key), []);
     /** 数字编辑器给的是 number；接口 schema 里这两列是字符串，落回行里时统一成字符串 */

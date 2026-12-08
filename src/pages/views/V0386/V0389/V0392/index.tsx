@@ -66,7 +66,7 @@ const SewProcessWorkListPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const rowsRef = useRef<SewProcessWork[]>([]);
     rowsRef.current = rows;
 
-    const columns = useMemo(() => buildSewProcessWorkColumns(t), [t]);
+    const columns = useMemo(() => buildSewProcessWorkColumns(), []);
 
     const loadData = useCallback(async (override?: {
         query?: SewProcessWorkQuery;

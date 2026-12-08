@@ -64,7 +64,7 @@ const PartArchivePage: React.FC<ViewPageProps> = ({view, trail}) => {
     /** 桥的 query.set 等这次请求落地再回执 */
     const pendingQueryRef = useRef<(() => void) | null>(null);
 
-    const columns = useMemo(() => buildPartColumns(t), [t]);
+    const columns = useMemo(() => buildPartColumns(), []);
 
     const settleQuery = useCallback(() => {
         const settle = pendingQueryRef.current;

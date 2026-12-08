@@ -4,7 +4,6 @@ import {ANTD_INPUT_EDITOR} from '@/components/grid-table/editors/register';
 import {type Part} from '@/api';
 import type {AppColumnDef} from '@/components/grid-table';
 import {scopedEditorKey, useEditorScope} from '@/components/nc/bomMatrix/editorScope';
-import {usePageI18n} from '@/i18n/context';
 import {toStringOrEmpty} from '@/utils';
 import type {SizeSpecRow} from '../../types';
 import {EditableDetailTable, type EditableTableApi} from './EditableDetailTable';
@@ -51,7 +50,6 @@ export const SizeSpecTable = forwardRef<SizeSpecTableApi, Props>(function SizeSp
     {value, onChange, onDelete, editable = true},
     ref,
 ) {
-    const {t} = usePageI18n();
     const tableRef = useRef<SizeSpecTableApi | null>(null);
     /** 每行最近一次部位查询的序号：晚到的旧响应不能覆盖用户刚输入的新值 */
     const lookupSeqRef = useRef(new WeakMap<object, number>());
@@ -119,16 +117,16 @@ export const SizeSpecTable = forwardRef<SizeSpecTableApi, Props>(function SizeSp
     }, []);
 
     const columns = useMemo<AppColumnDef[]>(() => [
-        {field: 'SortNo', title: t('序号'), maxWidth: 50, dataType: 'int'},
-        {field: 'SpecID', title: t('部位编码'), maxWidth: 110},
-        {field: 'SpecName', title: t('部位名称'), maxWidth: 130},
-        {field: 'HotDownSize', title: t('热下机'), maxWidth: 100},
-        {field: 'DyeBackSize', title: t('回染尺寸'), maxWidth: 100},
-        {field: 'CompSize', title: t('定型尺寸'), maxWidth: 100},
-        {field: 'Memo', title: t('备注'), width: 180, fillRemaining: true},
-        {field: 'EndProduct', title: t('成品尺寸'), maxWidth: 100},
-        {field: 'Allowance', title: t('公差'), maxWidth: 100},
-    ], [t]);
+        {field: 'SortNo', title: '序号', maxWidth: 50, dataType: 'int'},
+        {field: 'SpecID', title: '部位编码', maxWidth: 110},
+        {field: 'SpecName', title: '部位名称', maxWidth: 130},
+        {field: 'HotDownSize', title: '热下机', maxWidth: 100},
+        {field: 'DyeBackSize', title: '回染尺寸', maxWidth: 100},
+        {field: 'CompSize', title: '定型尺寸', maxWidth: 100},
+        {field: 'Memo', title: '备注', width: 180, fillRemaining: true},
+        {field: 'EndProduct', title: '成品尺寸', maxWidth: 100},
+        {field: 'Allowance', title: '公差', maxWidth: 100},
+    ], []);
 
     const createRow = useCallback((key: string) => createSizeSpecRow(key), []);
 

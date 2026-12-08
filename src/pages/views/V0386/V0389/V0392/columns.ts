@@ -1,5 +1,4 @@
 import type {AppColumnDef} from '@/components/grid-table';
-import type {Translate} from '@/i18n';
 
 /**
  * 缝制工序列表列。
@@ -8,15 +7,15 @@ import type {Translate} from '@/i18n';
  * 只对选中的那一行放开（见 index.tsx 的 canEditCell）；单据编码的复制做成命令，
  * 表格是 canvas 渲染，单元格里放不了复制按钮。
  */
-export function buildSewProcessWorkColumns(t: Translate): AppColumnDef[] {
+export function buildSewProcessWorkColumns(): AppColumnDef[] {
     return [
-        {field: 'CreateTime', title: t('创建时间'), width: 140, dataType: 'datetime'},
-        {field: 'CreateUser', title: t('创建人'), width: 70},
-        {field: 'OrderCode', title: t('订单号'), width: 100},
-        {field: 'StyleCode', title: t('款号'), width: 120, sortable: true},
+        {field: 'CreateTime', title: '创建时间', width: 140, dataType: 'datetime'},
+        {field: 'CreateUser', title: '创建人', width: 70},
+        {field: 'OrderCode', title: '订单号', width: 100},
+        {field: 'StyleCode', title: '款号', width: 120, sortable: true},
         {
             field: 'WorkComplete',
-            title: t('工序完成'),
+            title: '工序完成',
             width: 110,
             dataType: 'boolean',
             sortable: true,
@@ -24,18 +23,18 @@ export function buildSewProcessWorkColumns(t: Translate): AppColumnDef[] {
         },
         {
             field: 'CostComplete',
-            title: t('工价完成'),
+            title: '工价完成',
             width: 110,
             dataType: 'boolean',
             sortable: true,
             style: {textAlign: 'center'},
         },
-        {field: 'TotalGs', title: t('工时'), width: 100, dataType: 'double', style: {textAlign: 'right'}},
-        {field: 'TotalGj', title: t('工价'), width: 100, dataType: 'double', style: {textAlign: 'right'}},
-        {field: 'ProductName', title: t('款名称'), width: 200},
-        {field: 'SewProcessWorkName', title: t('工艺名称'), width: 200},
-        {field: 'UpdateUser', title: t('更新人'), width: 70},
-        {field: 'UpdateTime', title: t('更新时间'), width: 140, dataType: 'datetime'},
-        {field: 'SewProcessWorkID', title: t('单据编码'), minWidth: 100, fillRemaining: true},
+        {field: 'TotalGs', title: '工时', width: 100, dataType: 'double', style: {textAlign: 'right'}},
+        {field: 'TotalGj', title: '工价', width: 100, dataType: 'double', style: {textAlign: 'right'}},
+        {field: 'ProductName', title: '款名称', width: 200},
+        {field: 'SewProcessWorkName', title: '工艺名称', width: 200},
+        {field: 'UpdateUser', title: '更新人', width: 70},
+        {field: 'UpdateTime', title: '更新时间', width: 140, dataType: 'datetime'},
+        {field: 'SewProcessWorkID', title: '单据编码', minWidth: 100, fillRemaining: true},
     ];
 }

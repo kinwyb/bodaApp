@@ -13,7 +13,6 @@ import {ensureUseVFrees, primeUseVFrees, readUseVFrees} from '@/components/nc/bo
 import NCMaterialModal, {MATERIAL_EDITOR} from '@/components/nc/materialModal';
 import NCMaterialVFreeModal, {MATERIAL_VFREE_EDITOR} from '@/components/nc/materialVFreeModal';
 import NCProductorModal, {PRODUCTOR_EDITOR} from '@/components/nc/productorModal';
-import {usePageI18n} from '@/i18n/context';
 import {toStringOrEmpty} from '@/utils';
 import {EditableDetailTable, type EditableTableApi} from '../../../V0390/models/detail/EditableDetailTable';
 import type {BomRow} from '../../types';
@@ -73,7 +72,6 @@ export const BomTable = forwardRef<BomTableApi, Props>(function BomTable(
     {value, onChange, onDelete, editable = true},
     ref,
 ) {
-    const {t} = usePageI18n();
     const tableRef = useRef<BomTableApi | null>(null);
     /** 每个表实例领一个编辑器名：vtable 的编辑器注册是全局同名先到先得 */
     const editorScope = useEditorScope();
@@ -188,21 +186,21 @@ export const BomTable = forwardRef<BomTableApi, Props>(function BomTable(
     }, []);
 
     const columns = useMemo<AppColumnDef[]>(() => [
-        {field: 'SortNo', title: t('序号'), maxWidth: 45, dataType: 'int'},
-        {field: 'MaterialCode', title: t('物料编码'), maxWidth: 130},
-        {field: 'MaterialName', title: t('物料名称'), width: 160, fillRemaining: true},
-        {field: 'MaterialSpec', title: t('规格'), maxWidth: 90},
-        {field: 'MaterialType', title: t('型号'), maxWidth: 90},
-        {field: 'VFree1Name', title: t('款号'), maxWidth: 95},
-        {field: 'VFree4Name', title: t('批号'), maxWidth: 100},
-        {field: 'VFree6Name', title: t('颜色'), maxWidth: 85},
-        {field: 'VFree7Name', title: t('尺码'), maxWidth: 75},
-        {field: 'Num', title: t('单件用量'), maxWidth: 90},
-        {field: 'Unit', title: t('单位'), maxWidth: 70},
-        {field: 'Productor', title: t('生产厂商'), maxWidth: 110},
-        {field: 'Loss', title: t('损耗'), maxWidth: 60},
-        {field: 'Memo', title: t('备注'), maxWidth: 130},
-    ], [t]);
+        {field: 'SortNo', title: '序号', maxWidth: 45, dataType: 'int'},
+        {field: 'MaterialCode', title: '物料编码', maxWidth: 130},
+        {field: 'MaterialName', title: '物料名称', width: 160, fillRemaining: true},
+        {field: 'MaterialSpec', title: '规格', maxWidth: 90},
+        {field: 'MaterialType', title: '型号', maxWidth: 90},
+        {field: 'VFree1Name', title: '款号', maxWidth: 95},
+        {field: 'VFree4Name', title: '批号', maxWidth: 100},
+        {field: 'VFree6Name', title: '颜色', maxWidth: 85},
+        {field: 'VFree7Name', title: '尺码', maxWidth: 75},
+        {field: 'Num', title: '单件用量', maxWidth: 90},
+        {field: 'Unit', title: '单位', maxWidth: 70},
+        {field: 'Productor', title: '生产厂商', maxWidth: 110},
+        {field: 'Loss', title: '损耗', maxWidth: 60},
+        {field: 'Memo', title: '备注', maxWidth: 130},
+    ], []);
 
     const createRow = useCallback((key: string) => createBomRow(key), []);
 

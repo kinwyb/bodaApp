@@ -46,7 +46,7 @@ const KnitProcessListPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const activeRowRef = useRef<KnitProcess | null>(null);
     const [dyUsers, setDyUsers] = useState<string[]>([]);
 
-    const columns = useMemo(() => buildKnitProcessColumns(t), [t]);
+    const columns = useMemo(() => buildKnitProcessColumns(), []);
 
     const loadData = useCallback(async () => {
         setLoading(true);

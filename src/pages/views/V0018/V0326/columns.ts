@@ -22,14 +22,14 @@ export const WEEK_PRODUCTION_ROW_KEY = '_rowKey';
 export function buildWeekProductionColumns(orgId: string, t: Translate): AppColumnDef[] {
     const showAll = orgId === '';
     const visibleOrgs = showAll ? PRODUCTION_ORGS : PRODUCTION_ORGS.filter((org) => org.id === orgId);
-    const period = buildPeriodColumns('week', showAll, t);
+    const period = buildPeriodColumns('week', showAll);
     if (showAll) {
         return [
             ...period,
             ...PRODUCTION_METRICS.map((metric): AppColumnDef => ({
-                title: t(metric.title),
+                title: metric.title,
                 children: visibleOrgs.map((org) =>
-                    buildMetricLeaf(metric, org, t(org.name), WEEK_PRODUCTION_ROW_KEY, 90)),
+                    buildMetricLeaf(metric, org, org.name, WEEK_PRODUCTION_ROW_KEY, 90)),
             })),
         ];
     }
@@ -37,6 +37,6 @@ export function buildWeekProductionColumns(orgId: string, t: Translate): AppColu
         ...period,
         ...PRODUCTION_METRICS.flatMap((metric) =>
             visibleOrgs.map((org) =>
-                buildMetricLeaf(metric, org, `${t(metric.title)}(${t(org.name)})`, WEEK_PRODUCTION_ROW_KEY, 150))),
+                buildMetricLeaf(metric, org, `${t(metric.title)}(${t(org.name)})`, WEEK_PRODUCTION_ROW_KEY, 150, true))),
     ];
 }

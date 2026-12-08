@@ -58,6 +58,11 @@ export type ColumnHeaderAlign = 'left' | 'center' | 'right';
 /** 两种 AppColumnDef 共有的属性：标题组只用到这几个 */
 export type AppColumnCommonDef = {
   title: string;
+  /**
+   * 标题已经是最终文案（buildColumns 产物，或带变量插值的动态标题）。
+   * 组件遇到它时不再翻译，避免 `t(t(title))`。
+   */
+  titleIsLocalized?: boolean;
   width?: number;
   /**
    * 最小 / 最大列宽（@visactor/vtable 原生 `minWidth` / `maxWidth`）：
@@ -191,6 +196,8 @@ export type AppColumnDef = AppColumnLeafDef | AppColumnGroupDef;
  * 作用是让 normalizeColumns 认出「这已经是 ColumnsDefine」，不再二次转换。
  */
 const BUILT_COLUMNS = Symbol('appColumnsBuilt');
+/** buildColumns 产物上保留的标题 source：语言切换时可从这里重新翻译，而不是翻已翻译的标题 */
+const TITLE_SOURCE = Symbol('columnTitleSource');
 
 /**
  * AppColumnDef 的「键词汇表」：AppColumnDef 自己的字段，
@@ -219,6 +226,7 @@ const APP_COLUMN_KEYS: ReadonlySet<string> = new Set([
   // buildColumns 会原样带过去的原生键
   'field',
   'title',
+  'titleIsLocalized',
   'width',
   'minWidth',
   'maxWidth',
@@ -270,6 +278,19 @@ function mergeStyle(base: AppColumnStyle | undefined, override: AppColumnStyle):
   return (args) => ({ ...resolveBase(args), ...resolveOverride(args) });
 }
 
+/** tagMap 的 label 与标题一样由表格统一翻译一次；颜色等其它配置原样保留 */
+function localizeTagMap(
+  map: Record<string, ColumnTagItemLike>,
+  translate: Translate,
+): Record<string, ColumnTagItemLike> {
+  return Object.fromEntries(
+    Object.entries(map).map(([value, item]) => [
+      value,
+      typeof item === 'string' ? translate(item) : { ...item, label: translate(item.label) },
+    ]),
+  );
+}
+
 /** 把带数据类型的列定义转成 GridTable 的列配置 */
 export function buildColumns(
   defs: AppColumnDef[],
@@ -280,20 +301,26 @@ export function buildColumns(
     // 标题组：转成 @visactor/vtable 原生的分组列 —— 只有 title + columns，
     // 本身不是数据列（不产生单元格），宽度由子列宽度相加得到
     if ('children' in def) {
-      return {
-        title: titleOf(def.title),
+      const column = {
+        title: def.titleIsLocalized ? def.title : titleOf(def.title),
+        titleIsLocalized: true,
         columns: buildColumns(def.children, translate),
         // 分组表头同样支持对齐（分组列没有独立的 minWidth / maxWidth，宽度由子列相加）
         ...(def.headerAlign ? { headerStyle: { textAlign: def.headerAlign } } : {}),
         // 兜底口子：可透传 headerStyle / hideColumnsSubHeader 等原生分组列配置
         ...(def.columnProps ?? {}),
-      } as ColumnsDefine[number];
+      };
+      if (!def.titleIsLocalized) {
+        markTitleSource(column, def.title);
+      }
+      return column as ColumnsDefine[number];
     }
 
     const field = def.field;
     const base: Record<string, unknown> = {
       field,
-      title: titleOf(def.title),
+      title: def.titleIsLocalized ? def.title : titleOf(def.title),
+      titleIsLocalized: true,
       ...(def.width ? { width: def.width } : {}),
       // 0 也是有效值（明确要求最小 0），所以只跳过 undefined
       ...(def.minWidth !== undefined ? { minWidth: def.minWidth } : {}),
@@ -362,7 +389,7 @@ export function buildColumns(
       }
 
       case 'tag': {
-        const map = def.tagMap ?? {};
+        const map = localizeTagMap(def.tagMap ?? {}, translate);
         const unmapped = def.tagUnmapped ?? 'raw';
         // 文本口径保留给复制 / 筛选 / 导出；视觉上走 VTable Tag 图元。
         typeFieldFormat = (record: Record<string, unknown>) => formatTagValue(record[field], map, unmapped);
@@ -377,7 +404,7 @@ export function buildColumns(
     const fieldFormat = def.fieldFormat ?? typeFieldFormat;
     const style = def.style ? mergeStyle(typeStyle, def.style) : typeStyle;
 
-    return {
+    const column = {
       ...base,
       ...(fieldFormat ? { fieldFormat } : {}),
       ...(style ? { style } : {}),
@@ -395,7 +422,11 @@ export function buildColumns(
       ...(def.filterType ? { filterType: def.filterType } : {}),
       // 兜底口子放最后：写在 columnProps 里的同名配置整体覆盖（不与默认值合并）
       ...(def.columnProps ?? {}),
-    } as ColumnsDefine[number];
+    };
+    if (!def.titleIsLocalized) {
+      markTitleSource(column, def.title);
+    }
+    return column as ColumnsDefine[number];
   }) as ColumnsDefine;
   // 标记「已转换」：normalizeColumns 再碰到这个数组时不会二次转换
   Object.defineProperty(columns, BUILT_COLUMNS, {
@@ -409,6 +440,20 @@ export function buildColumns(
 /** 是不是「普通对象」（排除 null 与数组） */
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function markTitleSource(column: object, source: string): void {
+  Object.defineProperty(column, TITLE_SOURCE, {
+    value: source,
+    enumerable: false,
+    configurable: true,
+  });
+}
+
+function titleSourceOf(value: unknown): string | undefined {
+  if (!isPlainObject(value)) return undefined;
+  const source = (value as Record<PropertyKey, unknown>)[TITLE_SOURCE];
+  return typeof source === 'string' ? source : undefined;
 }
 
 /**
@@ -468,12 +513,18 @@ export function localizeNativeColumns(
   return columns.map((column) => {
     const raw = column as ColumnsDefine[number] & {
       title?: string | ((...args: unknown[]) => string);
+      titleIsLocalized?: boolean;
       columns?: ColumnsDefine;
       children?: ColumnsDefine;
     };
     const next = { ...raw };
     const title = raw.title;
-    if (typeof title === 'string') {
+    const source = titleSourceOf(raw);
+    if (source !== undefined) {
+      next.title = translate(source);
+    } else if (raw.titleIsLocalized === true) {
+      next.title = title;
+    } else if (typeof title === 'string') {
       next.title = translate(title);
     } else if (typeof title === 'function') {
       next.title = (...args: unknown[]) => translate(String(title(...args) ?? ''));
@@ -482,6 +533,21 @@ export function localizeNativeColumns(
     if (Array.isArray(raw.children)) next.children = localizeNativeColumns(raw.children, translate);
     return next as ColumnsDefine[number];
   }) as ColumnsDefine;
+}
+
+/**
+ * 把页面传入的列解析成可直接交给 VTable 的原生列，并保证每个标题只翻译一次。
+ *
+ * - `AppColumnDef[]`：`buildColumns` 内部会翻译标题，不能再走 `localizeNativeColumns`；
+ * - 原生 `ColumnsDefine`：沿用原有的原生列本地化逻辑。
+ */
+export function resolveLocalizedColumns(
+  columns: ColumnsDefine | AppColumnDef[],
+  translate: Translate = defaultTranslate,
+): ColumnsDefine {
+  return isAppColumnDefs(columns)
+    ? buildColumns(columns, translate)
+    : localizeNativeColumns(columns as ColumnsDefine, translate);
 }
 
 /**
@@ -562,6 +628,7 @@ export function collectGroupableColumns(
         children?: AppColumnDef[];
         field?: unknown;
         title?: unknown;
+        titleIsLocalized?: unknown;
         group?: unknown;
       };
       const nested = childColumnsOf(cell);
@@ -576,7 +643,10 @@ export function collectGroupableColumns(
         typeof rawTitle === 'function'
           ? String((rawTitle as () => string)())
           : String(rawTitle ?? cell.field);
-      const title = translate(rawTitleText);
+      const source = titleSourceOf(cell);
+      const title = source !== undefined
+        ? translate(source)
+        : cell.titleIsLocalized === true ? rawTitleText : translate(rawTitleText);
       result.push({ field: cell.field, title, group: cell.group === true });
     }
   };
@@ -614,6 +684,7 @@ export function collectFilterFields(
         children?: AppColumnDef[];
         field?: unknown;
         title?: unknown;
+        titleIsLocalized?: unknown;
         filterType?: unknown;
       };
       const nested = childColumnsOf(cell);
@@ -629,7 +700,10 @@ export function collectFilterFields(
         typeof rawTitle === 'function'
           ? String((rawTitle as () => string)())
           : String(rawTitle ?? cell.field);
-      const title = translate(rawTitleText);
+      const source = titleSourceOf(cell);
+      const title = source !== undefined
+        ? translate(source)
+        : cell.titleIsLocalized === true ? rawTitleText : translate(rawTitleText);
       result.push({ field: cell.field, title, type: cell.filterType as FilterType });
     }
   };

@@ -173,12 +173,11 @@ export function productionFieldFormat(
 export function buildPeriodColumns(
     kind: 'week' | 'month',
     grouped: boolean,
-    t?: Translate,
 ): AppColumnDef[] {
     const [nameTitle, startTitle, endTitle] =
         kind === 'week'
-            ? [t?.('周') ?? '周', t?.('周开始') ?? '周开始', t?.('周结束') ?? '周结束']
-            : [t?.('月') ?? '月', t?.('月开始') ?? '月开始', t?.('月结束') ?? '月结束'];
+            ? ['周', '周开始', '周结束']
+            : ['月', '月开始', '月结束'];
     const leaves: AppColumnDef[] = [
         {field: 'WeekName', title: nameTitle, width: 110, minWidth: 90, sortable: true, filterType: 'text'},
         {
@@ -200,7 +199,7 @@ export function buildPeriodColumns(
             filterType: 'date'
         },
     ];
-    return grouped ? [{title: t?.('日期') ?? '日期', children: leaves}] : leaves;
+    return grouped ? [{title: '日期', children: leaves}] : leaves;
 }
 
 /** 一个「指标 × 组织」叶子列：汇总方式、显示格式、筛选都按旧客户端的列配置来 */
@@ -210,12 +209,14 @@ export function buildMetricLeaf(
     title: string,
     rowKey: string,
     width: number,
+    titleIsLocalized = false,
 ): AppColumnDef {
     const field = org.prefix + metric.field;
     const kind: ProductionNumberKind = metric.percent ? 'percent' : metric.dataType;
     return {
         field,
         title,
+        ...(titleIsLocalized ? {titleIsLocalized: true} : {}),
         width,
         minWidth: 80,
         dataType: metric.dataType,

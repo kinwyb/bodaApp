@@ -45,7 +45,7 @@ const SewProcessListPage: React.FC<ViewPageProps> = ({view, trail}) => {
     /** applyQuery 直接等这次请求落地；useEffect 跳过同一次状态变化，避免重复请求 */
     const skipNextLoadRef = useRef<{query: SewProcessQuery; page: number; pageSize: number} | null>(null);
 
-    const columns = useMemo(() => buildSewProcessColumns(t), [t]);
+    const columns = useMemo(() => buildSewProcessColumns(), []);
 
     const loadData = useCallback(async (override?: {
         query?: SewProcessQuery;

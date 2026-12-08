@@ -296,10 +296,11 @@ export const ColorSizeMatrix = React.forwardRef<ColorSizeMatrixApi, Props>(funct
     }, [rows, sizes, commit]);
 
     const columns = useMemo<AppColumnDef[]>(() => [
-        {field: 'Color', title: t("颜色"), width: 160},
+        {field: 'Color', title: "颜色", width: 160},
         ...sizes.map((size, index) => ({
             field: sizeField(index),
             title: size || t('尺码{n}', {vars: {n: index + 1}}),
+            titleIsLocalized: !size,
             width: 96,
             dataType: 'int' as const,
             style: {textAlign: 'right' as const},

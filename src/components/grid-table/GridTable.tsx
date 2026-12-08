@@ -58,8 +58,7 @@ import {
 import {
   collectColumnAggregates,
   collectDefaultSort,
-  localizeNativeColumns,
-  normalizeColumns,
+  resolveLocalizedColumns,
   type AppColumnDef,
 } from './columnBuilder';
 import { READONLY_CELL_BG_COLOR, READONLY_CELL_TEXT_COLOR, THEME } from './theme';
@@ -502,12 +501,11 @@ export const GridTable = React.forwardRef<GridTableApi, GridTableProps>(({
    */
   const [, refreshExpandedOverlays] = useState(0);
   /**
-   * 列定义归一化：传 `AppColumnDef[]` 时自动用 buildColumns 转成 `ColumnsDefine`；
-   * 传原生 `ColumnsDefine` 时原样返回（**引用不变**，不会白白触发表格重建）。
-   * 组件内部一律用归一化后的 columns。
+   * 列定义归一化：传 `AppColumnDef[]` 时由 buildColumns 转换成 `ColumnsDefine` 并翻译标题；
+   * 传原生 `ColumnsDefine` 时只做标题本地化。两条路径都只翻译一次。
    */
   const columns = useMemo(
-    () => localizeNativeColumns(normalizeColumns(columnsProp, t), t),
+    () => resolveLocalizedColumns(columnsProp, t),
     [columnsProp, t],
   );
   const containerRef = useRef<HTMLDivElement>(null);

@@ -40,7 +40,7 @@ import type { GanttConstructorOptions } from '@visactor/vtable-gantt';
 import type { ColumnsDefine } from '@visactor/vtable';
 import dayjs from 'dayjs';
 import { usePageI18n } from '@/i18n/context';
-import { localizeNativeColumns, normalizeColumns } from '../grid-table/columnBuilder';
+import { resolveLocalizedColumns } from '../grid-table/columnBuilder';
 import { THEME } from '../grid-table/theme';
 import { buildGanttRecords, computeDateRange, GANTT_BAR_TEXT_FIELD, GANTT_TITLE_FIELD } from './records';
 import type { BuiltGanttRecords } from './records';
@@ -198,14 +198,11 @@ export const GanttChart = forwardRef<GanttChartApi, GanttChartProps>(function Ga
         const defaultColumns: ColumnsDefine = [
             {
                 field: p.groupField ? GANTT_TITLE_FIELD : text,
-                title: translate(p.groupTitle ?? '名称'),
+                title: p.groupTitle ?? '名称',
             },
         ];
         // Gantt 内部会改列对象（最后一列禁拖宽、关 tree），必须给克隆，别污染页面的 COLUMNS
-        const freshColumns = localizeNativeColumns(
-            normalizeColumns(p.columns ?? defaultColumns, translate),
-            translate,
-        ).map((column) => ({
+        const freshColumns = resolveLocalizedColumns(p.columns ?? defaultColumns, translate).map((column) => ({
             ...column,
         }));
         // 资源名在多条泳道行里重复，首列纵向合并同名行，视觉上回到「一条产线一行」

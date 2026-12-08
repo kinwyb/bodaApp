@@ -26,17 +26,17 @@ const YupaiOrderMasterDetail: React.FC<YupaiOrderMasterDetailProps> = ({records}
     const columns = useMemo(() => {
         return [
             {
-                field: 'BatchDate', title: t("出货日期"), width: 80, dataType: "date"
+                field: 'BatchDate', title: "出货日期", width: 80, dataType: "date"
             },
             {
-                field: 'BatchRate', title: t("出货比例"), width: 80, dataType: "double",
+                field: 'BatchRate', title: "出货比例", width: 80, dataType: "double",
                 fieldFormat: (record: Record<string, unknown>) => {
                     const rate = toNumberOrZero(record.BatchRate);
                     return (rate * 100).toFixed(2) + "%";
                 },
             },
         ];
-    }, [t]);
+    }, []);
 
     const items: TabsProps['items'] = [
         {

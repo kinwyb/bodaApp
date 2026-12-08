@@ -81,24 +81,24 @@ const ViewPage: React.FC<ViewPageProps> = ({view, trail}) => {
             disabled: {color: '#8c8c8c', label: t('停用')},
         };
         const base: ColumnsDefine = [
-            {field: 'id', title: t('编号'), width: 200, sort: true},
-            {field: 'name', title: t('名称'), width: 220},
+            {field: 'id', title: '编号', width: 200, sort: true},
+            {field: 'name', title: '名称', width: 220},
             {
                 field: 'status',
-                title: t('状态'),
+                title: '状态',
                 width: 100,
                 fieldFormat: (record: ViewRow) => statusMap[record.status]?.label ?? '',
                 style: (args: { dataValue?: unknown }) => ({
                     color: statusMap[args.dataValue as ViewRowStatus]?.color ?? '#1f1f1f',
                 }),
             },
-            {field: 'createdAt', title: t('创建时间'), width: 180, sort: true},
+            {field: 'createdAt', title: '创建时间', width: 180, sort: true},
         ];
         const operationColumns = [];
         if (canEdit) {
             operationColumns.push({
                 field: '__edit',
-                title: t('编辑'),
+                title: '编辑',
                 width: 64,
                 cellType: 'link' as const,
                 fieldFormat: () => t('编辑'),
@@ -108,7 +108,7 @@ const ViewPage: React.FC<ViewPageProps> = ({view, trail}) => {
         if (canDelete) {
             operationColumns.push({
                 field: '__delete',
-                title: t('删除'),
+                title: '删除',
                 width: 64,
                 cellType: 'link' as const,
                 fieldFormat: () => t('删除'),
@@ -116,7 +116,7 @@ const ViewPage: React.FC<ViewPageProps> = ({view, trail}) => {
             });
         }
         if (operationColumns.length) {
-            base.push({title: t('操作'), columns: operationColumns});
+            base.push({title: '操作', columns: operationColumns});
         }
         return base;
     }, [canDelete, canEdit, t]);

@@ -24,12 +24,12 @@ export const PreviewModal: React.FC<Props> = ({view, open, rows, onClose}) => {
     const tableRef = useRef<GridTableApi | null>(null);
 
     const columns = useMemo<AppColumnDef[]>(() => [
-        {field: 'WorkName', title: t('工序名称'), width: 220},
-        {field: 'WorkDesc', title: t('工艺描述'), width: 320, fillRemaining: true},
-        {field: 'ND', title: t('难易度'), width: 80},
-        {field: 'TestVal', title: t('测试S/PC'), width: 100},
-        {field: 'GJ', title: t('报价'), width: 90, dataType: 'double'},
-    ], [t]);
+        {field: 'WorkName', title: '工序名称', width: 220},
+        {field: 'WorkDesc', title: '工艺描述', width: 320, fillRemaining: true},
+        {field: 'ND', title: '难易度', width: 80},
+        {field: 'TestVal', title: '测试S/PC', width: 100},
+        {field: 'GJ', title: '报价', width: 90, dataType: 'double'},
+    ], []);
 
     const bridge = useMemo<UIDialogHost>(() => ({
         snapshot: () => ({

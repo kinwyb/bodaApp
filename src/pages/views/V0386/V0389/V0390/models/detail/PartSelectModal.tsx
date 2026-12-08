@@ -20,9 +20,9 @@ type PartSelectViewProps = Pick<QuickSelectViewProps<Part>, 'defaultKeyword'>;
 const PartSelectView: React.FC<PartSelectViewProps & {onSelect: (part: Part) => void}> = (props) => {
     const {t} = usePageI18n();
     const columns = useMemo<AppColumnDef[]>(() => [
-        {field: 'Code', title: t('部位编码'), width: 150},
-        {field: 'Name', title: t('部位名称'), width: 200},
-    ], [t]);
+        {field: 'Code', title: '部位编码', width: 150},
+        {field: 'Name', title: '部位名称', width: 200},
+    ], []);
 
     return (
         <QuickSelectView<Part>

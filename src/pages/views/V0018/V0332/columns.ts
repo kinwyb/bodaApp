@@ -32,7 +32,7 @@ export function buildMachineWeekColumns(
     t: Translate,
 ): AppColumnDef[] {
     const visibleOrgs = orgId === '' ? PRODUCTION_ORGS : PRODUCTION_ORGS.filter((org) => org.id === orgId);
-    const period = buildPeriodColumns('week', true, t);
+    const period = buildPeriodColumns('week', true);
     // 未知组织（不在两地之内）时旧客户端所有数据列都隐藏，只剩固定列
     if (visibleOrgs.length === 0) return period;
     const sizeGroups: AppColumnDef[] = MACHINE_SIZES.map((size) => {
@@ -44,14 +44,16 @@ export function buildMachineWeekColumns(
             title: total !== undefined
                 ? t('{size}寸({count})', {vars: {size, count: total}})
                 : t('{size}寸', {vars: {size}}),
+            titleIsLocalized: true,
             children: MACHINE_METRICS.map((metric): AppColumnDef => ({
-                title: t(metric.title),
+                title: metric.title,
                 children: visibleOrgs.map((org) => {
                     const field = org.prefix + metric.field + size;
                     const count = sizeCounts?.[org.prefix];
                     return {
                         field,
                         title: count !== undefined ? `${t(org.name)}(${count})` : t(org.name),
+                        titleIsLocalized: true,
                         width: 100,
                         minWidth: 80,
                         dataType: 'double' as const,
