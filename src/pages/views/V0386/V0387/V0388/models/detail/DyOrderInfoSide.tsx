@@ -4,7 +4,7 @@ import {CHECK_STATUS_LABELS} from '../../constants';
 import {toDayText, toMinuteText} from './detailMappers';
 import type {DyOrderCheckData, DyOrderErrData, DyOrderInfo} from "@/api/schemas/plm/dyOrder.ts";
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
 
 const t = createPageTranslator("V0386_V0387_V0388");
 
@@ -77,18 +77,18 @@ const LogRow: React.FC<LogRowProps> = ({tag, tone = 'default', title, time, user
  * 所以整块在 `@media print` 下被 `.dy-detail-side` 隐藏。
  */
 export const DyOrderInfoSide: React.FC<Props> = ({
-                                                       detail,
-                                                       boardRecords,
-                                                       tdRecords,
-                                                       customerRecords,
-                                                       errorRecords,
-                                                   }) => {
+                                                     detail,
+                                                     boardRecords,
+                                                     tdRecords,
+                                                     customerRecords,
+                                                     errorRecords,
+                                                 }) => {
     const produceWork = detail.ProduceWork ?? [];
     const changeLogs = detail.CustomerMemoLogs ?? [];
 
     return (
         <div className="dy-detail-side">
-            <div className="dy-side-block">
+            <div className="dy-side-block dy-side-flow">
                 <div className="dy-side-title">{t("流程图")}</div>
                 {produceWork.length === 0
                     ? <span className="dy-empty">{t("暂无节点")}</span>
@@ -113,97 +113,99 @@ export const DyOrderInfoSide: React.FC<Props> = ({
                     )}
             </div>
 
-            {changeLogs.length > 1 && (
-                <div className="dy-side-block">
-                    <div className="dy-side-title">
-                        {t('客户要求变更记录（{count}）', {vars: {count: changeLogs.length}})}
+            <div className="dy-side-records">
+                {changeLogs.length > 1 && (
+                    <div className="dy-side-block">
+                        <div className="dy-side-title">
+                            {t('客户要求变更记录（{count}）', {vars: {count: changeLogs.length}})}
+                        </div>
+                        {changeLogs.map((log, index) => (
+                            <LogRow
+                                key={index}
+                                /*
+                                 * 这一块的主体是**内容**，人 / 时间只是副信息：
+                                 * 之前读的是 `log.Memo`，而接口字段叫 `CustomerMemo`（见
+                                 * DyOrderCustomerMemoLogSchema），于是每条都只剩一个标签和时间 ——
+                                 * 看起来像「只有人员和时间，没有内容」。
+                                 */
+                                tag={t('变更')}
+                                time={log.CreateTime ?? undefined}
+                                user={log.CreateUser ?? undefined}
+                                preciseTime={true}
+                                text={String(log.CustomerMemo ?? '').trim() || t('（本次变更没有填写内容）')}
+                            />
+                        ))}
                     </div>
-                    {changeLogs.map((log, index) => (
-                        <LogRow
-                            key={index}
-                            /*
-                             * 这一块的主体是**内容**，人 / 时间只是副信息：
-                             * 之前读的是 `log.Memo`，而接口字段叫 `CustomerMemo`（见
-                             * DyOrderCustomerMemoLogSchema），于是每条都只剩一个标签和时间 ——
-                             * 看起来像「只有人员和时间，没有内容」。
-                             */
-                            tag={t('变更')}
-                            time={log.CreateTime ?? undefined}
-                            user={log.CreateUser ?? undefined}
-                            preciseTime={true}
-                            text={String(log.CustomerMemo ?? '').trim() || t('（本次变更没有填写内容）')}
-                        />
-                    ))}
+                )}
+
+                <div className="dy-side-block">
+                    <div className="dy-side-title">{t("核板记录")}</div>
+                    {boardRecords.length === 0
+                        ? <span className="dy-empty">{t("暂无记录")}</span>
+                        : boardRecords.map((item, index) => (
+                            <LogRow
+                                key={index}
+                                tag={t(CHECK_STATUS_LABELS[String(item.CheckStatus)] ?? '未判定')}
+                                tone={toneOf(item.CheckStatus)}
+                                time={item.UpdateTime ?? undefined}
+                                user={item.UpdateUser ?? undefined}
+                                text={item.CheckMemo ?? undefined}
+                            />
+                        ))}
                 </div>
-            )}
 
-            <div className="dy-side-block">
-                <div className="dy-side-title">{t("核板记录")}</div>
-                {boardRecords.length === 0
-                    ? <span className="dy-empty">{t("暂无记录")}</span>
-                    : boardRecords.map((item, index) => (
-                        <LogRow
-                            key={index}
-                            tag={t(CHECK_STATUS_LABELS[String(item.CheckStatus)] ?? '未判定')}
-                            tone={toneOf(item.CheckStatus)}
-                            time={item.UpdateTime ?? undefined}
-                            user={item.UpdateUser ?? undefined}
-                            text={item.CheckMemo ?? undefined}
-                        />
-                    ))}
-            </div>
+                <div className="dy-side-block">
+                    <div className="dy-side-title">{t("TD确认品质记录")}</div>
+                    {tdRecords.length === 0
+                        ? <span className="dy-empty">{t("暂无记录")}</span>
+                        : tdRecords.map((item, index) => (
+                            <LogRow
+                                key={index}
+                                tag={t(CHECK_STATUS_LABELS[String(item.CheckStatus)] ?? '未判定')}
+                                tone={toneOf(item.CheckStatus)}
+                                time={item.UpdateTime ?? undefined}
+                                user={item.UpdateUser ?? undefined}
+                                text={item.CheckMemo ?? undefined}
+                            />
+                        ))}
+                </div>
 
-            <div className="dy-side-block">
-                <div className="dy-side-title">{t("TD确认品质记录")}</div>
-                {tdRecords.length === 0
-                    ? <span className="dy-empty">{t("暂无记录")}</span>
-                    : tdRecords.map((item, index) => (
-                        <LogRow
-                            key={index}
-                            tag={t(CHECK_STATUS_LABELS[String(item.CheckStatus)] ?? '未判定')}
-                            tone={toneOf(item.CheckStatus)}
-                            time={item.UpdateTime ?? undefined}
-                            user={item.UpdateUser ?? undefined}
-                            text={item.CheckMemo ?? undefined}
-                        />
-                    ))}
-            </div>
+                <div className="dy-side-block">
+                    <div className="dy-side-title">{t("客户确认品质记录")}</div>
+                    {customerRecords.length === 0
+                        ? <span className="dy-empty">{t("暂无记录")}</span>
+                        : customerRecords.map((item, index) => (
+                            <LogRow
+                                key={index}
+                                tag={t(CHECK_STATUS_LABELS[String(item.CheckStatus)] ?? '未判定')}
+                                tone={toneOf(item.CheckStatus)}
+                                time={item.UpdateTime ?? undefined}
+                                user={item.UpdateUser ?? undefined}
+                                text={item.CheckMemo ?? undefined}
+                            />
+                        ))}
+                </div>
 
-            <div className="dy-side-block">
-                <div className="dy-side-title">{t("客户确认品质记录")}</div>
-                {customerRecords.length === 0
-                    ? <span className="dy-empty">{t("暂无记录")}</span>
-                    : customerRecords.map((item, index) => (
-                        <LogRow
-                            key={index}
-                            tag={t(CHECK_STATUS_LABELS[String(item.CheckStatus)] ?? '未判定')}
-                            tone={toneOf(item.CheckStatus)}
-                            time={item.UpdateTime ?? undefined}
-                            user={item.UpdateUser ?? undefined}
-                            text={item.CheckMemo ?? undefined}
-                        />
-                    ))}
-            </div>
-
-            <div className="dy-side-block">
-                <div className="dy-side-title">{t("异常问题记录")}</div>
-                {errorRecords.length === 0
-                    ? <span className="dy-empty">{t("暂无记录")}</span>
-                    : errorRecords.map((item, index) => (
-                        <LogRow
-                            key={index}
-                            /*
-                             * 异常记录的字段只有 Memo / CreateTime / CreateUser ——
-                             * 这里以前读的 TDType / TDPart / Pass / TDMemo 是品质确认的字段，
-                             * 这个接口不返回，读出来全是空。
-                             */
-                            tag={t('异常')}
-                            tone="error"
-                            time={item.CreateTime ?? undefined}
-                            user={item.CreateUser ?? undefined}
-                            text={String(item.Memo ?? '')}
-                        />
-                    ))}
+                <div className="dy-side-block">
+                    <div className="dy-side-title">{t("异常问题记录")}</div>
+                    {errorRecords.length === 0
+                        ? <span className="dy-empty">{t("暂无记录")}</span>
+                        : errorRecords.map((item, index) => (
+                            <LogRow
+                                key={index}
+                                /*
+                                 * 异常记录的字段只有 Memo / CreateTime / CreateUser ——
+                                 * 这里以前读的 TDType / TDPart / Pass / TDMemo 是品质确认的字段，
+                                 * 这个接口不返回，读出来全是空。
+                                 */
+                                tag={t('异常')}
+                                tone="error"
+                                time={item.CreateTime ?? undefined}
+                                user={item.CreateUser ?? undefined}
+                                text={String(item.Memo ?? '')}
+                            />
+                        ))}
+                </div>
             </div>
         </div>
     );

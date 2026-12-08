@@ -2,7 +2,6 @@ import {SafetyOutlined} from '@ant-design/icons';
 import type {DyOrderListCommandFactory} from '../types';
 
 import {createPageTranslator} from '@/i18n';
-import {SUPER_ADMIN_USER_ID} from "@/store/auth.tsx";
 
 const t = createPageTranslator("V0386_V0387_V0388");
 
@@ -22,7 +21,6 @@ export const authCommand: DyOrderListCommandFactory = ({userInfo, openDialog}) =
         label: t("权限设置"),
         icon: <SafetyOutlined/>,
         dividerBefore: true,
-        menuCode: SUPER_ADMIN_USER_ID,
         onClick: () => openDialog('auth'),
     };
 };

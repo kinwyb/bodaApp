@@ -4,7 +4,8 @@ import {YP_LEVEL_LABELS} from "@/pages/views/V0386/V0387/V0388/constants.ts";
 import type {DyOrderInfo} from "@/api/schemas/plm/dyOrder.ts";
 import {toStringOrEmpty} from "@/utils";
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
+import {resourceUrl} from "@/api";
 
 const t = createPageTranslator("V0386_V0387_V0388");
 
@@ -56,7 +57,7 @@ export const DyOrderInfoMain: React.FC<Props> = ({detail}) => {
                 </div>
                 <div className="dy-head-image">
                     {detail.Image
-                        ? <img src={detail.Image} alt={String(detail.ProductName ?? t('样品图'))}/>
+                        ? <img src={resourceUrl(detail.Image)} alt={String(detail.ProductName ?? t('样品图'))}/>
                         : t('暂无图片')}
                 </div>
             </div>

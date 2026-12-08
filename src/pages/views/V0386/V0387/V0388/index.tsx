@@ -198,7 +198,7 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
      */
     const openDetail = useCallback((row: DyOrderList) => {
         if (!row.DyOrderID) return;
-        const title = `${t('打样单详情')} ${row.DyBillCode || row.DyOrderID}`;
+        const title = `${t('打样详情')} ${row.StyleCode || row.DyBillCode || row.DyOrderID}`;
         openView(
             `${view}_${row.DyOrderID}`,
             {dyOrderID: row.DyOrderID, dyBillCode: row.DyBillCode ?? ''},
