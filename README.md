@@ -464,7 +464,8 @@ src/pages/agent/
 ## 工作台布局
 
 `/` 是 `layouts/WorkbenchLayout`：左 `MainLayout` + 右 Agent 面板，自己写的 flex + 6px 拖拽条（antd Splitter 会打断两侧
-flex 高度链），宽度存 localStorage 并收敛（左 ≥360、右 ≥720）。
+flex 高度链），宽度存 localStorage 并收敛（左 ≥360、右 ≥720，助手 ≤860）。主界面变窄到 1080 以下时左侧
+菜单自动收起，回到 1200 以上自动展开，把空间让给内容区。
 
 两个不能改的行为：
 

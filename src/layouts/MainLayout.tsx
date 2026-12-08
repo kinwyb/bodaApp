@@ -1,4 +1,4 @@
-import React, {Suspense, useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, {Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import type {MenuProps} from 'antd';
 import {Avatar, Button, Dropdown, Input, Layout, Menu, Spin, Tag, theme, Tooltip, Typography} from 'antd';
 import {
@@ -91,6 +91,14 @@ function displayTitle(meta: TabMeta, t: Translate): string {
 const HOME_TAB: TabMeta = {key: 'dashboard', view: '', label: '工作台', trail: []};
 /** 文件浏览：主界面内置页签（不在菜单树里）；可被工作台固定到右栏 */
 const FILES_TAB: TabMeta = {key: 'files', view: '__files__', label: '文件浏览', trail: []};
+
+/**
+ * 主界面变窄时自动收起左侧菜单（220px → 80px），把空间让给内容区。
+ *
+ * 两个阈值留 120px 回差：拖拽分隔条停在临界点时，不会在收起/展开之间来回闪。
+ */
+const SIDER_AUTO_COLLAPSE_WIDTH = 1080;
+const SIDER_AUTO_EXPAND_WIDTH = 1200;
 
 
 const iconByMenuName: Record<string, React.ReactNode> = {
@@ -200,6 +208,59 @@ const MainLayout: React.FC<{
     const orgEpoch = useOrgEpoch();
 
     const [collapsed, setCollapsed] = useState(false);
+    const shellRef = useRef<HTMLElement>(null);
+    /** 当前收起是否由自动逻辑触发：只有自动收起的才跟着回宽自动展开 */
+    const autoCollapsedRef = useRef(false);
+    /** 用户在窄栏里手动展开过：回到宽屏前不再自动收起 */
+    const manualExpandRef = useRef(false);
+    const collapsedRef = useRef(collapsed);
+
+    useLayoutEffect(() => {
+        const host = shellRef.current;
+        if (!host) return;
+
+        const applyWidth = (width: number) => {
+            if (width < SIDER_AUTO_COLLAPSE_WIDTH) {
+                if (manualExpandRef.current || collapsedRef.current) return;
+                autoCollapsedRef.current = true;
+                collapsedRef.current = true;
+                setCollapsed(true);
+                return;
+            }
+            if (width >= SIDER_AUTO_EXPAND_WIDTH) {
+                manualExpandRef.current = false;
+                if (!autoCollapsedRef.current) return;
+                autoCollapsedRef.current = false;
+                collapsedRef.current = false;
+                setCollapsed(false);
+            }
+        };
+
+        applyWidth(host.getBoundingClientRect().width);
+        const observer = new ResizeObserver((entries) => {
+            const entry = entries[0];
+            if (entry) applyWidth(entry.contentRect.width);
+        });
+        observer.observe(host);
+        return () => observer.disconnect();
+    }, []);
+
+    /** 手动开关侧栏：以用户意图为准，不参与自动收起/展开 */
+    const toggleSider = useCallback(() => {
+        const next = !collapsedRef.current;
+        autoCollapsedRef.current = false;
+        manualExpandRef.current = !next;
+        collapsedRef.current = next;
+        setCollapsed(next);
+    }, []);
+
+    const expandSiderManually = useCallback(() => {
+        autoCollapsedRef.current = false;
+        manualExpandRef.current = true;
+        collapsedRef.current = false;
+        setCollapsed(false);
+    }, []);
+
     const [menuKeyword, setMenuKeyword] = useState('');
     const [searchOpen, setSearchOpen] = useState(false);
     const [openKeys, setOpenKeys] = useState<string[]>([]);
@@ -543,7 +604,7 @@ const MainLayout: React.FC<{
 
 
     return (
-        <Layout style={{height: '100%', overflow: 'hidden'}}>
+        <Layout ref={shellRef} style={{height: '100%', overflow: 'hidden'}}>
             <Sider
                 className="main-sider"
                 trigger={null}
@@ -609,7 +670,7 @@ const MainLayout: React.FC<{
                             icon={<SearchOutlined/>}
                             style={{justifyContent: collapsed ? 'center' : 'flex-start'}}
                             onClick={() => {
-                                if (collapsed) setCollapsed(false);
+                                if (collapsed) expandSiderManually();
                                 setSearchOpen(true);
                             }}
                         >
@@ -634,7 +695,7 @@ const MainLayout: React.FC<{
                         <Button
                             type="text"
                             icon={collapsed ? <MenuUnfoldOutlined/> : <MenuFoldOutlined/>}
-                            onClick={() => setCollapsed(!collapsed)}
+                            onClick={toggleSider}
                         />
                         <Button type="text" icon={<HomeOutlined/>} onClick={() => openTab(HOME_TAB)}/>
                         <Tooltip title={t('文件浏览')}>

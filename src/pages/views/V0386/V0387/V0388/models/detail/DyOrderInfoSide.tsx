@@ -114,30 +114,28 @@ export const DyOrderInfoSide: React.FC<Props> = ({
             </div>
 
             <div className="dy-side-records">
-                {changeLogs.length > 1 && (
-                    <div className="dy-side-block">
-                        <div className="dy-side-title">
-                            {t('客户要求变更记录（{count}）', {vars: {count: changeLogs.length}})}
-                        </div>
-                        {changeLogs.map((log, index) => (
-                            <LogRow
-                                key={index}
-                                /*
-                                 * 这一块的主体是**内容**，人 / 时间只是副信息：
-                                 * 之前读的是 `log.Memo`，而接口字段叫 `CustomerMemo`（见
-                                 * DyOrderCustomerMemoLogSchema），于是每条都只剩一个标签和时间 ——
-                                 * 看起来像「只有人员和时间，没有内容」。
-                                 */
-                                tag={t('变更')}
-                                time={log.CreateTime ?? undefined}
-                                user={log.CreateUser ?? undefined}
-                                preciseTime={true}
-                                text={String(log.CustomerMemo ?? '').trim() || t('（本次变更没有填写内容）')}
-                            />
-                        ))}
+                <div className="dy-side-block">
+                    <div className="dy-side-title">
+                        {t('客户要求变更记录（{count}）', {vars: {count: changeLogs.length}})}
                     </div>
-                )}
-
+                    {changeLogs.map((log, index) => (
+                        <LogRow
+                            key={index}
+                            /*
+                             * 这一块的主体是**内容**，人 / 时间只是副信息：
+                             * 之前读的是 `log.Memo`，而接口字段叫 `CustomerMemo`（见
+                             * DyOrderCustomerMemoLogSchema），于是每条都只剩一个标签和时间 ——
+                             * 看起来像「只有人员和时间，没有内容」。
+                             */
+                            tag={t('变更')}
+                            time={log.CreateTime ?? undefined}
+                            user={log.CreateUser ?? undefined}
+                            preciseTime={true}
+                            text={String(log.CustomerMemo ?? '').trim() || t('（本次变更没有填写内容）')}
+                        />
+                    ))}
+                </div>
+                
                 <div className="dy-side-block">
                     <div className="dy-side-title">{t("核板记录")}</div>
                     {boardRecords.length === 0

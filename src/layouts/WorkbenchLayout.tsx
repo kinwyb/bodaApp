@@ -54,6 +54,8 @@ const DIVIDER_WIDTH = 6;
 const DEFAULT_WIDTH = 480;
 /** 左侧最小宽度：再窄输入框和顶栏就挤成两行了（实测 360 以内顶栏开始掉行） */
 const AGENT_MIN_WIDTH = 360;
+/** 助手最大宽度：与欢迎页内容上限保持一致，再宽两侧只会留白，拖到这里就停 */
+const AGENT_MAX_WIDTH = 860;
 /** 右侧后台最小宽度：主界面自带 220px 菜单栏，再窄内容区就没法用了（Dashboard 的卡片会竖排） */
 const MAIN_MIN_WIDTH = 720;
 /** 文件面板默认宽度：目录树 220px + 预览区约 400px，A4 文档不至于缩得太小 */
@@ -63,7 +65,10 @@ const FILES_MIN_WIDTH = 420;
 
 /** 把助手宽度收敛到「各栏都还可用」的区间里（extra 是文件面板占掉的宽度） */
 function clampWidth(width: number, viewport: number, extra = 0): number {
-  const max = Math.max(AGENT_MIN_WIDTH, viewport - MAIN_MIN_WIDTH - extra);
+  const max = Math.min(
+    AGENT_MAX_WIDTH,
+    Math.max(AGENT_MIN_WIDTH, viewport - MAIN_MIN_WIDTH - extra),
+  );
   const safe = Number.isFinite(width) ? width : DEFAULT_WIDTH;
   return Math.round(Math.min(Math.max(safe, AGENT_MIN_WIDTH), max));
 }
