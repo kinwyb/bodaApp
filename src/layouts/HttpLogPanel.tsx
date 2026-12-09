@@ -1,9 +1,25 @@
 import React, {useCallback, useEffect, useMemo, useState, useSyncExternalStore} from 'react';
-import {Alert, Button, Descriptions, Drawer, Empty, Input, Segmented, Spin, Switch, Tag, theme, Typography, message} from 'antd';
+import {
+    Alert,
+    Button,
+    Descriptions,
+    Drawer,
+    Empty,
+    Input,
+    message,
+    Segmented,
+    Spin,
+    Switch,
+    Tag,
+    theme,
+    Typography
+} from 'antd';
 import {ClearOutlined, CopyOutlined, ReloadOutlined} from '@ant-design/icons';
-import {GridTable} from '@/components/grid-table';
-import type {AppColumnDef, GridTableCellInfo} from '@/components/grid-table';
+import {GridTable} from '@/components/grid-table/GridTable';
+import type {AppColumnDef} from '@/components/grid-table/columnBuilder';
+import type {GridTableCellInfo} from '@/components/grid-table/types';
 import {formatDateTime} from '@/utils';
+import type {HttpTraceEntry, SqlTraceItem} from '@/api/http-trace';
 import {
     clearHttpTraces,
     clearSqlTraceCache,
@@ -13,7 +29,6 @@ import {
     sqlTracePageUrl,
     subscribeHttpTrace,
 } from '@/api/http-trace';
-import type {HttpTraceEntry, SqlTraceItem} from '@/api/http-trace';
 
 /**
  * 请求日志抽屉：旧客户端「Log 窗口 + HttpLog 详情窗」的合并版。
@@ -45,7 +60,7 @@ const LOG_COLUMNS: AppColumnDef[] = [
 ];
 
 /** 一条 SQL 里出现过的 `@pN` 参数，按序号对上 Args（实测 `@p1` → Args[0]） */
-function paramPairs(sql: string, args: unknown[]): Array<{name: string; value: unknown; found: boolean}> {
+function paramPairs(sql: string, args: unknown[]): Array<{ name: string; value: unknown; found: boolean }> {
     const names: string[] = [];
     const pattern = /@p\d+/gi;
     let matched = pattern.exec(sql);
@@ -93,7 +108,7 @@ function copyText(text: string, tip: string): void {
 }
 
 /** 单条请求的 SQL 列表：懒加载（点开详情才拉），带缓存 */
-const SqlTracePanel: React.FC<{traceId: string}> = ({traceId}) => {
+const SqlTracePanel: React.FC<{ traceId: string }> = ({traceId}) => {
     const {token} = theme.useToken();
     const [items, setItems] = useState<SqlTraceItem[] | null>(null);
     const [error, setError] = useState('');
@@ -218,7 +233,8 @@ const SqlTracePanel: React.FC<{traceId: string}> = ({traceId}) => {
                 >
                     复制
                 </Button>
-                <a href={sqlTracePageUrl(traceId)} target="_blank" rel="noreferrer" style={{marginLeft: 'auto', fontSize: 12}}>
+                <a href={sqlTracePageUrl(traceId)} target="_blank" rel="noreferrer"
+                   style={{marginLeft: 'auto', fontSize: 12}}>
                     在浏览器打开
                 </a>
             </div>
@@ -239,56 +255,59 @@ const SqlTracePanel: React.FC<{traceId: string}> = ({traceId}) => {
                 />
             )}
 
-            {items?.map((item, index) => {
-                const args = item.Args ?? [];
-                const pairs = paramPairs(item.SQL ?? '', args);
-                return (
-                    <div
-                        key={`${item.SQL}-${index}`}
-                        style={{
-                            border: `1px solid ${item.Err ? token.colorErrorBorder : token.colorBorderSecondary}`,
-                            borderRadius: token.borderRadius,
-                            padding: 8,
-                            background: token.colorBgContainer,
-                        }}
-                    >
-                        <div style={{display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6}}>
-                            <Typography.Text type="secondary">#{index + 1}</Typography.Text>
-                            {item.Err ? <Tag color="red">执行出错</Tag> : <Tag color="green">成功</Tag>}
-                            {item.Err && <Typography.Text type="danger" style={{fontSize: 12}}>{item.Err}</Typography.Text>}
-                        </div>
-                        <pre style={{...MONO_STYLE, ...blockStyle}}>{item.SQL ? renderSql(item.SQL, args) : '（空 SQL）'}</pre>
-                        {(pairs.length > 0 || args.length > 0) && (
-                            <div style={{marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: '4px 12px'}}>
-                                {pairs.map((pair) => (
-                                    <Typography.Text key={pair.name} type="secondary" style={{fontSize: 12}}>
-                                        <Typography.Text code>{pair.name}</Typography.Text>
-                                        {' = '}
-                                        {pair.found ? valueText(pair.value) : '（参数缺失）'}
-                                    </Typography.Text>
-                                ))}
-                                {pairs.length === 0 &&
-                                    args.map((value, argIndex) => (
-                                        <Typography.Text key={argIndex} type="secondary" style={{fontSize: 12}}>
-                                            #{argIndex + 1} = {valueText(value)}
+            {items?.filter((item) => !filled || (!item.SQL?.startsWith("INSERT INTO PowerLog") && !item.SQL?.startsWith("SELECT * FROM PowerMenuFunc")))
+                .map((item, index) => {
+                    const args = item.Args ?? [];
+                    const pairs = paramPairs(item.SQL ?? '', args);
+                    return (
+                        <div
+                            key={`${item.SQL}-${index}`}
+                            style={{
+                                border: `1px solid ${item.Err ? token.colorErrorBorder : token.colorBorderSecondary}`,
+                                borderRadius: token.borderRadius,
+                                padding: 8,
+                                background: token.colorBgContainer,
+                            }}
+                        >
+                            <div style={{display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6}}>
+                                <Typography.Text type="secondary">#{index + 1}</Typography.Text>
+                                {item.Err ? <Tag color="red">执行出错</Tag> : <Tag color="green">成功</Tag>}
+                                {item.Err &&
+                                    <Typography.Text type="danger" style={{fontSize: 12}}>{item.Err}</Typography.Text>}
+                            </div>
+                            <pre
+                                style={{...MONO_STYLE, ...blockStyle}}>{item.SQL ? renderSql(item.SQL, args) : '（空 SQL）'}</pre>
+                            {(pairs.length > 0 || args.length > 0) && (
+                                <div style={{marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: '4px 12px'}}>
+                                    {pairs.map((pair) => (
+                                        <Typography.Text key={pair.name} type="secondary" style={{fontSize: 12}}>
+                                            <Typography.Text code>{pair.name}</Typography.Text>
+                                            {' = '}
+                                            {pair.found ? valueText(pair.value) : '（参数缺失）'}
                                         </Typography.Text>
                                     ))}
-                                {filled && (
-                                    <Typography.Text type="secondary" style={{fontSize: 12}}>
-                                        彩色部分为代入的参数值
-                                    </Typography.Text>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                );
-            })}
+                                    {pairs.length === 0 &&
+                                        args.map((value, argIndex) => (
+                                            <Typography.Text key={argIndex} type="secondary" style={{fontSize: 12}}>
+                                                #{argIndex + 1} = {valueText(value)}
+                                            </Typography.Text>
+                                        ))}
+                                    {filled && (
+                                        <Typography.Text type="secondary" style={{fontSize: 12, marginTop: 3}}>
+                                            彩色部分为代入的参数值
+                                        </Typography.Text>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    );
+                })}
         </div>
     );
 };
 
 /** 请求详情：请求参数 / 响应结果 / SQL 三段 */
-const TraceDetail: React.FC<{entry: HttpTraceEntry}> = ({entry}) => {
+const TraceDetail: React.FC<{ entry: HttpTraceEntry }> = ({entry}) => {
     const {token} = theme.useToken();
     const blockStyle: React.CSSProperties = {
         background: token.colorFillQuaternary,
@@ -305,7 +324,8 @@ const TraceDetail: React.FC<{entry: HttpTraceEntry}> = ({entry}) => {
                     {entry.method} {entry.url}
                 </Typography.Text>
                 <div style={{marginTop: 4}}>
-                    {entry.ok ? <Tag color="green">{entry.status || 200}</Tag> : <Tag color="red">{entry.status || '失败'}</Tag>}
+                    {entry.ok ? <Tag color="green">{entry.status || 200}</Tag> :
+                        <Tag color="red">{entry.status || '失败'}</Tag>}
                     {entry.mock && <Tag color="orange">mock</Tag>}
                     {entry.truncated && <Tag>内容已截断</Tag>}
                 </div>
@@ -315,7 +335,11 @@ const TraceDetail: React.FC<{entry: HttpTraceEntry}> = ({entry}) => {
                 size="small"
                 column={1}
                 items={[
-                    {key: 'trace', label: 'TraceID', children: <Typography.Text copyable code>{entry.traceId}</Typography.Text>},
+                    {
+                        key: 'trace',
+                        label: 'TraceID',
+                        children: <Typography.Text copyable code>{entry.traceId}</Typography.Text>
+                    },
                     {key: 'duration', label: '耗时', children: `${entry.duration} ms`},
                     {key: 'time', label: '时间', children: formatDateTime(new Date(entry.time))},
                     {key: 'view', label: '发起页签', children: entry.view || '（工作台 / 全局）'},
@@ -341,7 +365,7 @@ const TraceDetail: React.FC<{entry: HttpTraceEntry}> = ({entry}) => {
     );
 };
 
-const HttpLogPanel: React.FC<{open: boolean; onClose: () => void}> = ({open, onClose}) => {
+const HttpLogPanel: React.FC<{ open: boolean; onClose: () => void }> = ({open, onClose}) => {
     const {token} = theme.useToken();
     const snapshot = useSyncExternalStore(subscribeHttpTrace, getHttpTraceSnapshot);
     const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -434,11 +458,23 @@ const HttpLogPanel: React.FC<{open: boolean; onClose: () => void}> = ({open, onC
                 body: {padding: 0, display: 'flex', flexDirection: 'column', minHeight: 0},
             }}
         >
-            <div style={{padding: '6px 12px', borderBottom: `1px solid ${token.colorBorderSecondary}`, fontSize: 12, color: token.colorTextSecondary}}>
-                开关打开后，每个请求会带 <Typography.Text code>sqlTrace</Typography.Text>，后端据此记录 SQL；关闭后不再新增，已有记录保留。
+            <div style={{
+                padding: '6px 12px',
+                borderBottom: `1px solid ${token.colorBorderSecondary}`,
+                fontSize: 12,
+                color: token.colorTextSecondary
+            }}>
+                开关打开后，每个请求会带 <Typography.Text code>sqlTrace</Typography.Text>，后端据此记录
+                SQL；关闭后不再新增，已有记录保留。
             </div>
             <div style={{display: 'flex', flex: 1, minHeight: 0}}>
-                <div style={{width: 620, minWidth: 0, borderRight: `1px solid ${token.colorBorderSecondary}`, display: 'flex', flexDirection: 'column'}}>
+                <div style={{
+                    width: 620,
+                    minWidth: 0,
+                    borderRight: `1px solid ${token.colorBorderSecondary}`,
+                    display: 'flex',
+                    flexDirection: 'column'
+                }}>
                     <div style={{flex: 1, minHeight: 0}}>
                         <GridTable
                             columns={LOG_COLUMNS}

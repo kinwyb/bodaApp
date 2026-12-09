@@ -35,7 +35,6 @@ import {ORG_NAME} from '../store/orgs';
 import {type TabsApi, TabsContext} from '../store/tabs';
 import ContextTabs, {type ContextTabsHandle} from '../components/context-tabs';
 import WorkbenchFilePanel from './WorkbenchFilePanel';
-import HttpLogPanel from './HttpLogPanel';
 import {useFilesDock} from '../store/files-dock-context';
 import {buildTabKey, instanceOfParams, sameParams} from '../store/tab-key';
 import {TabActiveContext} from '../store/tab-active-context';
@@ -90,6 +89,15 @@ interface TabMeta {
 function displayTitle(meta: TabMeta, t: Translate): string {
     return meta.customTitle ?? t(meta.label, {scope: 'menu'});
 }
+
+/*
+ * 请求日志抽屉按需加载。
+ *
+ * 它用了 GridTable（背后是 @visactor/vtable，单库 2.2MB）和一批只在抽屉里出现的
+ * antd 组件；静态引入会把它们拉进首屏依赖图（实测 vendor-vtable 2186 → 2233kB）。
+ * 绝大多数会话根本不会打开这个面板，所以第一次点按钮时才加载那个 chunk。
+ */
+const HttpLogPanel = React.lazy(() => import('./HttpLogPanel'));
 
 const HOME_TAB: TabMeta = {key: 'dashboard', view: '', label: '工作台', trail: []};
 /** 文件浏览：主界面内置页签（不在菜单树里）；可被工作台固定到右栏 */
@@ -274,6 +282,8 @@ const MainLayout: React.FC<{
     const tabsRef = useRef<ContextTabsHandle<TabMeta>>(null);
     /** 请求日志抽屉：可见性归壳，采集开关归 api/http-trace（关抽屉不影响记录） */
     const [httpLogOpen, setHttpLogOpen] = useState(false);
+    /** 抽屉是否已经加载过（首次打开才拉 chunk；关掉不卸载，保留关闭动画与选中行） */
+    const [httpLogMounted, setHttpLogMounted] = useState(false);
     const traceEnabled = useSyncExternalStore(subscribeHttpTrace, getHttpTraceEnabled);
     /**
      * 日志入口只给调试环境与超管。
@@ -731,7 +741,10 @@ const MainLayout: React.FC<{
                                     <Button
                                         type="text"
                                         icon={<BugOutlined/>}
-                                        onClick={() => setHttpLogOpen(true)}
+                                        onClick={() => {
+                                            setHttpLogMounted(true);
+                                            setHttpLogOpen(true);
+                                        }}
                                         aria-label={t('请求日志')}
                                     />
                                 </Badge>
@@ -775,8 +788,10 @@ const MainLayout: React.FC<{
                 </Content>
             </Layout>
             {/* 抽屉挂在壳里，与页签状态无关：切页签不会关掉它，采集也不依赖它开着 */}
-            {canViewHttpLog && (
-                <HttpLogPanel open={httpLogOpen} onClose={() => setHttpLogOpen(false)}/>
+            {canViewHttpLog && httpLogMounted && (
+                <Suspense fallback={null}>
+                    <HttpLogPanel open={httpLogOpen} onClose={() => setHttpLogOpen(false)}/>
+                </Suspense>
             )}
         </Layout>
     );

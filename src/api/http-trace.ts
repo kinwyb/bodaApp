@@ -16,51 +16,51 @@ import {API_BASE_URL} from '@/utils/runtime-config';
 
 /** 一条请求记录。表格里当行数据用，所以字段都是扁平的基础类型。 */
 export type HttpTraceEntry = {
-  /** 自增序号，同时当表格 rowKey */
-  id: number;
-  /** 传给后端的 sqlTrace 值，取 SQL 时用它 */
-  traceId: string;
-  /** 结束时间（毫秒） */
-  time: number;
-  method: string;
-  /** 展示用 URL：path + query，**已去掉 sqlTrace** */
-  url: string;
-  /** 实际请求的完整地址（含 sqlTrace），复制排查用 */
-  fullUrl: string;
-  /** HTTP 状态码；0 表示没拿到响应（网络异常 / 取消） */
-  status: number;
-  /** 后端业务码（0 = 成功）；没解析出响应体时为空 */
-  code?: number;
-  ok: boolean;
-  /** 耗时（毫秒） */
-  duration: number;
-  /** 发起时激活的页签 view；空串表示工作台 / 全局请求 */
-  view: string;
-  /** 接口路径首段，用来按功能域归类（`/plm/knitProcess` → `plm`） */
-  domain: string;
-  /** 请求体（已脱敏、已截断） */
-  requestBody?: string;
-  /** 响应原文（已截断） */
-  responseText?: string;
-  /** 失败原因（网络异常、非法 JSON 这类） */
-  error?: string;
-  /** 是否命中 mock（dev 下没发真请求） */
-  mock?: boolean;
-  /** 请求体或响应被截断过 */
-  truncated?: boolean;
+    /** 自增序号，同时当表格 rowKey */
+    id: number;
+    /** 传给后端的 sqlTrace 值，取 SQL 时用它 */
+    traceId: string;
+    /** 结束时间（毫秒） */
+    time: number;
+    method: string;
+    /** 展示用 URL：path + query，**已去掉 sqlTrace** */
+    url: string;
+    /** 实际请求的完整地址（含 sqlTrace），复制排查用 */
+    fullUrl: string;
+    /** HTTP 状态码；0 表示没拿到响应（网络异常 / 取消） */
+    status: number;
+    /** 后端业务码（0 = 成功）；没解析出响应体时为空 */
+    code?: number;
+    ok: boolean;
+    /** 耗时（毫秒） */
+    duration: number;
+    /** 发起时激活的页签 view；空串表示工作台 / 全局请求 */
+    view: string;
+    /** 接口路径首段，用来按功能域归类（`/plm/knitProcess` → `plm`） */
+    domain: string;
+    /** 请求体（已脱敏、已截断） */
+    requestBody?: string;
+    /** 响应原文（已截断） */
+    responseText?: string;
+    /** 失败原因（网络异常、非法 JSON 这类） */
+    error?: string;
+    /** 是否命中 mock（dev 下没发真请求） */
+    mock?: boolean;
+    /** 请求体或响应被截断过 */
+    truncated?: boolean;
 };
 
 /** `/sqltrace2` 数组里的一条：SQL 原文、参数、执行错误（均为后端原样字段名） */
 export type SqlTraceItem = {
-  SQL?: string;
-  Args?: unknown[] | null;
-  Err?: string | null;
+    SQL?: string;
+    Args?: unknown[] | null;
+    Err?: string | null;
 };
 
 /** 界面订阅的快照：一次变更换一个新对象，未变化时引用不变（useSyncExternalStore 的要求） */
 export type HttpTraceSnapshot = {
-  enabled: boolean;
-  records: HttpTraceEntry[];
+    enabled: boolean;
+    records: HttpTraceEntry[];
 };
 
 /** 开关的持久化键。默认关闭：开着会让后端为每个请求记一次 SQL，用完该关。 */
@@ -75,12 +75,12 @@ const SQL_CACHE_LIMIT = 100;
 const SECRET_KEYS = /^(password|pwd|passwd|token|authorization)$/i;
 
 function readEnabled(): boolean {
-  try {
-    return localStorage.getItem(STORAGE_KEY) === '1';
-  } catch {
-    // 隐私模式 / 非浏览器环境：当作关闭，不影响请求
-    return false;
-  }
+    try {
+        return localStorage.getItem(STORAGE_KEY) === '1';
+    } catch {
+        // 隐私模式 / 非浏览器环境：当作关闭，不影响请求
+        return false;
+    }
 }
 
 let enabled = readEnabled();
@@ -91,7 +91,7 @@ const listeners = new Set<() => void>();
 let notifyPending = false;
 
 function emit(): void {
-  listeners.forEach((listener) => listener());
+    listeners.forEach((listener) => listener());
 }
 
 /**
@@ -99,30 +99,30 @@ function emit(): void {
  * 一个页面进来并发七八个请求是常事，逐条通知会让抽屉连续重渲染。
  */
 function publish(): void {
-  if (notifyPending) return;
-  notifyPending = true;
-  queueMicrotask(() => {
-    notifyPending = false;
-    emit();
-  });
+    if (notifyPending) return;
+    notifyPending = true;
+    queueMicrotask(() => {
+        notifyPending = false;
+        emit();
+    });
 }
 
 /** 订阅快照变化（useSyncExternalStore 用），返回取消订阅 */
 export function subscribeHttpTrace(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+    listeners.add(listener);
+    return () => {
+        listeners.delete(listener);
+    };
 }
 
 /** 当前快照。引用稳定：没变更时返回同一个对象。 */
 export function getHttpTraceSnapshot(): HttpTraceSnapshot {
-  return snapshot;
+    return snapshot;
 }
 
 /** 开关是否打开（请求层每次请求读一次，不缓存到调用点） */
 export function isHttpTraceEnabled(): boolean {
-  return enabled;
+    return enabled;
 }
 
 /**
@@ -132,37 +132,37 @@ export function isHttpTraceEnabled(): boolean {
  * 用这个布尔值当快照，记录再多也不会让它重渲染（useSyncExternalStore 按 Object.is 比较）。
  */
 export function getHttpTraceEnabled(): boolean {
-  return snapshot.enabled;
+    return snapshot.enabled;
 }
 
 /** 开 / 关追踪。开启后立刻对后续请求生效，已记录的历史不清空。 */
 export function setHttpTraceEnabled(next: boolean): void {
-  if (enabled === next) return;
-  enabled = next;
-  try {
-    localStorage.setItem(STORAGE_KEY, next ? '1' : '0');
-  } catch {
-    // 存不了就只在本次运行内生效
-  }
-  snapshot = {enabled, records};
-  publish();
+    if (enabled === next) return;
+    enabled = next;
+    try {
+        localStorage.setItem(STORAGE_KEY, next ? '1' : '0');
+    } catch {
+        // 存不了就只在本次运行内生效
+    }
+    snapshot = {enabled, records};
+    publish();
 }
 
 /** 清空已记录（开关状态不动） */
 export function clearHttpTraces(): void {
-  if (records.length === 0) return;
-  records = [];
-  snapshot = {enabled, records};
-  publish();
+    if (records.length === 0) return;
+    records = [];
+    snapshot = {enabled, records};
+    publish();
 }
 
 /** 追加一条记录；只在开关打开时由请求层调用。 */
 export function recordHttpTrace(entry: Omit<HttpTraceEntry, 'id'>): void {
-  seq += 1;
-  const next = [...records, {id: seq, ...entry}];
-  records = next.length > MAX_RECORDS ? next.slice(next.length - MAX_RECORDS) : next;
-  snapshot = {enabled, records};
-  publish();
+    seq += 1;
+    const next = [...records, {id: seq, ...entry}];
+    records = next.length > MAX_RECORDS ? next.slice(next.length - MAX_RECORDS) : next;
+    snapshot = {enabled, records};
+    publish();
 }
 
 /**
@@ -173,15 +173,15 @@ export function recordHttpTrace(entry: Omit<HttpTraceEntry, 'id'>): void {
  * 不校验格式。
  */
 export function newTraceId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  const hex = (length: number) => {
-    let out = '';
-    for (let i = 0; i < length; i += 1) out += Math.floor(Math.random() * 16).toString(16);
-    return out;
-  };
-  return `${hex(8)}-${hex(4)}-4${hex(3)}-a${hex(3)}-${hex(12)}`;
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        return crypto.randomUUID();
+    }
+    const hex = (length: number) => {
+        let out = '';
+        for (let i = 0; i < length; i += 1) out += Math.floor(Math.random() * 16).toString(16);
+        return out;
+    };
+    return `${hex(8)}-${hex(4)}-4${hex(3)}-a${hex(3)}-${hex(12)}`;
 }
 
 /**
@@ -199,18 +199,18 @@ export function newTraceId(): string {
  * 三种环境共用同一条路径，不需要额外给 vite 配 `/sqltrace` 代理。
  */
 function traceUrl(path: string, traceId: string): string {
-  const base = API_BASE_URL.replace(/\/+$/, '');
-  return `${base}${path}?traceID=${encodeURIComponent(traceId)}`;
+    const base = API_BASE_URL.replace(/\/+$/, '');
+    return `${base}${path}?traceID=${encodeURIComponent(traceId)}`;
 }
 
 /** 某次请求的 SQL 追踪**接口**地址：后端返回 JSON 数组 `[{SQL, Args, Err}]` */
 export function sqlTraceApiUrl(traceId: string): string {
-  return traceUrl(pickByEnv({debug: '/sqltrace2', release: '/release/sqltrace2'}), traceId);
+    return traceUrl(pickByEnv({debug: '/sqltrace2', release: '/release/sqltrace2'}), traceId);
 }
 
 /** 同一次追踪的**网页版**（后端渲染的 HTML 表格）：给人看 / 接口不可用时兜底 */
 export function sqlTracePageUrl(traceId: string): string {
-  return traceUrl(pickByEnv({debug: '/sqltrace', release: '/release/sqltrace'}), traceId);
+    return traceUrl(pickByEnv({debug: '/sqltrace', release: '/release/sqltrace'}), traceId);
 }
 
 const sqlCache = new Map<string, SqlTraceItem[]>();
@@ -222,45 +222,46 @@ const sqlCache = new Map<string, SqlTraceItem[]>();
  * 返回空数组表示「本次请求没有 SQL」（后端给的是字面量 `null`），不是错误。
  */
 export async function fetchSqlTrace(traceId: string, force = false): Promise<SqlTraceItem[]> {
-  if (!force) {
-    const cached = sqlCache.get(traceId);
-    if (cached) return cached;
-  }
-  const response = await fetch(sqlTraceApiUrl(traceId), {headers: {Accept: 'application/json'}});
-  if (!response.ok) {
-    throw new Error(`SQL 追踪接口不可用（HTTP ${response.status}）`);
-  }
-  const text = (await response.text()).trim();
-  let parsed: unknown = null;
-  if (text) {
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      // 最常见的两种原因：网关没转发 /sqltrace2（拿回了前端 index.html），或追踪已过期
-      throw new Error('SQL 追踪接口返回了非 JSON 内容（网关可能没有转发 /sqltrace2）');
+    if (!force) {
+        const cached = sqlCache.get(traceId);
+        if (cached) return cached;
     }
-  }
-  // 后端无记录时返回 null（不是 []），两种都归一成空数组
-  const items: SqlTraceItem[] = Array.isArray(parsed)
-    ? parsed
-        .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
-        .map((item) => ({
-          SQL: typeof item.SQL === 'string' ? item.SQL : '',
-          Args: Array.isArray(item.Args) ? item.Args : null,
-          Err: typeof item.Err === 'string' ? item.Err : null,
-        }))
-    : [];
-  sqlCache.set(traceId, items);
-  if (sqlCache.size > SQL_CACHE_LIMIT) {
-    const oldest = sqlCache.keys().next().value;
-    if (oldest !== undefined) sqlCache.delete(oldest);
-  }
-  return items;
+    const response = await fetch(sqlTraceApiUrl(traceId), {headers: {Accept: 'application/json'}});
+    if (!response.ok) {
+        throw new Error(`SQL 追踪接口不可用（HTTP ${response.status}）`);
+    }
+    const text = (await response.text()).trim();
+    let parsed: unknown = null;
+    if (text) {
+        try {
+            parsed = JSON.parse(text);
+        } catch {
+            // 最常见的两种原因：网关没转发 /sqltrace2（拿回了前端 index.html），或追踪已过期
+            throw new Error('SQL 追踪接口返回了非 JSON 内容（网关可能没有转发 /sqltrace2）');
+        }
+    }
+    // 后端无记录时返回 null（不是 []），两种都归一成空数组
+    const items: SqlTraceItem[] = Array.isArray(parsed)
+        ? parsed
+            .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
+            .map((item) => ({
+                SQL: typeof item.SQL === 'string' ? item.SQL : '',
+                Args: Array.isArray(item.Args) ? item.Args : null,
+                Err: typeof item.Err === 'string' ? item.Err : null,
+            }))
+            .filter((item) => item.SQL != '')
+        : [];
+    sqlCache.set(traceId, items);
+    if (sqlCache.size > SQL_CACHE_LIMIT) {
+        const oldest = sqlCache.keys().next().value;
+        if (oldest !== undefined) sqlCache.delete(oldest);
+    }
+    return items;
 }
 
 /** 清空 SQL 缓存（清空日志时一起调，避免旧 traceID 一直占着） */
 export function clearSqlTraceCache(): void {
-  sqlCache.clear();
+    sqlCache.clear();
 }
 
 /**
@@ -273,34 +274,34 @@ export function clearSqlTraceCache(): void {
 let activeView = '';
 
 export function setActiveView(view: string): void {
-  activeView = view;
+    activeView = view;
 }
 
 export function getActiveView(): string {
-  return activeView;
+    return activeView;
 }
 
 /** 接口路径的功能域（首段）：`/plm/knitProcess` → `plm`；空路径返回空串 */
 export function domainOf(path: string): string {
-  const clean = path.split('?')[0].replace(/^\/+/, '');
-  return clean.split('/')[0] ?? '';
+    const clean = path.split('?')[0].replace(/^\/+/, '');
+    return clean.split('/')[0] ?? '';
 }
 
 /** 序列化请求体：脱敏 + 循环引用兜底。返回空串表示没有请求体。 */
 export function stringifyForLog(value: unknown): string {
-  if (value === undefined) return '';
-  try {
-    return JSON.stringify(value, (key, item) => (SECRET_KEYS.test(key) ? '***' : item));
-  } catch {
-    return '[无法序列化]';
-  }
+    if (value === undefined) return '';
+    try {
+        return JSON.stringify(value, (key, item) => (SECRET_KEYS.test(key) ? '***' : item));
+    } catch {
+        return '[无法序列化]';
+    }
 }
 
 /** 按上限截断，返回是否真的截断过 */
-export function truncateForLog(text: string): {text: string; truncated: boolean} {
-  if (text.length <= MAX_BODY_CHARS) return {text, truncated: false};
-  return {
-    text: `${text.slice(0, MAX_BODY_CHARS)}\n…（已截断，原始长度 ${text.length} 字符）`,
-    truncated: true,
-  };
+export function truncateForLog(text: string): { text: string; truncated: boolean } {
+    if (text.length <= MAX_BODY_CHARS) return {text, truncated: false};
+    return {
+        text: `${text.slice(0, MAX_BODY_CHARS)}\n…（已截断，原始长度 ${text.length} 字符）`,
+        truncated: true,
+    };
 }
