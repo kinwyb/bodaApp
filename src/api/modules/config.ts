@@ -20,7 +20,7 @@ export type DepartmentSaveRequest = {
 };
 
 export const configApi = {
-    orderCodes: () => http.get<string[]>('/orderCodes'),
+    orderCodes: () => http.getSchema('/orderCodes', z.string().array()),
 
     /**
      * 部门树（旧客户端 `ConfigAPI.departmentList`）。

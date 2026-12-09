@@ -178,6 +178,19 @@ function collectColumns(
   return result;
 }
 
+/**
+ * 列定义 → 界面桥列目录。
+ *
+ * `createTableBridge` 内部用的就是这份转换；弹窗桥只读/编辑明细时也需要同一份
+ * `UIColumn[]`，直接从这里取，别再在页面目录里复制 `toColumnType / collectColumns`。
+ */
+export function toUIColumns(
+  columns: ColumnSource,
+  filterTypes: Map<string, UITableFilterType> = new Map(),
+): UIColumn[] {
+  return collectColumns(columns, filterTypes);
+}
+
 /** 解析 fields：数组 / JSON 字符串 / 逗号分隔都收；返回 null 表示「全部列」 */
 function toFieldList(value: unknown): string[] | null {
   const pick = (item: unknown): string => toStringOrEmpty(item).trim();

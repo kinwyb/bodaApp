@@ -31,8 +31,9 @@ const pageHosts = new Map<string, () => UIBridgeHost | null>();
 /** 工作台级宿主：全局唯一 */
 let workbenchGetter: (() => UIWorkbenchHost | null) | null = null;
 
-/** 弹窗层宿主：view -> getter，只在弹窗打开期间存在 */
-const dialogHosts = new Map<string, () => UIDialogHost | null>();
+/** 弹窗层宿主：view -> getter 栈，只在弹窗打开期间存在；后打开的在栈顶 */
+type DialogHostGetter = () => UIDialogHost | null;
+const dialogHosts = new Map<string, DialogHostGetter[]>();
 
 /** 会话层注册的事件接收器；页面只发通知，不直接依赖 chat hook */
 type UIEventSink = (notice: UIEventNotice, definition: UIEventDefinition) => void;
@@ -166,16 +167,27 @@ export function isUIWorkbenchReady(): boolean {
 
 /** 注册弹窗层宿主（弹窗打开时注册，关闭时注销），返回注销函数 */
 export function registerDialogHost(view: string, getter: () => UIDialogHost | null): () => void {
-  dialogHosts.set(view, getter);
+  const stack = dialogHosts.get(view) ?? [];
+  stack.push(getter);
+  dialogHosts.set(view, stack);
   return () => {
-    if (dialogHosts.get(view) === getter) dialogHosts.delete(view);
+    const current = dialogHosts.get(view);
+    if (!current) return;
+    const index = current.lastIndexOf(getter);
+    if (index >= 0) current.splice(index, 1);
+    if (current.length === 0) dialogHosts.delete(view);
   };
 }
 
 /** 取某个 view 上正在打开的弹窗；没有则返回 null */
 export function getDialogHost(view: string): UIDialogHost | null {
-  const getter = dialogHosts.get(view);
-  return getter ? getter() : null;
+  const stack = dialogHosts.get(view);
+  if (!stack) return null;
+  for (let index = stack.length - 1; index >= 0; index -= 1) {
+    const host = stack[index]?.();
+    if (host) return host;
+  }
+  return null;
 }
 
 /** 页面卸载时清空当前弹窗宿主 */

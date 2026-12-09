@@ -32,7 +32,7 @@ export {
   setUIEventCaptureEnabled,
 } from './store';
 export { bridgedViewPaths, isBridgedView } from './bridged';
-export { createTableBridge } from './table';
+export { createTableBridge, toUIColumns } from './table';
 export type { TableBridge, TableBridgeOptions, TableReadApi } from './table';
 export { registerConfirmDialog, withConfirmDialogBridge } from './confirm-dialog';
 export type {
