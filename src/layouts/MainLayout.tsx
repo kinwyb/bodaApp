@@ -1,10 +1,11 @@
-import React, {Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import React, {Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
 import type {MenuProps} from 'antd';
-import {Avatar, Button, Dropdown, Input, Layout, Menu, Spin, Tag, theme, Tooltip, Typography} from 'antd';
+import {Avatar, Badge, Button, Dropdown, Input, Layout, Menu, Spin, Tag, theme, Tooltip, Typography} from 'antd';
 import {
     ApiOutlined,
     AppstoreOutlined,
     BarChartOutlined,
+    BugOutlined,
     ClusterOutlined,
     CodeOutlined,
     ControlOutlined,
@@ -34,11 +35,13 @@ import {ORG_NAME} from '../store/orgs';
 import {type TabsApi, TabsContext} from '../store/tabs';
 import ContextTabs, {type ContextTabsHandle} from '../components/context-tabs';
 import WorkbenchFilePanel from './WorkbenchFilePanel';
+import HttpLogPanel from './HttpLogPanel';
 import {useFilesDock} from '../store/files-dock-context';
 import {buildTabKey, instanceOfParams, sameParams} from '../store/tab-key';
 import {TabActiveContext} from '../store/tab-active-context';
 import {TabTitleContext, type TabTitleScope} from '../store/tab-title-context';
 import type {DesktopMenu} from '../api';
+import {getHttpTraceEnabled, setActiveView, subscribeHttpTrace} from '../api/http-trace';
 import {filterAvailableMenuTree} from '../services';
 import Dashboard from '../pages/Dashboard';
 import {hasRegisteredView, pageDescription, resolveView, resolveViewPath} from '../pages/registry';
@@ -269,9 +272,23 @@ const MainLayout: React.FC<{
     const [openTabs, setOpenTabs] = useState<TabMeta[]>([HOME_TAB]);
     const [activeTab, setActiveTab] = useState(HOME_TAB.key);
     const tabsRef = useRef<ContextTabsHandle<TabMeta>>(null);
+    /** 请求日志抽屉：可见性归壳，采集开关归 api/http-trace（关抽屉不影响记录） */
+    const [httpLogOpen, setHttpLogOpen] = useState(false);
+    const traceEnabled = useSyncExternalStore(subscribeHttpTrace, getHttpTraceEnabled);
+    /**
+     * 日志入口只给调试环境与超管。
+     * 旧客户端是「双击状态栏的环境文本」这种隐藏手势，这里给一个明确的按钮，
+     * 但同样不该让普通用户看到 —— 它会暴露 token 与请求体。
+     */
+    const canViewHttpLog = isDebugEnv || Boolean(userInfo?.IsSuperAdmin);
     const handleTabsChange = useCallback((tabs: TabMeta[], active: string) => {
         setOpenTabs(tabs);
         setActiveTab(active);
+        /*
+         * 立刻把当前页签告诉请求层，而不是等 effect：页面挂载时就会发请求，
+         * 子组件的 effect 先于父组件跑，晚一帧写会把首批请求记到上一个页签上。
+         */
+        setActiveView(tabs.find((tab) => tab.key === active)?.view ?? '');
     }, []);
 
     // 停靠期间文件页签整块去右栏：主界面页签栏隐藏它（状态保留，取消固定原样回来）
@@ -377,6 +394,11 @@ const MainLayout: React.FC<{
         const active = openTabs.find((tab) => tab.key === activeTab);
         return active?.view ?? '';
     }, [openTabs, activeTab]);
+
+    /** 兜底同步：初次挂载、以及不经 onChange 的页签变化（如组织切换重置）也要让请求层知道 */
+    useEffect(() => {
+        setActiveView(activeView);
+    }, [activeView]);
 
     /**
      * 高亮用的菜单节点：`activeView` 可能是**带业务后缀的 View**
@@ -703,6 +725,18 @@ const MainLayout: React.FC<{
                         </Tooltip>
                     </div>
                     <div style={{display: 'flex', alignItems: 'center', gap: 12}}>
+                        {canViewHttpLog && (
+                            <Tooltip title={traceEnabled ? t('请求日志（记录中）') : t('请求日志')}>
+                                <Badge dot={traceEnabled} offset={[-3, 3]}>
+                                    <Button
+                                        type="text"
+                                        icon={<BugOutlined/>}
+                                        onClick={() => setHttpLogOpen(true)}
+                                        aria-label={t('请求日志')}
+                                    />
+                                </Badge>
+                            </Tooltip>
+                        )}
                         <LanguageSwitcher/>
                         {serviceOrg && (
                             <Tag
@@ -740,6 +774,10 @@ const MainLayout: React.FC<{
                     </TabsContext.Provider>
                 </Content>
             </Layout>
+            {/* 抽屉挂在壳里，与页签状态无关：切页签不会关掉它，采集也不依赖它开着 */}
+            {canViewHttpLog && (
+                <HttpLogPanel open={httpLogOpen} onClose={() => setHttpLogOpen(false)}/>
+            )}
         </Layout>
     );
 };

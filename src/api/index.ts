@@ -14,6 +14,22 @@ export {
     request,
     setToken,
 } from './request';
+export {
+    clearHttpTraces,
+    clearSqlTraceCache,
+    fetchSqlTrace,
+    getActiveView,
+    getHttpTraceEnabled,
+    getHttpTraceSnapshot,
+    isHttpTraceEnabled,
+    newTraceId,
+    setActiveView,
+    setHttpTraceEnabled,
+    sqlTraceApiUrl,
+    sqlTracePageUrl,
+    subscribeHttpTrace,
+} from './http-trace';
+export type {HttpTraceEntry, HttpTraceSnapshot, SqlTraceItem} from './http-trace';
 export {resourceUrl, UPLOAD_URL} from './modules/upload';
 export {powerApi} from './modules/power.ts';
 export type {DesktopMenu, UserMenu} from './modules/power.ts';

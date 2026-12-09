@@ -344,3 +344,21 @@ body .ant-modal-root .ant-modal-wrap {
 body .ant-modal-root .ant-modal {
   max-width: min(1600px, calc(100vw - var(--workbench-right-occupied, 0px) - 32px)) !important;
 }
+
+/* ---------------- 抽屉同样只盖左侧，不遮助手 ---------------- */
+
+/*
+ * 请求日志抽屉从右侧滑出，默认占满全屏，会把右侧助手一起盖住 —— 而看日志时
+ * 往往正要和助手讨论某个失败请求。跟 Modal 用同一套变量：把 .ant-drawer 容器
+ * 整体从右边收窄，遮罩与抽屉都在它内部定位，助手保持可见可点。
+ *
+ * 不在工作台里的页面没有这个变量，兜底 0px → 抽屉照旧贴右全屏。
+ */
+body .ant-drawer {
+  right: var(--workbench-right-occupied, 0px);
+}
+
+/* 收窄后剩余宽度可能装不下 1180：贴住右边缘、按可用宽度收缩，别溢到左边去 */
+body .ant-drawer .ant-drawer-content-wrapper {
+  max-width: calc(100% - 16px);
+}
