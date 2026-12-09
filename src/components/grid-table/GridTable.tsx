@@ -46,6 +46,7 @@ import {
 import type { GridTableMenuConfig, GridTableMenuItem } from './menu';
 import { defaultCompare, type GridTableSortState } from './sorting';
 import { buildMergeGroupIndex, type MergeGroupConfig } from './mergeGroup';
+import type { RowCellMergeHook } from './rowMerge';
 import { createStickyGroupController, type StickyGroupController } from './stickyGroup';
 import {
   buildAggregateRow,
@@ -273,6 +274,13 @@ export interface GridTableProps {
    */
   mergeGroups?: MergeGroupConfig;
   /**
+   * 行内横向合并：按行返回「哪些连续列要并成一格」。
+   *
+   * 例如产能表的实际产能行把 Z/Y/A/R/L 五列并成一格。`fields` 必须是表格里
+   * 连续排列的列；不连续时只合并连续的那一段。默认不传 = 不合并任何行内单元格。
+   */
+  mergeRowCells?: RowCellMergeHook;
+  /**
    * 树形分组：把扁平 records 按某个字段聚成「组行 + 明细行」，组行可以收起/展开，
    * 并且**组行上能显示各列的汇总值**（这正是原生 `groupBy` 做不到的 ——
    * 它的组行是整行合并的空壳，只能放一段文本；原因见 ./group.ts 顶部说明）。
@@ -465,6 +473,7 @@ export const GridTable = React.forwardRef<GridTableApi, GridTableProps>(({
   summary,
   autoSummary = true,
   mergeGroups,
+  mergeRowCells,
   group,
   highlightMode = 'row',
   highlightInRange = true,
@@ -1001,6 +1010,8 @@ export const GridTable = React.forwardRef<GridTableApi, GridTableProps>(({
   mergeIndexRef.current = mergeIndex;
   const mergeGroupsRef = useRef(mergeGroups);
   mergeGroupsRef.current = mergeGroups;
+  const mergeRowCellsRef = useRef(mergeRowCells);
+  mergeRowCellsRef.current = mergeRowCells;
 
   /**
    * 交给 @visactor/vtable 的 customMergeCell。引用必须永久稳定：options 只在建表时读一次，
@@ -1014,10 +1025,6 @@ export const GridTable = React.forwardRef<GridTableApi, GridTableProps>(({
   >(null);
   if (!customMergeCellRef.current) {
     customMergeCellRef.current = (col, row, table) => {
-      if (!mergeGroupsRef.current) return undefined;
-      const index = mergeIndexRef.current;
-      if (!index || index.size === 0) return undefined;
-
       const headerLevel = table.columnHeaderLevelCount;
       const dataIndex = row - headerLevel;
       if (dataIndex < 0) return undefined;
@@ -1027,6 +1034,45 @@ export const GridTable = React.forwardRef<GridTableApi, GridTableProps>(({
         | { field?: unknown }
         | undefined;
       if (define?.field == null) return undefined;
+
+      /*
+       * 行内横向合并优先：页面按行声明字段组，这里把当前列所在组向左右扩到连续边界。
+       * 不缓存列下标：列定义可能被 updateOption 换掉，逐格向左/右扫最多几列，不会成为瓶颈。
+       */
+      const rowMerge = mergeRowCellsRef.current;
+      if (rowMerge) {
+        const record = table.getCellOriginRecord?.(col, row) as Record<string, unknown> | undefined;
+        if (record) {
+          const groups = rowMerge({record, rowIndex: dataIndex});
+          const field = String(define.field);
+          const group = groups?.find((item) => item.fields.includes(field));
+          if (group) {
+            const fieldAt = (targetCol: number): string => {
+              const target = table.getBodyColumnDefine(targetCol, row) as unknown as
+                | { field?: unknown }
+                | undefined;
+              return typeof target?.field === 'string' ? target.field : '';
+            };
+            let start = col;
+            let end = col;
+            while (start > 0 && group.fields.includes(fieldAt(start - 1))) start -= 1;
+            while (end < table.colCount - 1 && group.fields.includes(fieldAt(end + 1))) end += 1;
+            if (end > start) {
+              return {
+                range: {
+                  start: { col: start, row },
+                  end: { col: end, row },
+                },
+                text: table.getCellValue(start, row, true) ?? '',
+              };
+            }
+          }
+        }
+      }
+
+      if (!mergeGroupsRef.current) return undefined;
+      const index = mergeIndexRef.current;
+      if (!index || index.size === 0) return undefined;
       const range = index.get(String(define.field))?.[dataIndex];
       if (!range) return undefined;
 

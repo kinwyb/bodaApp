@@ -61,6 +61,7 @@ export type {
 } from './export';
 export type { GridTableSortState } from './sorting';
 export type { MergeGroupConfig, MergeGroupIndex, MergeGroupRange } from './mergeGroup';
+export type { RowCellMergeGroup, RowCellMergeHook } from './rowMerge';
 export type {
   GroupAggregate,
   GroupAggregateType,

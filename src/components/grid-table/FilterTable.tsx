@@ -14,6 +14,7 @@ import {type FilterModel, TableFilter} from './TableFilter';
 import {GridTable} from './GridTable';
 import {collectFilterFields, collectGroupableColumns, type AppColumnDef} from './columnBuilder';
 import {filterRecords} from './filtering';
+import type {RowCellMergeHook} from './rowMerge';
 // 类型从模块入口取（type-only，不产生运行时依赖，所以不会与 index → FilterTable 形成循环）
 import type {
     EditCellTrigger,
@@ -113,6 +114,8 @@ export interface FilterTableProps {
      * 与列级 `mergeCell`（boolean/回调）二选一，别混用。
      */
     mergeGroups?: MergeGroupConfig;
+    /** 行内横向合并：按行返回连续字段组（见 GridTable.mergeRowCells） */
+    mergeRowCells?: RowCellMergeHook;
     /**
      * 是否显示「分组」按钮（在搜索框左侧），默认 false。
      *
@@ -282,6 +285,7 @@ export const FilterTable = React.forwardRef<FilterTableApi, FilterTableProps>(
             unfreezeAllOnExceedsMaxWidth,
             summary,
             mergeGroups,
+            mergeRowCells,
             groupable = false,
             groupExpandLevel,
             highlightMode,
@@ -751,6 +755,7 @@ export const FilterTable = React.forwardRef<FilterTableApi, FilterTableProps>(
                         // showSummary 关掉时，列上的 aggregate 也不能偷偷生成统计行
                         autoSummary={showSummary}
                         mergeGroups={mergeGroups}
+                        mergeRowCells={mergeRowCells}
                         group={groupConfig}
                         highlightMode={highlightMode}
                         highlightInRange={highlightInRange}
