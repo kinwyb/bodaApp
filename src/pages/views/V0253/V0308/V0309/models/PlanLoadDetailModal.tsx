@@ -30,6 +30,8 @@ export type PlanLoadDetailModalProps = {
     orderCode: string;
     fieldName: string;
     machineType?: string;
+    readOnly?: boolean;
+    onlyOut?: boolean;
     year: number;
     weekNum: number;
     workPlace: string;
@@ -44,6 +46,8 @@ export function PlanLoadDetailModal({
     orderCode,
     fieldName,
     machineType,
+    readOnly = false,
+    onlyOut = false,
     year,
     weekNum,
     workPlace,
@@ -57,7 +61,7 @@ export function PlanLoadDetailModal({
     const [filters, setFilters] = useState<FilterModel>({});
     const [orderDetailOpen, setOrderDetailOpen] = useState(false);
     const [detailProjectCode, setDetailProjectCode] = useState('');
-    const canEdit = planOrgId === currentOrgId;
+    const canEdit = !readOnly && planOrgId === currentOrgId;
 
     useEffect(() => {
         if (!open) return;
@@ -76,6 +80,7 @@ export function PlanLoadDetailModal({
                 projectCode: orderCode,
                 fieldName,
                 machineType,
+                onlyOut,
                 year,
                 weekNum,
             }));
@@ -84,7 +89,7 @@ export function PlanLoadDetailModal({
         } finally {
             setLoading(false);
         }
-    }, [open, planOrgId, orderCode, fieldName, machineType, year, weekNum, message]);
+    }, [open, planOrgId, orderCode, fieldName, machineType, onlyOut, year, weekNum, message]);
 
     useEffect(() => {
         void reload();

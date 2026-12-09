@@ -16,6 +16,7 @@ export type PlanLoadOrderSettingBridgeContext = {
     readTable: () => TableReadApi | null;
     readActiveRow: () => Record<string, unknown> | null;
     close: () => void;
+    guide?: UIGuide;
 };
 
 const GUIDE: UIGuide = {
@@ -135,7 +136,7 @@ export function createPlanLoadOrderSettingBridge(
         actions,
         handlers,
         approval: (actionId, params) => approvalForCommand(read().commands, actionId, params),
-        guide: GUIDE,
+        guide: read().guide ?? GUIDE,
         ready: () => !read().loading,
     };
 }

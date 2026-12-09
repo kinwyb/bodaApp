@@ -16,6 +16,8 @@ import {
 
 export type PlanLoadOrderSettingCommandDeps = {
     canEdit: boolean;
+    canOrderOut: boolean;
+    allowDeleteProject: boolean;
     canExtraComplete: boolean;
     employeeNo: string;
     activeRow: Record<string, unknown> | null;
@@ -51,6 +53,7 @@ export function buildPlanLoadOrderSettingCommands(
     };
 
     const orderOut = async (): Promise<string> => {
+        if (!ctx.canOrderOut) throw new Error('无权操作');
         const record = activeRecord(ctx);
         const projectCode = projectCodeOf(record);
         if (!projectCode) throw new Error('请先选中一行有项目号的数据');
@@ -110,9 +113,13 @@ export function buildPlanLoadOrderSettingCommands(
             key: 'orderOut',
             label: '整单委外',
             icon: <ExportOutlined/>,
-            disabled: !ctx.canEdit || !ctx.activeRow,
+            disabled: !ctx.canOrderOut || !ctx.activeRow,
             waitConfirm: true,
             onClick: () => {
+                if (!ctx.canOrderOut) {
+                    void ctx.message.warning('无权操作');
+                    return;
+                }
                 const projectCode = projectCodeOf(activeRecord(ctx));
                 if (!projectCode) {
                     void ctx.message.warning('请先选中一行有项目号的数据');
@@ -143,7 +150,7 @@ export function buildPlanLoadOrderSettingCommands(
                 };
             },
         },
-        {
+        ...(ctx.allowDeleteProject ? [{
             key: 'deleteProject',
             label: '删除项目',
             icon: <DeleteOutlined/>,
@@ -181,7 +188,7 @@ export function buildPlanLoadOrderSettingCommands(
                     target: {projectCode},
                 };
             },
-        },
+        } satisfies CommandItem] : []),
         ...(ctx.canExtraComplete ? [{
             key: 'extraComplete',
             label: '产量抵扣',

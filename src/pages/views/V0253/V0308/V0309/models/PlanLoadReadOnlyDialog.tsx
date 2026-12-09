@@ -23,6 +23,7 @@ export type PlanLoadReadOnlyDialogProps = {
     width?: number;
     exportName?: string;
     toolbar?: React.ReactNode;
+    onCellDblClick?: React.ComponentProps<typeof FilterTable>['onCellDblClick'];
     extraActions?: UIAction[];
     extraHandlers?: Record<string, UIBridgeHandler>;
 };
@@ -40,6 +41,7 @@ export function PlanLoadReadOnlyDialog({
     width = 1160,
     exportName,
     toolbar,
+    onCellDblClick,
     extraActions,
     extraHandlers,
 }: PlanLoadReadOnlyDialogProps): React.ReactElement {
@@ -76,6 +78,7 @@ export function PlanLoadReadOnlyDialog({
                         loading={loading}
                         showPagination={false}
                         exportName={exportName}
+                        onCellDblClick={onCellDblClick}
                         emptyTip="暂无数据"
                     />
                 </div>

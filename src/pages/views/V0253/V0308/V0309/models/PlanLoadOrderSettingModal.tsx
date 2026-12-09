@@ -94,6 +94,8 @@ export function PlanLoadOrderSettingModal({
         modal,
         tableRef,
         canEdit,
+        canOrderOut: canEdit,
+        allowDeleteProject: true,
         canExtraComplete,
         employeeNo: userInfo?.EmpID ?? '',
         activeRow,
