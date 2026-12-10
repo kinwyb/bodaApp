@@ -31,7 +31,7 @@ const WeavingCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) => 
 
     const adapter = useMemo<CapacityPageAdapter>(() => ({
         config: {
-            source: 'weaving',
+            source: 'knit',
             planType: 1,
             machineIsWW: 0,
             standardMode: 'form',
@@ -44,9 +44,9 @@ const WeavingCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) => 
             divideErrorSecond: true,
             sortWeeks: false,
             includeActualCapacity: true,
-            actualCapacityMode: 'weaving',
+            actualCapacityMode: 'knit',
         },
-        columnOptions: {groupTitle: '机型', captionMode: 'weaving'},
+        columnOptions: {groupTitle: '机型', captionMode: 'knit'},
         showOrgSelect: true,
         orgIds: [ORG_BJ, ORG_VN],
         includeAllOrg: true,

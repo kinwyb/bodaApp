@@ -28,7 +28,7 @@ const SewingCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
 
     const adapter = useMemo<CapacityPageAdapter>(() => ({
         config: {
-            source: 'sewing',
+            source: 'sew',
             planType: 3,
             standardMode: 'json',
             loadMode: 'normal',
@@ -40,9 +40,9 @@ const SewingCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
             divideErrorSecond: true,
             sortWeeks: true,
             includeActualCapacity: true,
-            actualCapacityMode: 'sewing',
+            actualCapacityMode: 'sew',
         },
-        columnOptions: {groupTitle: '缝制分类', captionMode: 'sewing'},
+        columnOptions: {groupTitle: '缝制分类', captionMode: 'sew'},
         showOrgSelect: true,
         orgIds: [ORG_BJ, ORG_VN],
         includeAllOrg: false,

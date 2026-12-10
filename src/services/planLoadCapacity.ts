@@ -21,7 +21,7 @@ export type CapacityWorkPlaceFilter =
     | {kind: 'isWW'; value: 0 | 1};
 
 export type CapacityLoadConfig = {
-    source: 'weaving' | 'sewing';
+    source: 'knit' | 'sew';
     planType: number;
     orgId: string;
     workPlace: CapacityWorkPlaceFilter;
@@ -154,7 +154,7 @@ function parseMachineRows(rows: Record<string, string>[]): CapacityMachineRow[] 
 /** 机型分组；织造用 ParentGroup 汇总，缝制的 SQL 已经按 ParentGroup 聚合 */
 export function buildCapacityMachineGroups(
     rows: CapacityMachineRow[],
-    source: 'weaving' | 'sewing',
+    source: 'knit' | 'sew',
 ): CapacityMachineGroup[] {
     const groups = new Map<string, CapacityMachineGroup>();
     rows.forEach((row) => {
@@ -165,7 +165,7 @@ export function buildCapacityMachineGroups(
         const existing = groups.get(group);
         if (existing) {
             existing.ItemCount += row.ItemCount;
-            if (source === 'sewing') {
+            if (source === 'sew') {
                 existing.Item = Math.min(existing.Item, row.Item);
                 existing.Rate += row.Rate;
                 existing.TotalHour = existing.Item * existing.ItemCount;
@@ -180,7 +180,7 @@ export function buildCapacityMachineGroups(
             Item: row.Item,
             ItemCount: row.ItemCount,
             Rate: row.Rate,
-            TotalHour: source === 'sewing'
+            TotalHour: source === 'sew'
                 ? row.Item * row.ItemCount
                 : row.Item * row.ItemCount * row.Rate,
         });
@@ -192,7 +192,7 @@ export function buildCapacityMachineGroups(
 export async function loadCapacityMachines(config: CapacityLoadConfig): Promise<CapacityMachineRow[]> {
     let sql: string;
     const args: string[] = [];
-    if (config.source === 'sewing') {
+    if (config.source === 'sew') {
         sql = `
 SELECT [ParentGroup] as [PlanGroup]
       ,[OrgID]
@@ -236,7 +236,7 @@ export async function loadCapacityStandard(config: CapacityLoadConfig): Promise<
         planType: config.planType,
         orgID: config.orgId,
     };
-    if (config.source === 'weaving') {
+    if (config.source === 'knit') {
         params.isWW = config.machineIsWW ?? 0;
     }
     if (config.workPlace.kind === 'tag' && !isBlank(config.workPlace.value)) {
@@ -301,8 +301,8 @@ export async function loadCapacityLoads(
     config: CapacityLoadConfig,
     orderCode: string,
 ): Promise<CapacityRawLoad[]> {
-    const table = config.source === 'sewing' ? 'PlanLoadStateSew' : 'PlanLoadState';
-    const selectIsOut = config.source === 'sewing' ? '' : ',ISNULL(b.IsOut,0) as IsOut';
+    const table = config.source === 'sew' ? 'PlanLoadStateSew' : 'PlanLoadState';
+    const selectIsOut = config.source === 'sew' ? '' : ',ISNULL(b.IsOut,0) as IsOut';
     const joinOut = config.forceOutsourceJoin ? ' AND b.IsOut = 1 ' : ' AND b.IsOut IS NOT NULL ';
     let loadSql = `
 SELECT Year,WeekNum,MAX(WorkDate) as WorkDate,SUM(Qty*ISNULL(GS,0)) LoadSecond,PlanGroup,ProjectType${selectIsOut}
@@ -311,7 +311,7 @@ LEFT JOIN [transitDB].dbo.PlanOrderState b
   ON b.PlanType = a.PlanType
  AND b.ProjectCode = a.ProjectCode
  AND b.ProductCode = a.ProductCode
-${config.source === 'sewing' ? ' AND b.OrderCode = a.OrderCode AND b.Color = a.Color AND b.Size = a.Size' : ' AND (b.Size = a.PlanGroup OR b.Size = a.Size)'}
+${config.source === 'sew' ? ' AND b.OrderCode = a.OrderCode AND b.Color = a.Color AND b.Size = a.Size' : ' AND (b.Size = a.PlanGroup OR b.Size = a.Size)'}
 ${joinOut}
  AND a.OrgID = b.OrgID
 WHERE a.PlanType = ${config.planType}
@@ -329,7 +329,7 @@ WHERE a.PlanType = ${config.planType}
         args.push(orderCode);
     }
     loadSql += `
-GROUP BY Year,WeekNum,ProjectType,PlanGroup${config.source === 'sewing' ? '' : ',ISNULL(IsOut,0)'}
+GROUP BY Year,WeekNum,ProjectType,PlanGroup${config.source === 'sew' ? '' : ',ISNULL(IsOut,0)'}
 ORDER BY Year,WeekNum
 `;
     const loadResult = await sqlApi.query({SQL: loadSql, Args: args});
@@ -365,12 +365,12 @@ export type CapacityBuildOptions = {
     divideErrorSecond: boolean;
     sortWeeks: boolean;
     includeActualCapacity: boolean;
-    actualCapacityMode: 'weaving' | 'sewing';
+    actualCapacityMode: 'knit' | 'sew';
     actualCapacityRowName?: string;
 };
 
-function actualCapacityText(change: CapacityGroupChange, mode: 'weaving' | 'sewing'): string {
-    if (mode === 'sewing') {
+function actualCapacityText(change: CapacityGroupChange, mode: 'knit' | 'sew'): string {
+    if (mode === 'sew') {
         return `${change.Item}h * ${change.ItemCount}人[${change.Rate}组]`;
     }
     const rate = change.Rate * 100;
@@ -384,7 +384,7 @@ function actualCapacityText(change: CapacityGroupChange, mode: 'weaving' | 'sewi
  */
 function buildActualCapacityChanges(
     changes: CapacityGroupChange[],
-    mode: 'weaving' | 'sewing',
+    mode: 'knit' | 'sew',
 ): Map<number, {year: number; weekNum: number; values: Record<string, string>}> {
     const byWeek = new Map<number, {year: number; weekNum: number; values: Record<string, string>}>();
     changes.forEach((change) => {

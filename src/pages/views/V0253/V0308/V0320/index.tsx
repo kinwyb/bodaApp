@@ -23,7 +23,7 @@ const WeavingOutCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) 
 
     const adapter = useMemo<CapacityPageAdapter>(() => ({
         config: {
-            source: 'weaving',
+            source: 'knit',
             planType: 1,
             machineIsWW: 1,
             standardMode: 'json',
@@ -36,9 +36,9 @@ const WeavingOutCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) 
             divideErrorSecond: false,
             sortWeeks: false,
             includeActualCapacity: true,
-            actualCapacityMode: 'weaving',
+            actualCapacityMode: 'knit',
         },
-        columnOptions: {groupTitle: '机型', captionMode: 'weaving'},
+        columnOptions: {groupTitle: '机型', captionMode: 'knit'},
         showOrgSelect: false,
         workPlaceLabel: '产地',
         workPlaceOptions: () => [],

@@ -12,7 +12,7 @@ const ZERO_STYLE = {bgColor: '#e0e0e0'};
 
 export type CapacityColumnOptions = {
     groupTitle: string;
-    captionMode: 'weaving' | 'sewing';
+    captionMode: 'knit' | 'sew';
     /**
      * 开头生效的实际产能（group → `24h * 7台 * 85%`）。
      * 有值时机型列头直接显示它，替代机型表上的默认配置；开头也就不再单列「实际产能」行。
@@ -40,10 +40,10 @@ function formatRatio(value: unknown, hiddenInPastWeek: boolean): string {
 
 function machineCaption(
     machine: CapacityMachineGroup,
-    mode: 'weaving' | 'sewing',
+    mode: 'knit' | 'sew',
     actualText?: string,
 ): string {
-    const detail = actualText ?? (mode === 'sewing'
+    const detail = actualText ?? (mode === 'sew'
         ? `${machine.Item}h * ${machine.ItemCount}人[${machine.Rate}组]`
         : `${machine.Item}h * ${machine.ItemCount}台 * ${formatPercent(rateToPercent(machine.Rate), {digits: 0})}`);
     return `${machine.RawGroup} (${detail})`;
