@@ -322,6 +322,7 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
             type: 'session-bound',
             conversationId: request.conversationId,
             sessionId: data.sessionID,
+            reqID: data.reqID,
           });
         }
         if (envelope.replyTo) pending.delete(envelope.replyTo);

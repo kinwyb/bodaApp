@@ -264,8 +264,6 @@ export type SessionListItem = {
   preview?: string;
   /** 轮次数量 */
   turns?: number;
-  /** 末轮是否正常结束 */
-  completed?: boolean;
   createdAt?: number;
   lastUpdate?: number;
   /** 该对话的累计用量（只有 total 有值），刷新列表不用拉详情就能显示消耗 */

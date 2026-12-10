@@ -64,7 +64,7 @@ export type AgentChatAction =
    *
    * 只补字段、不动别的：草稿要凭它才能和会话列表里的条目对上。
    */
-  | { type: 'bind'; conversationKey: string; sessionId?: string; threadId?: string }
+  | { type: 'bind'; conversationKey: string; sessionId?: string; threadId?: string; reqID?: string }
   | {
       type: 'append';
       conversationKey: string;
@@ -72,7 +72,7 @@ export type AgentChatAction =
       autoLabel?: string;
     }
   | { type: 'setUIFollow'; conversationKey: string; enabled: boolean }
-  | { type: 'replyStart'; conversationKey: string; messageKey: string }
+  | { type: 'replyStart'; conversationKey: string; messageKey: string; reqID?: string }
   | {
       type: 'appendText';
       conversationKey: string;

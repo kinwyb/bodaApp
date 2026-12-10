@@ -403,6 +403,7 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
             type: 'replyStart',
             conversationKey: event.conversationId,
             messageKey: nextMessageKey('ai'),
+            reqID: event.reqID,
           });
           break;
         case 'user-message': {
@@ -575,6 +576,7 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
             type: 'bind',
             conversationKey: event.conversationId,
             sessionId: event.sessionId,
+            reqID: event.reqID,
           });
           break;
         case 'session-deleted':
@@ -848,32 +850,41 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
     if (!temporaryRef.current) requestSessions('replace');
 
     const { activeKey, conversations } = stateRef.current;
-    const conversation = conversations.find((item) => item.key === activeKey);
-    if (!conversation) return;
+    const active = conversations.find((item) => item.key === activeKey);
+    const canLoad = (conversation: AgentConversation) =>
+      mode === 'mock' || Boolean(conversation.sessionId || conversation.threadId);
 
-    // 真实连接的纯本地新草稿没有可拉取的历史；演示模式仍按本地 key 回放脚本。
-    if (mode === 'websocket' && !conversation.sessionId && !conversation.threadId) return;
-
-    if (!conversation.historyLoaded) {
+    const loadHistory = (conversation: AgentConversation) => {
+      if (!canLoad(conversation)) return;
+      if (!conversation.historyLoaded) {
+        transport.history({
+          conversationId: conversation.key,
+          sessionId: conversation.sessionId,
+          threadID: conversation.threadId,
+          mode: 'replace',
+        });
+        return;
+      }
+      // 增量补发用 turn 的创建时间（不是消息的 completedAt），否则短时间内的轮次会漏
+      const since =
+        conversation.lastTurnAt ?? conversation.messages[conversation.messages.length - 1]?.createdAt;
       transport.history({
-        conversationId: activeKey,
-        sessionId: conversation.sessionId,
-        threadID: conversation.threadId,
-        mode: 'replace',
-      });
-      return;
-    }
-    // 增量补发用 turn 的创建时间（不是消息的 completedAt），否则短时间内的轮次会漏
-    const since =
-      conversation.lastTurnAt ?? conversation.messages[conversation.messages.length - 1]?.createdAt;
-    if (since) {
-      transport.history({
-        conversationId: activeKey,
+        conversationId: conversation.key,
         sessionId: conversation.sessionId,
         threadID: conversation.threadId,
         since,
         mode: 'append',
       });
+    };
+
+    if (active) loadHistory(active);
+
+    // 重连后其他会话的订阅已经随旧连接销毁；正在生成的会话必须逐个补订阅，
+    // 否则切回来时只能看到断点前的内容。
+    for (const conversation of conversations) {
+      if (conversation.key === active?.key) continue;
+      if (!conversation.messages.some((message) => message.status === 'streaming')) continue;
+      loadHistory(conversation);
     }
   }, [connection, mode, requestSessions, temporary, userId]);
 

@@ -3,7 +3,13 @@
  */
 
 import type { AgentChatAction, AgentChatState } from './actions';
-import type { AgentConversation, AgentHistoryThread, AgentMedia, AgentTokenUsage } from '../types';
+import type {
+  AgentConversation,
+  AgentHistoryThread,
+  AgentMedia,
+  AgentMessage,
+  AgentTokenUsage,
+} from '../types';
 import { hasRenderableContent, timelineOf } from '../types';
 import { mediaKeyOf } from '../protocol';
 import { DEFAULT_LABEL, createConversation, nextMessageKey } from './actions';
@@ -144,14 +150,30 @@ export function chatReducer(state: AgentChatState, action: AgentChatAction): Age
       }));
 
     case 'bind': {
-      const { conversationKey, sessionId, threadId } = action;
+      const { conversationKey, sessionId, threadId, reqID } = action;
       return withConversation(state, conversationKey, (conversation) => {
         const nextSessionId = sessionId || conversation.sessionId;
         const nextThreadId = threadId || conversation.threadId;
-        if (nextSessionId === conversation.sessionId && nextThreadId === conversation.threadId) {
+        let messages = conversation.messages;
+        if (reqID) {
+          for (let index = messages.length - 1; index >= 0; index -= 1) {
+            const message = messages[index];
+            if (message.role !== 'assistant' || message.status !== 'streaming') continue;
+            if (!message.reqID) {
+              messages = [...messages];
+              messages[index] = { ...message, reqID };
+            }
+            break;
+          }
+        }
+        if (
+          nextSessionId === conversation.sessionId &&
+          nextThreadId === conversation.threadId &&
+          messages === conversation.messages
+        ) {
           return conversation;
         }
-        return { ...conversation, sessionId: nextSessionId, threadId: nextThreadId };
+        return { ...conversation, sessionId: nextSessionId, threadId: nextThreadId, messages };
       });
     }
 
@@ -262,10 +284,21 @@ export function chatReducer(state: AgentChatState, action: AgentChatAction): Age
 
     case 'replyStart':
       return withConversation(state, action.conversationKey, (conversation) => {
-        const hasStreaming = conversation.messages.some(
-          (message) => message.role === 'assistant' && message.status === 'streaming',
-        );
-        if (hasStreaming) return conversation;
+        let streamingIndex = -1;
+        for (let index = conversation.messages.length - 1; index >= 0; index -= 1) {
+          const message = conversation.messages[index];
+          if (message.role === 'assistant' && message.status === 'streaming') {
+            streamingIndex = index;
+            break;
+          }
+        }
+        if (streamingIndex >= 0) {
+          const streaming = conversation.messages[streamingIndex];
+          if (!action.reqID || streaming.reqID) return conversation;
+          const messages = [...conversation.messages];
+          messages[streamingIndex] = { ...streaming, reqID: action.reqID };
+          return { ...conversation, messages, updatedAt: Date.now() };
+        }
         // 极端情况：前端还没插入占位消息（例如重连后收到首帧），补一条
         return {
           ...conversation,
@@ -277,6 +310,7 @@ export function chatReducer(state: AgentChatState, action: AgentChatAction): Age
               content: { text: '', timeline: [] },
               createdAt: Date.now(),
               status: 'streaming',
+              reqID: action.reqID,
             },
           ],
           updatedAt: Date.now(),
@@ -464,13 +498,39 @@ export function chatReducer(state: AgentChatState, action: AgentChatAction): Age
         const newestTurnAt = turns.reduce((max, turn) => Math.max(max, turn.createdAt || 0), 0);
         const lastTurnAt = Math.max(conversation.lastTurnAt ?? 0, newestTurnAt) || undefined;
 
+        /*
+         * 历史是服务端权威：
+         * - 历史里仍是 running 的同一轮，本地 streaming 更新，整轮跳过；
+         * - 历史里已经结束的同一轮，本地 streaming 是过期状态，要丢弃并采用历史结果；
+         * - 历史没带回这一轮，说明还没落库，继续保留本地 streaming。
+         */
+        const localStreamingReqIDs = new Set(
+          conversation.messages
+            .filter((message) => message.status === 'streaming' && message.reqID)
+            .map((message) => message.reqID as string),
+        );
+        const historyByReq = new Map(turns.map((turn) => [turn.reqID, turn]));
+        const finishedLocalReqIDs = new Set(
+          [...localStreamingReqIDs].filter((reqID) => {
+            const turn = historyByReq.get(reqID);
+            return turn !== undefined && turn.status !== 'running';
+          }),
+        );
+
         // 帧与轮次靠 reqID 关联：同轮的帧共享同一个 reqID
         const framesByReq = groupFramesByReq(frames);
-        const incoming = turns.flatMap((turn) => historyMessagesOf(turn, framesByReq.get(turn.reqID)));
+        const incoming = turns
+          .filter((turn) => !(turn.status === 'running' && localStreamingReqIDs.has(turn.reqID)))
+          .flatMap((turn) => historyMessagesOf(turn, framesByReq.get(turn.reqID)));
+        const isFinishedLocalStreaming = (message: AgentMessage) =>
+          message.status === 'streaming' &&
+          Boolean(message.reqID) &&
+          finishedLocalReqIDs.has(message.reqID as string);
         if (mode === 'prepend') {
+          const existing = conversation.messages.filter((message) => !isFinishedLocalStreaming(message));
           return {
             ...conversation,
-            messages: [...incoming, ...conversation.messages],
+            messages: [...incoming, ...existing],
             usage,
             historyLoaded: true,
             historyLoading: false,
@@ -482,11 +542,12 @@ export function chatReducer(state: AgentChatState, action: AgentChatAction): Age
         }
         if (mode === 'append') {
           // 增量补发：可能带回已有的轮次，按 key 去重后再接在后面
-          const known = new Set(conversation.messages.map((message) => message.key));
+          const existing = conversation.messages.filter((message) => !isFinishedLocalStreaming(message));
+          const known = new Set(existing.map((message) => message.key));
           return {
             ...conversation,
             messages: [
-              ...conversation.messages,
+              ...existing,
               ...incoming.filter((message) => !known.has(message.key)),
             ],
             usage,
@@ -497,7 +558,9 @@ export function chatReducer(state: AgentChatState, action: AgentChatAction): Age
           };
         }
         // 首次打开：用服务端历史整体替换，但保留正在生成的那条（不能被历史抹掉）
-        const streaming = conversation.messages.filter((message) => message.status === 'streaming');
+        const streaming = conversation.messages.filter(
+          (message) => message.status === 'streaming' && !isFinishedLocalStreaming(message),
+        );
         return {
           ...conversation,
           messages: [...incoming, ...streaming],
@@ -559,7 +622,13 @@ export function chatReducer(state: AgentChatState, action: AgentChatAction): Age
         ...conversation,
         messages: conversation.messages.map((message) =>
           message.key === action.messageKey
-            ? { ...message, status: 'streaming', content: { text: '' } }
+            ? {
+                ...message,
+                status: 'streaming',
+                content: { text: '' },
+                reqID: undefined,
+                turnId: undefined,
+              }
             : message,
         ),
         updatedAt: Date.now(),

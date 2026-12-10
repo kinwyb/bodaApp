@@ -27,7 +27,6 @@ export function parseSessionList(data: unknown): AgentSessionPage {
       title: item.title ?? '',
       preview: item.preview ?? '',
       turns: item.turns ?? 0,
-      completed: item.completed !== false,
       createdAt: item.createdAt ?? 0,
       updatedAt: item.lastUpdate ?? 0,
       // 列表只给累计（total），没有 last 与上下文窗口

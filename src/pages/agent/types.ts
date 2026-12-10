@@ -246,6 +246,8 @@ export type AgentMessage = {
   source?: AgentTaskSource;
   /** 历史消息对应后端的轮次 id，用于 turn.replay 补全过程 */
   turnId?: string;
+  /** 同一轮请求的稳定标识：历史与实时帧靠它对齐，避免恢复时重复插入 */
+  reqID?: string;
   /** 该轮的过程被服务端截断（可用 replay 拉完整版） */
   truncated?: boolean;
 };
@@ -268,8 +270,6 @@ export type AgentSessionSummary = {
   preview: string;
   /** 轮次数量 */
   turns: number;
-  /** 末轮是否正常结束：false 表示被中断或仍在生成 */
-  completed: boolean;
   createdAt: number;
   updatedAt: number;
   /** 该对话的累计 token 用量（列表接口直接给，列表页可展示消耗） */
@@ -429,6 +429,9 @@ export const EMPTY_TOKEN_DETAIL: AgentTokenDetail = {
 /* 历史消息（protocol.HistoryTurn / HistoryThread）                     */
 /* ------------------------------------------------------------------ */
 
+/** 一轮对话的执行状态，与 AgentMessageStatus 分开：前者是轮次，后者是消息。 */
+export type AgentTurnStatus = 'running' | 'completed' | 'interrupted' | 'failed';
+
 /** 一轮问答 */
 export type AgentHistoryTurn = {
   seq: number;
@@ -438,7 +441,8 @@ export type AgentHistoryTurn = {
   agent?: string;
   question?: string;
   answer?: string;
-  completed: boolean;
+  /** running 时前端要保留 streaming 助手消息，后续帧继续落到它上面。 */
+  status: AgentTurnStatus;
   /** 毫秒时间戳 */
   createdAt: number;
   completedAt?: number;

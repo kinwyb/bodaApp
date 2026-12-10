@@ -26,6 +26,7 @@ import type {
   AgentHistoryTurn,
   AgentMedia,
   AgentMessage,
+  AgentMessageStatus,
   AgentSource,
   AgentTimelineItem,
 } from '../types';
@@ -247,6 +248,21 @@ export function isTruncatedContent(content: AgentAssistantContent): boolean {
  * 判据用 hasRenderableContent 而不是「有正文或有工具」：被中断的那轮可能只有思考，
  * 只看正文会让这条助手消息整个消失（实时能看到、刷新后就没了）。
  */
+function messageStatusOf(turn: AgentHistoryTurn): AgentMessageStatus {
+  switch (turn.status) {
+    case 'running':
+      return 'streaming';
+    case 'completed':
+      return 'done';
+    case 'interrupted':
+      return 'aborted';
+    case 'failed':
+      return 'error';
+    default:
+      return 'aborted';
+  }
+}
+
 export function historyMessagesOf(
   turn: AgentHistoryTurn,
   frames?: AgentEnvelope[],
@@ -265,6 +281,7 @@ export function historyMessagesOf(
       source: turn.source,
       createdAt: turn.createdAt,
       status: 'done',
+      reqID: turn.reqID,
       attachments,
     });
   }
@@ -294,16 +311,18 @@ export function historyMessagesOf(
     }
   }
 
-  if (content) {
+  const status = messageStatusOf(turn);
+  // 运行中的轮次即使还没有正文，也要留一条 streaming 消息接后续增量。
+  if (content || status === 'streaming') {
     messages.push({
       key: `h-${turn.seq}-a`,
       role: 'assistant',
-      content,
+      content: content ?? { text: '' },
       createdAt: turn.completedAt ?? turn.createdAt,
-      // completed=false 说明这一轮被中断过
-      status: turn.completed ? 'done' : 'aborted',
+      status,
       turnId: turn.turnID,
-      truncated: isTruncatedContent(content),
+      reqID: turn.reqID,
+      truncated: content ? isTruncatedContent(content) : undefined,
     });
   }
 

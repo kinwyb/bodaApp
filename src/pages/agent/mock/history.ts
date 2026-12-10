@@ -42,7 +42,7 @@ export function buildMockHistory(conversationId: string): AgentHistoryThread[] {
 | WO-20261027-009 | 法兰盘 | 密封圈 φ45 | 80 件 |
 
 其余 10 个工单物料齐套，可以正常开工。`,
-      completed: true,
+      status: 'completed',
       createdAt: now - 1000 * 60 * 60 * 30,
       completedAt: now - 1000 * 60 * 60 * 30 + 12_000,
       // 轮次级只给「本轮」与上下文窗口（与真实接口一致，累计看线程级）
@@ -61,7 +61,7 @@ export function buildMockHistory(conversationId: string): AgentHistoryThread[] {
 2. **密封圈 φ45**：无同规格替代，建议走急件采购，或在系统内改为外协加工。
 
 > 替代料需要工艺工程师在「基础资料 → 替代料关系」里维护后才能直接下单。`,
-      completed: true,
+      status: 'completed',
       createdAt: now - 1000 * 60 * 60 * 29,
       completedAt: now - 1000 * 60 * 60 * 29 + 9_000,
       usage: { total: EMPTY, last: detail(5_210, 520, 180), contextWindow: 200_000 },

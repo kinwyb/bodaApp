@@ -19,10 +19,10 @@ export const mapMessageEvent: AgentEventHandler = (name, data, conversationId, e
     case AGENT_EVENT.messageStart:
       return data.content
         ? [
-            { type: 'reply-start', conversationId },
+            { type: 'reply-start', conversationId, reqID: envelope.reqID },
             { type: 'text', conversationId, text: data.content, replace: true, eventId },
           ]
-        : [{ type: 'reply-start', conversationId }];
+        : [{ type: 'reply-start', conversationId, reqID: envelope.reqID }];
 
     case AGENT_EVENT.messageDelta:
       return data.content

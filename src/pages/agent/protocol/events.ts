@@ -24,8 +24,8 @@ export type AgentMapContext = {
 export type AgentMediaOrigin = 'live' | 'history';
 
 export type AgentStreamEvent =
-  /** 一条回答开始（message_start） */
-  | { type: 'reply-start'; conversationId: string }
+  /** 一条回答开始（message_start）；reqID 用于和历史轮次对齐。 */
+  | { type: 'reply-start'; conversationId: string; reqID?: string }
   /**
    * 正文增量；replace=true 表示 data.delta=false，是全量内容。
    * eventId 是上游实体（codex item）标识：换 id 说明是同一轮里的另一段正文。
@@ -119,7 +119,7 @@ export type AgentStreamEvent =
    * 状态层据此把本地草稿和「会话列表」里的同一条对上：
    * 草稿没有 threadID，靠 sessionID 才能认领自己在列表里的那一项，避免刷新列表后重复出现。
    */
-  | { type: 'session-bound'; conversationId: string; sessionId: string }
+  | { type: 'session-bound'; conversationId: string; sessionId: string; reqID?: string }
   /** 服务端确认对话已软删除 */
   | { type: 'session-deleted'; conversationId: string; threadId: string }
   /** 删除失败，保持列表项不变并把原因交给全局错误提示 */
