@@ -47,8 +47,7 @@ const t = createPageTranslator("V0120_V0121");
 
 
 type SearchValues = {
-    startDate: Dayjs;
-    endDate: Dayjs;
+    dateRange: [Dayjs, Dayjs];
     orderCode?: string;
     machineCode?: string;
 };
@@ -60,8 +59,7 @@ const OrderInfoPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const [query, setQuery] = useState<OrderInfoQuery>(createDefaultQuery);
     const initialQueryRef = useRef(query);
     const [initialSearchValues] = useState(() => ({
-        startDate: toDayjs(query.startDate),
-        endDate: toDayjs(query.endDate),
+        dateRange: [toDayjs(query.startDate)!, toDayjs(query.endDate)!] as [Dayjs, Dayjs],
         orderCode: query.orderCode,
         machineCode: query.machineCode,
     }));
@@ -194,8 +192,7 @@ const OrderInfoPage: React.FC<ViewPageProps> = ({view, trail}) => {
         }
         setQuery(normalized);
         form.setFieldsValue({
-            startDate: toDayjs(normalized.startDate),
-            endDate: toDayjs(normalized.endDate),
+            dateRange: [toDayjs(normalized.startDate)!, toDayjs(normalized.endDate)!],
             orderCode: normalized.orderCode,
             machineCode: normalized.machineCode,
         });
@@ -400,35 +397,17 @@ const OrderInfoPage: React.FC<ViewPageProps> = ({view, trail}) => {
                 style={{marginTop: 12}}
                 initialValues={initialSearchValues}
                 onFinish={(values) => {
+                    const [start, end] = values.dateRange;
                     void applyQuery({
-                        startDate: formatDate(values.startDate),
-                        endDate: formatDate(values.endDate),
+                        startDate: formatDate(start),
+                        endDate: formatDate(end),
                         orderCode: values.orderCode ?? '',
                         machineCode: values.machineCode ?? '',
                     });
                 }}
             >
-                <Form.Item name="startDate" label={t("开始日期")} rules={[{required: true, message: t("请选择开始日期")}]}>
-                    <DatePicker allowClear={false} style={{width: 140}}/>
-                </Form.Item>
-                <Form.Item
-                    name="endDate"
-                    label={t("结束日期")}
-                    dependencies={['startDate']}
-                    rules={[
-                        {required: true, message: t("请选择结束日期")},
-                        ({getFieldValue}) => ({
-                            validator(_, value: Dayjs | undefined) {
-                                const start = getFieldValue('startDate') as Dayjs | undefined;
-                                if (!value || !start || !value.isBefore(start, 'day')) {
-                                    return Promise.resolve();
-                                }
-                                return Promise.reject(new Error('结束日期不能早于开始日期'));
-                            },
-                        }),
-                    ]}
-                >
-                    <DatePicker allowClear={false} style={{width: 140}}/>
+                <Form.Item name="dateRange" label={t("日期")} rules={[{required: true}]}>
+                    <DatePicker.RangePicker allowClear={false}/>
                 </Form.Item>
                 <Form.Item name="orderCode" label={t("订单号")}>
                     <OrderCodeSelect style={{width: 130}}/>

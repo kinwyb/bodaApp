@@ -21,6 +21,4 @@ export default {
   "记录时间": "Recording time",
   "请先选中一条可删除的数据": "Select a deletable record first.",
   "请先选中一条数据": "Select a record first.",
-  "请选择开始日期": "Select a start date.",
-  "请选择结束日期": "Select an end date.",
 } satisfies LocaleMessages;

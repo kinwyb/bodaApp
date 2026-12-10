@@ -32,8 +32,7 @@ registerAntdNumberEditor('production-monitor-pieces', {min: 0, precision: 0}, {
 const PIECES_EDITABLE_FIELDS = {Pieces: 'production-monitor-pieces'};
 
 type SearchValues = {
-    startDate: Dayjs;
-    endDate: Dayjs;
+    dateRange: [Dayjs, Dayjs];
     orderCode?: string;
     machineCode?: string;
     roomCode?: string;
@@ -104,8 +103,7 @@ const ProductionMonitorPage: React.FC<ViewPageProps> = ({view, trail}) => {
         new Promise((resolve) => {
             pendingQueryRef.current = resolve;
             form.setFieldsValue({
-                startDate: toDayjs(next.startDate),
-                endDate: toDayjs(next.endDate),
+                dateRange: [toDayjs(next.startDate)!, toDayjs(next.endDate)!],
                 orderCode: next.orderCode,
                 machineCode: next.machineCode,
                 roomCode: next.roomCode,
@@ -186,8 +184,9 @@ const ProductionMonitorPage: React.FC<ViewPageProps> = ({view, trail}) => {
                 form={form}
                 layout="inline"
                 style={{marginTop: 12}}
-                initialValues={{startDate: initialStart, endDate: initialEnd}}
+                initialValues={{dateRange: [initialStart, initialEnd]}}
                 onFinish={(values) => {
+                    const [start, end] = values.dateRange;
                     const dispatchText = values.dispatchNo?.trim() ?? '';
                     setFilters((previous) => {
                         const next = {...previous};
@@ -196,19 +195,16 @@ const ProductionMonitorPage: React.FC<ViewPageProps> = ({view, trail}) => {
                         return next;
                     });
                     setQuery({
-                        startDate: formatDate(values.startDate),
-                        endDate: formatDate(values.endDate),
+                        startDate: formatDate(start),
+                        endDate: formatDate(end),
                         orderCode: values.orderCode?.trim() ?? '',
                         machineCode: values.machineCode?.trim() ?? '',
                         roomCode: values.roomCode?.trim() ?? '',
                     });
                 }}
             >
-                <Form.Item name="startDate" label={t("开始日期")} rules={[{required: true}]}>
-                    <DatePicker allowClear={false} style={{width: 130}}/>
-                </Form.Item>
-                <Form.Item name="endDate" label={t("结束日期")} rules={[{required: true}]}>
-                    <DatePicker allowClear={false} style={{width: 130}}/>
+                <Form.Item name="dateRange" label={t("日期")} rules={[{required: true}]}>
+                    <DatePicker.RangePicker allowClear={false}/>
                 </Form.Item>
                 <Form.Item name="orderCode" label={t("订单号")}>
                     <OrderCodeSelect style={{width: 130}}/>

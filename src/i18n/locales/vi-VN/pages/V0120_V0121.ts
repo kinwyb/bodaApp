@@ -21,6 +21,4 @@ export default {
   "记录时间": "Ghi lại thời gian",
   "请先选中一条可删除的数据": "Trước tiên hãy chọn một bản ghi có thể xóa.",
   "请先选中一条数据": "Trước tiên hãy chọn một bản ghi.",
-  "请选择开始日期": "Chọn ngày bắt đầu.",
-  "请选择结束日期": "Chọn ngày kết thúc.",
 } satisfies LocaleMessages;
