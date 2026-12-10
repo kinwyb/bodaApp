@@ -14,6 +14,11 @@ export type CapacityColumnOptions = {
     groupTitle: string;
     captionMode: 'weaving' | 'sewing';
     hasActualCapacity: boolean;
+    /**
+     * 开头生效的实际产能（group → `24h * 7台 * 85%`）。
+     * 有值时机型列头直接显示它，替代机型表上的默认配置；开头也就不再单列「实际产能」行。
+     */
+    actualCapacityHeaders?: Record<string, string>;
 };
 
 function isPastWeek(record: Record<string, unknown>): boolean {
@@ -34,11 +39,15 @@ function formatRatio(value: unknown, hiddenInPastWeek: boolean): string {
     return formatPercent(rateToPercent(number), {digits: 1});
 }
 
-function machineCaption(machine: CapacityMachineGroup, mode: 'weaving' | 'sewing'): string {
-    if (mode === 'sewing') {
-        return `${machine.RawGroup} (${machine.Item}h * ${machine.ItemCount}人[${machine.Rate}组])`;
-    }
-    return `${machine.RawGroup} (${machine.Item}h * ${machine.ItemCount}台 * ${formatPercent(rateToPercent(machine.Rate), {digits: 0})})`;
+function machineCaption(
+    machine: CapacityMachineGroup,
+    mode: 'weaving' | 'sewing',
+    actualText?: string,
+): string {
+    const detail = actualText ?? (mode === 'sewing'
+        ? `${machine.Item}h * ${machine.ItemCount}人[${machine.Rate}组]`
+        : `${machine.Item}h * ${machine.ItemCount}台 * ${formatPercent(rateToPercent(machine.Rate), {digits: 0})}`);
+    return `${machine.RawGroup} (${detail})`;
 }
 
 function actualCapacityValue(record: Record<string, unknown>, field: string): string | undefined {
@@ -121,7 +130,7 @@ export function buildCapacityColumns(
     ];
 
     const machineGroups: AppColumnDef[] = machines.map((machine) => ({
-        title: machineCaption(machine, options.captionMode),
+        title: machineCaption(machine, options.captionMode, options.actualCapacityHeaders?.[machine.Group]),
         titleIsLocalized: true,
         headerAlign: 'center',
         children: [

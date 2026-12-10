@@ -251,8 +251,11 @@ export function useCapacityPage(
     );
 
     const columns = useMemo(
-        () => buildCapacityColumns(data.machines, showRate, t, adapter.columnOptions),
-        [adapter.columnOptions, data.machines, showRate, t],
+        () => buildCapacityColumns(data.machines, showRate, t, {
+            ...adapter.columnOptions,
+            actualCapacityHeaders: result.actualCapacityHeaders,
+        }),
+        [adapter.columnOptions, data.machines, result.actualCapacityHeaders, showRate, t],
     );
 
     const cellStyle = useCallback(

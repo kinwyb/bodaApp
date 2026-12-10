@@ -94,6 +94,11 @@ export type CapacityResult = {
     rows: CapacityRow[];
     /** `${WeekName}_${ProjectType}_${group}`；织造页用来标黄外发 */
     outsourceKeys: Set<string>;
+    /**
+     * 开头生效的实际产能（group → `24h * 7台 * 85%` 这类文案），直接显示在机型列头上。
+     * 开头不再单独占「实际产能」行，只有中途产能变了才插行。
+     */
+    actualCapacityHeaders: Record<string, string>;
 };
 
 const WORK_SECONDS_PER_HOUR = 3600;
@@ -388,48 +393,25 @@ function actualCapacityText(change: CapacityGroupChange, mode: 'weaving' | 'sewi
     return `${change.Item}h * ${change.ItemCount}台 * ${rateText}%`;
 }
 
-function buildActualCapacityMap(
+/**
+ * 产能调整按生效周归集：同一周里多个机型的变化合并成一条，
+ * key 用 `年 * 100 + 周`，便于和负荷行按周对齐。
+ */
+function buildActualCapacityChanges(
     changes: CapacityGroupChange[],
     mode: 'weaving' | 'sewing',
-): {
-    map: Map<string, {year: number; weekNum: number; values: Record<string, string>}>;
-    weekList: number[];
-} {
-    const map = new Map<string, {year: number; weekNum: number; values: Record<string, string>}>();
-    const weekList: number[] = [];
+): Map<number, {year: number; weekNum: number; values: Record<string, string>}> {
+    const byWeek = new Map<number, {year: number; weekNum: number; values: Record<string, string>}>();
     changes.forEach((change) => {
-        const weekName = weekNameOf(change.WeekYear, change.WeekNum);
-        let item = map.get(weekName);
+        const key = change.WeekYear * 100 + change.WeekNum;
+        let item = byWeek.get(key);
         if (!item) {
             item = {year: change.WeekYear, weekNum: change.WeekNum, values: {}};
-            map.set(weekName, item);
-            weekList.push(change.WeekYear * 100 + change.WeekNum);
+            byWeek.set(key, item);
         }
         item.values[normalizeCapacityGroup(change.ParentGroup)] = actualCapacityText(change, mode);
     });
-    weekList.sort((a, b) => a - b);
-    return {map, weekList};
-}
-
-function actualCapacityForWeek(
-    plan: CapacityRawLoad,
-    map: Map<string, {year: number; weekNum: number; values: Record<string, string>}>,
-    weekList: number[],
-): {year: number; weekNum: number; values: Record<string, string>} | null {
-    const weekVal = plan.Year * 100 + plan.WeekNum;
-    let lastVal = 0;
-    for (const value of weekList) {
-        if (value > weekVal) break;
-        lastVal = value;
-    }
-    if (lastVal <= 0) return null;
-    const weekName = weekNameOf(Math.floor(lastVal / 100), lastVal % 100);
-    const change = map.get(weekName);
-    if (!change) return null;
-    for (let index = weekList.length - 1; index >= 0; index -= 1) {
-        if (weekList[index] <= lastVal) weekList.splice(index, 1);
-    }
-    return change;
+    return byWeek;
 }
 
 export function buildCapacityResult(
@@ -446,8 +428,8 @@ export function buildCapacityResult(
     const totalSecondDic = new Map<string, number>();
     const weekList: string[] = [];
     const machineByGroup = new Map(machines.map((machine) => [machine.Group, machine]));
-    const actual = options.includeActualCapacity
-        ? buildActualCapacityMap(changes, options.actualCapacityMode)
+    const actualChanges = options.includeActualCapacity
+        ? buildActualCapacityChanges(changes, options.actualCapacityMode)
         : null;
 
     loads.forEach((source) => {
@@ -497,6 +479,31 @@ export function buildCapacityResult(
     const rows: CapacityRow[] = [];
     const lastValue = new Map<string, number>();
 
+    // 1. 基础产能（machines）拿来渲染机型列头；2. 产能变化按生效周排序；
+    // 3. 生产数据的最小周决定分界：<= 它的最后一次变化直接盖到基础产能（列头），之后的才插「实际产能」行。
+    const actualWeeks = actualChanges ? [...actualChanges.keys()].sort((a, b) => a - b) : [];
+    const firstPlanWeek = weekList.reduce((min, weekName) => {
+        const plan = planDic.get(weekName);
+        return plan ? Math.min(min, plan.Year * 100 + plan.WeekNum) : min;
+    }, Number.MAX_SAFE_INTEGER);
+    /** 开头生效的产能（group → 文案）：用于机型列头 */
+    const actualCapacityHeaders: Record<string, string> = {};
+    const midWeeks: number[] = [];
+    actualWeeks.forEach((weekValue) => {
+        const change = actualChanges?.get(weekValue);
+        if (!change) return;
+        if (weekValue <= firstPlanWeek) {
+            Object.assign(actualCapacityHeaders, change.values);
+            return;
+        }
+        midWeeks.push(weekValue);
+    });
+
+    let midIndex = 0;
+    /** 已经生效、还没落成行的产能调整（生效周没有负荷行时会攒到下一个周行前） */
+    let pendingValues: Record<string, string> = {};
+    let pendingWeek: {year: number; weekNum: number} | null = null;
+
     weekList.forEach((weekName) => {
         const plan = planDic.get(weekName);
         const values = keyValues.get(weekName);
@@ -504,27 +511,35 @@ export function buildCapacityResult(
         const range = weekRange(plan.WorkDate);
         if (!range) return;
 
-        const change = actual
-            ? actualCapacityForWeek(plan, actual.map, actual.weekList)
-            : null;
-        if (change) {
+        const weekValue = plan.Year * 100 + plan.WeekNum;
+        while (midIndex < midWeeks.length && midWeeks[midIndex] <= weekValue) {
+            const change = actualChanges?.get(midWeeks[midIndex]);
+            midIndex += 1;
+            if (!change) continue;
+            pendingValues = {...pendingValues, ...change.values};
+            pendingWeek = {year: change.year, weekNum: change.weekNum};
+        }
+
+        if (pendingWeek && Object.keys(pendingValues).length > 0) {
             const actualRow: CapacityRow = {
-                _rowKey: `actual-${change.year}-${String(change.weekNum).padStart(2, '0')}`,
+                _rowKey: `actual-${plan.Year}-${String(plan.WeekNum).padStart(2, '0')}`,
                 WeekName: options.actualCapacityRowName ?? '实际产能',
                 WeekStartDate: '',
                 WeekEndDate: '',
-                Year: change.year,
-                WeekNum: change.weekNum,
+                Year: pendingWeek.year,
+                WeekNum: pendingWeek.weekNum,
                 IsActualCapacity: true,
-                ActualCapacity: change.values,
+                ActualCapacity: pendingValues,
             };
             // 合并单元格取的是原始单元格值，必须把实际产能文本落到对应的 Z/Y/A/R/L 字段上
-            Object.entries(change.values).forEach(([group, text]) => {
+            Object.entries(pendingValues).forEach(([group, text]) => {
                 ['Z', 'Y', 'A', 'R', 'L'].forEach((suffix) => {
                     actualRow[`${group}${suffix}`] = text;
                 });
             });
             rows.push(actualRow);
+            pendingValues = {};
+            pendingWeek = null;
         }
 
         const row: CapacityRow = {
@@ -589,5 +604,5 @@ export function buildCapacityResult(
         rows.push(row);
     });
 
-    return {rows, outsourceKeys};
+    return {rows, outsourceKeys, actualCapacityHeaders};
 }

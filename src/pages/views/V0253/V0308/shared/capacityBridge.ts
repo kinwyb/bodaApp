@@ -32,7 +32,7 @@ export function createCapacityBridge(read: () => CapacityBridgeContext): UIBridg
         readTable: () => read().readTable(),
         keyFields: ['WeekName', 'WeekStartDate', 'WeekEndDate', 'ErrY', 'ErrZ'],
         columnHints: {
-            WeekName: '周；缝制页还会出现「实际产能」行',
+            WeekName: '周；产能中途变化时会在周行前插一行「实际产能」',
             WeekStartDate: '周一',
             WeekEndDate: '周日',
             ErrY: '预排异常负荷（累计工时）',
