@@ -22,8 +22,9 @@ const BASE_ORDER_COLUMNS: AppColumnDef[] = [
     {field: 'ProductName', title: '物料名称', width: 160, filterType: 'text'},
     {field: 'OrderDate', title: '订单日期', width: 112, dataType: 'date', filterType: 'date', style: CENTER},
     {field: 'DeliveryDate', title: '走货期', width: 112, dataType: 'date', filterType: 'date', style: CENTER},
-    {field: 'StartDate', title: '开始日期', width: 112, dataType: 'date', filterType: 'date', style: CENTER},
-    {field: 'EndDate', title: '结束日期', width: 112, dataType: 'date', filterType: 'date', style: CENTER},
+    // 开始 / 结束是一个区间：面板里合成一条「起止日期」，判的是与所选区间相交
+    {field: 'StartDate', title: '开始日期', width: 112, dataType: 'date', filterType: 'date', filterRangeEnd: 'EndDate', filterTitle: '起止日期', style: CENTER},
+    {field: 'EndDate', title: '结束日期', width: 112, dataType: 'date', style: CENTER},
     {field: 'Color', title: '颜色', width: 86, filterType: 'text'},
     {field: 'Size', title: '尺码', width: 76, filterType: 'text', style: CENTER},
 ];

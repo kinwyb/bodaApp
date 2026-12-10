@@ -111,7 +111,10 @@ export function buildCapacityColumns(
             titleIsLocalized: true,
             width: DATE_WIDTH,
             dataType: 'date',
+            // 开始 / 结束是一个区间：面板里合成一条「起止日期」，判的是与所选区间相交
             filterType: 'date',
+            filterRangeEnd: 'WeekEndDate',
+            filterTitle: '起止日期',
             sortable: true,
             headerAlign: 'center',
         },
@@ -121,7 +124,6 @@ export function buildCapacityColumns(
             titleIsLocalized: true,
             width: DATE_WIDTH,
             dataType: 'date',
-            filterType: 'date',
             sortable: true,
             headerAlign: 'center',
         },

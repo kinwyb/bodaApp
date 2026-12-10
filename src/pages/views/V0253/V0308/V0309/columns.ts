@@ -12,8 +12,9 @@ const BASE_ORDER_COLUMNS: AppColumnDef[] = [
     {field: 'ProductName', title: '物料名称', width: 160, filterType: 'text'},
     {field: 'OrderDate', title: '订单日期', width: 112, dataType: 'date', filterType: 'date', style: CENTER},
     {field: 'DeliveryDate', title: '走货期', width: 112, dataType: 'date', filterType: 'date', style: CENTER},
-    {field: 'StartDate', title: '开始日期', width: 112, dataType: 'date', filterType: 'date', style: CENTER},
-    {field: 'EndDate', title: '结束日期', width: 112, dataType: 'date', filterType: 'date', style: CENTER},
+    // 开始 / 结束是一个区间：面板里合成一条「起止日期」，判的是与所选区间相交
+    {field: 'StartDate', title: '开始日期', width: 112, dataType: 'date', filterType: 'date', filterRangeEnd: 'EndDate', filterTitle: '起止日期', style: CENTER},
+    {field: 'EndDate', title: '结束日期', width: 112, dataType: 'date', style: CENTER},
     {field: 'Color', title: '颜色', width: 86, filterType: 'text'},
     {field: 'Size', title: '尺码', width: 76, filterType: 'text', style: CENTER},
 ];
@@ -97,8 +98,9 @@ export const PLAN_LOAD_LIST_COLUMNS: AppColumnDef[] = [
     {field: 'Size', title: '尺码', width: 76, filterType: 'text', style: CENTER},
     {field: 'OrderDate', title: '下单期', width: 112, dataType: 'date', filterType: 'date', style: CENTER},
     {field: 'DeliveryDate', title: '走货期', width: 112, dataType: 'date', filterType: 'date', style: CENTER},
-    {field: 'StartDate', title: '开始日期', width: 112, dataType: 'date', filterType: 'date', style: CENTER},
-    {field: 'EndDate', title: '结束日期', width: 112, dataType: 'date', filterType: 'date', style: CENTER},
+    // 开始 / 结束是一个区间：面板里合成一条「起止日期」，判的是与所选区间相交
+    {field: 'StartDate', title: '开始日期', width: 112, dataType: 'date', filterType: 'date', filterRangeEnd: 'EndDate', filterTitle: '起止日期', style: CENTER},
+    {field: 'EndDate', title: '结束日期', width: 112, dataType: 'date', style: CENTER},
     {field: 'PlanQty', title: '计划数量', width: 96, dataType: 'int', filterType: 'number', aggregate: 'sum'},
     {field: 'OutQty', title: '委外数量', width: 96, dataType: 'int', filterType: 'number', aggregate: 'sum'},
     {field: 'WorkQty', title: '生产数量', width: 96, dataType: 'int', filterType: 'number', aggregate: 'sum'},
@@ -142,8 +144,9 @@ export const KNIT_ORDER_DELIVERY_COLUMNS: AppColumnDef[] = [
     {field: 'CompleteQty', title: '完成数量', width: 96, dataType: 'int', filterType: 'number', aggregate: 'sum'},
     {field: 'OrderDate', title: '订单日期', width: 112, dataType: 'date', filterType: 'date', style: CENTER},
     {field: 'DeliveryDate', title: '交货期', width: 112, dataType: 'date', filterType: 'date', style: CENTER},
-    {field: 'StartDate', title: '开始日期', width: 112, dataType: 'date', filterType: 'date', style: CENTER},
-    {field: 'EndDate', title: '结束日期', width: 112, dataType: 'date', filterType: 'date', style: CENTER},
+    // 开始 / 结束是一个区间：面板里合成一条「起止日期」，判的是与所选区间相交
+    {field: 'StartDate', title: '开始日期', width: 112, dataType: 'date', filterType: 'date', filterRangeEnd: 'EndDate', filterTitle: '起止日期', style: CENTER},
+    {field: 'EndDate', title: '结束日期', width: 112, dataType: 'date', style: CENTER},
     {field: 'Gs', title: '工时', width: 86, dataType: 'double', precision: 2, filterType: 'number'},
     {field: 'Weight', title: '克重', width: 86, dataType: 'double', precision: 2, filterType: 'number'},
     {field: 'PlanGroup', title: '计划分组', width: 100, filterType: 'text'},

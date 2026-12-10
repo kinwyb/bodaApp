@@ -187,7 +187,10 @@ export function buildPeriodColumns(
             minWidth: 90,
             dataType: 'date',
             sortable: true,
-            filterType: 'date'
+            // 开始 / 结束是一个区间：面板里合成一条「起止日期」，判的是与所选区间相交
+            filterType: 'date',
+            filterRangeEnd: 'WeekEndDate',
+            filterTitle: '起止日期'
         },
         {
             field: 'WeekEndDate',
@@ -195,8 +198,7 @@ export function buildPeriodColumns(
             width: 100,
             minWidth: 90,
             dataType: 'date',
-            sortable: true,
-            filterType: 'date'
+            sortable: true
         },
     ];
     return grouped ? [{title: '日期', children: leaves}] : leaves;

@@ -26,8 +26,9 @@ export type ZZMonthDetailRow = {
 };
 
 export const ZZ_MONTH_DETAIL_COLUMNS: AppColumnDef[] = [
-    {field: 'WorkStartDate', title: '开始日期', width: 110, dataType: 'date', filterType: 'date'},
-    {field: 'WorkEndDate', title: '结束日期', width: 110, dataType: 'date', filterType: 'date'},
+    // 开始 / 结束是一个区间：面板里合成一条「起止日期」，判的是与所选区间相交
+    {field: 'WorkStartDate', title: '开始日期', width: 110, dataType: 'date', filterType: 'date', filterRangeEnd: 'WorkEndDate', filterTitle: '起止日期'},
+    {field: 'WorkEndDate', title: '结束日期', width: 110, dataType: 'date'},
     {field: 'MC_SIZE', title: '机型', width: 90, filterType: 'text'},
     {field: 'MachineCount', title: '机器数量', width: 100, dataType: 'int', aggregate: 'sum', filterType: 'number'},
     {field: 'MachineHours', title: '机台工时', width: 100, dataType: 'double', aggregate: 'sum', filterType: 'number', fieldFormat: trimmedDoubleFormat('MachineHours')},
