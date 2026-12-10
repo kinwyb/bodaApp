@@ -3,7 +3,7 @@ import {
     PlanLoadGroupChangeSchema,
     PlanLoadStandardCapacitySchema,
 } from '@/api/schemas/plan/planLoad';
-import {isBlank, now, toDayjs, toNumberOrZero, toStringOrEmpty} from '@/utils';
+import {formatPercent, isBlank, now, rateToPercent, toDayjs, toNumberOrZero, toStringOrEmpty} from '@/utils';
 import type {Dayjs} from 'dayjs';
 
 /**
@@ -95,7 +95,7 @@ export type CapacityResult = {
     /** `${WeekName}_${ProjectType}_${group}`；织造页用来标黄外发 */
     outsourceKeys: Set<string>;
     /**
-     * 开头生效的实际产能（group → `24h * 7台 * 85%` 这类文案），直接显示在机型列头上。
+     * 开头生效的实际产能（group → `7台 * 24h * 85%` 这类文案），直接显示在机型列头上。
      * 开头不再单独占「实际产能」行，只有中途产能变了才插行。
      */
     actualCapacityHeaders: Record<string, string>;
@@ -369,13 +369,18 @@ export type CapacityBuildOptions = {
     actualCapacityRowName?: string;
 };
 
-function actualCapacityText(change: CapacityGroupChange, mode: 'knit' | 'sew'): string {
+/**
+ * 产能文案：`7台 * 24h * 85%` / `7人[0.85组] * 24h`（数量在前、工时在后）。
+ * 机型列头的默认配置和「实际产能」行共用同一份，改格式只改这里。
+ */
+export function formatCapacityDetail(
+    source: {Item: number; ItemCount: number; Rate: number},
+    mode: 'knit' | 'sew',
+): string {
     if (mode === 'sew') {
-        return `${change.Item}h * ${change.ItemCount}人[${change.Rate}组]`;
+        return `${source.ItemCount}人[${source.Rate}组] * ${source.Item}h`;
     }
-    const rate = change.Rate * 100;
-    const rateText = Number.isFinite(rate) ? String(Math.round(rate)) : '0';
-    return `${change.Item}h * ${change.ItemCount}台 * ${rateText}%`;
+    return `${source.ItemCount}台 * ${source.Item}h * ${formatPercent(rateToPercent(source.Rate), {digits: 0})}`;
 }
 
 /**
@@ -394,7 +399,7 @@ function buildActualCapacityChanges(
             item = {year: change.WeekYear, weekNum: change.WeekNum, values: {}};
             byWeek.set(key, item);
         }
-        item.values[normalizeCapacityGroup(change.ParentGroup)] = actualCapacityText(change, mode);
+        item.values[normalizeCapacityGroup(change.ParentGroup)] = formatCapacityDetail(change, mode);
     });
     return byWeek;
 }

@@ -1,7 +1,7 @@
 import type {AppColumnDef, GridTableCellStyle, GridTableCellStyleInfo} from '@/components/grid-table';
 import type {Translate} from '@/i18n';
 import type {CapacityMachineGroup} from '@/services/planLoadCapacity';
-import {normalizeCapacityGroup} from '@/services/planLoadCapacity';
+import {formatCapacityDetail, normalizeCapacityGroup} from '@/services/planLoadCapacity';
 import {formatPercent, now, rateToPercent, toDayjs, toNumberOrNull} from '@/utils';
 
 const WEEK_WIDTH = 92;
@@ -14,7 +14,7 @@ export type CapacityColumnOptions = {
     groupTitle: string;
     captionMode: 'knit' | 'sew';
     /**
-     * 开头生效的实际产能（group → `24h * 7台 * 85%`）。
+     * 开头生效的实际产能（group → `7台 * 24h * 85%`）。
      * 有值时机型列头直接显示它，替代机型表上的默认配置；开头也就不再单列「实际产能」行。
      */
     actualCapacityHeaders?: Record<string, string>;
@@ -43,10 +43,7 @@ function machineCaption(
     mode: 'knit' | 'sew',
     actualText?: string,
 ): string {
-    const detail = actualText ?? (mode === 'sew'
-        ? `${machine.ItemCount}人[${machine.Rate}组] * ${machine.Item}h`
-        : `${machine.ItemCount}台 * ${machine.Item}h * ${formatPercent(rateToPercent(machine.Rate), {digits: 0})}`);
-    return `${machine.RawGroup} (${detail})`;
+    return `${machine.RawGroup} (${actualText ?? formatCapacityDetail(machine, mode)})`;
 }
 
 function actualCapacityValue(record: Record<string, unknown>, field: string): string | undefined {
