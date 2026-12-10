@@ -84,3 +84,23 @@ export function formatDate(value: unknown): string {
 export function formatDateTime(value: unknown): string {
   return toDayjs(value)?.format(DATETIME_FORMAT) ?? '';
 }
+
+/**
+ * 两段日期区间是否相交：`[start, end]` 与 `[min, max]`，值都是 `YYYY-MM-DD`。
+ *
+ * 空的一端按**无界**处理（`start` / `min` 空 = -∞，`end` / `max` 空 = +∞）：
+ * 结束日期没填表示「一直有效」，不该因为「没法比大小」被筛掉。
+ *
+ * `YYYY-MM-DD` 定长补零，字符串字典序就是时间序 —— 传进来的值先过 `formatDate`，
+ * 别把 ISO 串、Dayjs 直接塞进来（`String(Dayjs)` 得到的是星期开头的文本）。
+ */
+export function overlapsDateRange(
+  start: string | null | undefined,
+  end: string | null | undefined,
+  min: string | null | undefined,
+  max: string | null | undefined,
+): boolean {
+  if (end && min && end < min) return false;
+  if (start && max && start > max) return false;
+  return true;
+}

@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Badge, Button, DatePicker, Divider, Input, InputNumber, Popover, Select, Space, Tag } from 'antd';
+import { Badge, Button, DatePicker, Divider, Input, InputNumber, Popover, Select, Space, Tag, Tooltip } from 'antd';
 import { FilterOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import type { FilterType } from './columnBuilder';
+import type { DateRangeMatcher, FilterType } from './columnBuilder';
 // 空条件判定与「过滤时跳过该字段」共用同一份实现（见 filtering.ts）：
 // 各写一套会出现「标签上写着筛了、数据却没变」这类对不上的情况
 import { isEmptyFilterCondition as isEmpty } from './filtering';
@@ -14,6 +14,15 @@ export interface FilterField {
   title: string;
   /** enum 多选（候选项按当前页数据去重）、date / number 区间、text 包含 */
   type: FilterType;
+  /**
+   * 配了它 = 这条筛选覆盖 `[field, rangeEnd]` 两列（如开始日期 ~ 结束日期），
+   * 判定交给 `match`（默认区间相交）。由列上的 `filterRangeEnd` 收集而来。
+   */
+  rangeEnd?: string;
+  /** 两列合并时的自定义命中口径；不传 = 区间相交 */
+  match?: DateRangeMatcher;
+  /** 命中口径的人话说明：挂在行标签的悬停提示上，比如「与『开始日期 ~ 结束日期』有交集」 */
+  hit?: string;
 }
 
 /** 单个字段的筛选条件 */
@@ -58,6 +67,8 @@ function describe(condition: FilterCondition, type: FilterField['type']): string
  * - enum：多选，候选项从后端返回的去重值里取
  * - date / number：区间
  * - text：包含
+ *
+ * 日期列带 `rangeEnd` 时是「两列合成的一个区间」（开始 ~ 结束），判定口径见 `match` / `hit`。
  */
 export const TableFilter: React.FC<TableFilterProps> = ({ fields, options, value, onChange, extra }) => {
   const { t } = usePageI18n();
@@ -139,12 +150,16 @@ export const TableFilter: React.FC<TableFilterProps> = ({ fields, options, value
   const panel = (
     <div className="table-filter-panel">
       <div className="table-filter-rows">
-        {fields.map((item) => (
-          <div key={item.field} className="table-filter-row">
-            <span className="table-filter-label">{item.title}</span>
-            <div className="table-filter-control">{renderControl(item)}</div>
-          </div>
-        ))}
+        {fields.map((item) => {
+          const label = <span className="table-filter-label">{item.title}</span>;
+          return (
+            <div key={item.field} className="table-filter-row">
+              {/* 命中口径（相交 / 自定义）在控件上长得一样，只能靠悬停说明；没配就直接渲染，别白包一层 */}
+              {item.hit ? <Tooltip title={item.hit}>{label}</Tooltip> : label}
+              <div className="table-filter-control">{renderControl(item)}</div>
+            </div>
+          );
+        })}
       </div>
       <Divider style={{ margin: '4px 0 12px' }} />
       <div className="table-filter-actions">

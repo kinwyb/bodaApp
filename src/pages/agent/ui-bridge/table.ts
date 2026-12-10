@@ -28,7 +28,7 @@
 import type { ColumnSource, GridTableApi } from '@/components/grid-table';
 import type { FilterCondition, FilterModel } from '@/components/grid-table/TableFilter';
 import { isEmptyFilterCondition } from '@/components/grid-table/filtering';
-import { normalizeColumns } from '@/components/grid-table/columnBuilder';
+import { describeRangeHit, normalizeColumns } from '@/components/grid-table/columnBuilder';
 import { isBlank, toNumberOrZero, toStringOrEmpty } from '@/utils';
 import type {
   UIAction,
@@ -94,6 +94,14 @@ type ColumnLike = {
   hint?: unknown;
   /** 列上的筛选类型（FilterField.type）；有它这一列才会出现在筛选面板里 */
   filterType?: unknown;
+  /** 和哪一列合成一个区间筛选（见 AppColumnDef.filterRangeEnd） */
+  filterRangeEnd?: unknown;
+  /** 两列合并时的自定义命中口径（函数，只用来判断「要不要按自定义口径描述」） */
+  filterMatch?: unknown;
+  /** 页面手写的命中口径说明；没写时按默认口径自动生成 */
+  filterHit?: unknown;
+  /** 筛选面板里的行标签（回执里说人话用） */
+  filterTitle?: unknown;
   children?: unknown;
   columns?: unknown;
 };
@@ -127,14 +135,19 @@ function toColumnType(dataType: unknown): UIColumn['type'] | undefined {
  * 两种写法都要认：`AppColumnDef[]` 的分组用 `children`，原生 `ColumnsDefine` 用 `columns`。
  * 只看叶子（有 `field` 的），分组表头本身不是一列。
  *
- * `filterTypes` 是顺手收的私货：`UIColumn` 里不写它（模型不需要知道列能怎么筛），
- * 但表内筛选要把「筛了哪个字段、值怎么理解」讲清楚，就得有类型。
+ * `filterTypes` / `filterTitles` 是顺手收的私货：`UIColumn` 里不写它们（模型不需要知道
+ * 列能怎么筛），但表内筛选要把「筛了哪个字段、值怎么理解」讲清楚，就得有类型和标签。
+ *
+ * 先收齐叶子再出结果：`filterRangeEnd` 指向的列要能被认出来并从「可筛列」里剔除
+ * （面板那边同样只出一个合并后的区间控件，两边口径必须一致）。
  */
 function collectColumns(
   columns: ColumnSource,
   filterTypes: Map<string, UITableFilterType>,
+  filterTitles: Map<string, string> = new Map(),
 ): UIColumn[] {
-  const result: UIColumn[] = [];
+  type Leaf = { field: string; title: string; col?: ColumnLike };
+  const leaves: Leaf[] = [];
   const seen = new Set<string>();
   const walk = (cols: unknown) => {
     if (!Array.isArray(cols)) return;
@@ -142,7 +155,7 @@ function collectColumns(
       if (typeof raw === 'string') {
         if (!seen.has(raw)) {
           seen.add(raw);
-          result.push({ field: raw, title: raw });
+          leaves.push({ field: raw, title: raw });
         }
         continue;
       }
@@ -155,27 +168,59 @@ function collectColumns(
       }
       if (typeof col.field !== 'string' || !col.field || seen.has(col.field)) continue;
       seen.add(col.field);
-      const filterType = toFilterType(col.filterType);
-      if (filterType) filterTypes.set(col.field, filterType);
       const rawTitle = col.title;
       const title =
         typeof rawTitle === 'function'
           ? String((rawTitle as () => string)())
           : String(rawTitle ?? col.field);
-      const spec: UIColumn = { field: col.field, title };
-      const type = toColumnType(col.dataType);
-      if (type) spec.type = type;
+      leaves.push({ field: col.field, title, col });
+    }
+  };
+  walk(columns);
+
+  /** 被别的列收作结束列的字段：不再单独标可筛 */
+  const endFields = new Set(
+    leaves
+      .filter((leaf) => toFilterType(leaf.col?.filterType) !== undefined)
+      .map((leaf) => (leaf.col && typeof leaf.col.filterRangeEnd === 'string' ? leaf.col.filterRangeEnd : ''))
+      .filter((field): field is string => Boolean(field)),
+  );
+  const titleOf = new Map(leaves.map((leaf) => [leaf.field, leaf.title]));
+
+  return leaves.map(({ field, title, col }) => {
+    const rangeEnd = col && typeof col.filterRangeEnd === 'string' ? col.filterRangeEnd : '';
+    const filterType = endFields.has(field) ? undefined : toFilterType(col?.filterType);
+    if (filterType) filterTypes.set(field, filterType);
+    const spec: UIColumn = { field, title };
+    const type = toColumnType(col?.dataType);
+    if (type) spec.type = type;
+    if (filterType) {
       /*
        * 能不能筛、用哪种控件 —— 就标在列上（一个短键）。
        * 不另发一份筛选字段清单：那是同一份信息的第二份拷贝。
        */
-      if (filterType) spec.filter = filterType;
-      if (typeof col.hint === 'string' && col.hint) spec.hint = col.hint;
-      result.push(spec);
+      spec.filter = filterType;
+      const filterTitle = col && typeof col.filterTitle === 'string' ? col.filterTitle : '';
+      if (filterTitle) filterTitles.set(field, filterTitle);
+      if (rangeEnd) {
+        /*
+         * 两列合成一个区间：`filter: 'date'` 只说得出「这列能按日期筛」，
+         * 说不了「筛的是开始~结束这段区间」，命中口径必须补进 hint，
+         * 否则模型会按「开始日期落在区间内」去解释，与面板行为对不上。
+         */
+        const customHit = col && typeof col.filterHit === 'string' ? col.filterHit : '';
+        spec.hint = customHit
+          || describeRangeHit(
+            title,
+            titleOf.get(rangeEnd) ?? rangeEnd,
+            Boolean(col && typeof col.filterMatch === 'function'),
+          );
+      }
     }
-  };
-  walk(columns);
-  return result;
+    const hint = col && typeof col.hint === 'string' ? col.hint : '';
+    if (hint) spec.hint = spec.hint ? `${hint}；${spec.hint}` : hint;
+    return spec;
+  });
 }
 
 /**
@@ -187,8 +232,9 @@ function collectColumns(
 export function toUIColumns(
   columns: ColumnSource,
   filterTypes: Map<string, UITableFilterType> = new Map(),
+  filterTitles: Map<string, string> = new Map(),
 ): UIColumn[] {
-  return collectColumns(columns, filterTypes);
+  return collectColumns(columns, filterTypes, filterTitles);
 }
 
 /** 解析 fields：数组 / JSON 字符串 / 逗号分隔都收；返回 null 表示「全部列」 */
@@ -550,7 +596,9 @@ export function createTableBridge(options: TableBridgeOptions): TableBridge {
   const optionsCmd = `${name}.filter.options`;
   /** 列字段 → 筛选控件类型（只有配了 `filterType` 的列才有）；同时标在列目录上 */
   const filterTypes = new Map<string, UITableFilterType>();
-  const columns = collectColumns(options.columns, filterTypes);
+  /** 列字段 → 筛选面板里的行标签（只有配了 `filterTitle` 的列才有） */
+  const filterTitles = new Map<string, string>();
+  const columns = collectColumns(options.columns, filterTypes, filterTitles);
   /** 字段 → 显示格式化函数：取数时把原始值转成界面显示值（日期 YYYY-MM-DD、tag 文案等） */
   const formatters = new Map<string, CellFormatter>();
   collectFormatters(normalizeColumns(options.columns), formatters);
@@ -558,7 +606,8 @@ export function createTableBridge(options: TableBridgeOptions): TableBridge {
   if (Object.keys(hints).length > 0) {
     columns.forEach((column) => {
       const hint = hints[column.field];
-      if (hint) column.hint = hint;
+      // 追加而不是覆盖：列上可能已经有自动生成的命中口径（两列合并成区间筛选时）
+      if (hint) column.hint = column.hint ? `${hint}；${column.hint}` : hint;
     });
   }
   /** 允许取的列（白名单）：record 里可能有 Batchs 这类整棵子树，不能原样吐出去 */
@@ -566,6 +615,8 @@ export function createTableBridge(options: TableBridgeOptions): TableBridge {
   /** 字段 → 列头文字（回执里说人话用；查询表单的字段可能不在列上，退回字段名） */
   const titleOf = (field: string): string =>
     columns.find((column) => column.field === field)?.title ?? field;
+  /** 字段 → 筛选面板里的行标签（两列合成一个区间时是「起止日期」，比列头「开始日期」准确） */
+  const filterTitleOf = (field: string): string => filterTitles.get(field) ?? titleOf(field);
   /**
    * 默认投影列：只认这张表真有的列，一个都不认时就退回全部列（别把取数取成空行）。
    * 主键不在这里补 —— 每行都带 `rowId`，再放一份同值的列是纯重复。
@@ -1053,11 +1104,11 @@ export function createTableBridge(options: TableBridgeOptions): TableBridge {
             const value = toStringOrEmpty(params.value).trim();
             if (!value) {
               await setFilterField(field, null);
-              return `已清空「${titleOf(field)}」的筛选条件`;
+              return `已清空「${filterTitleOf(field)}」的筛选条件`;
             }
             const condition = parseFilterCondition(value, filterTypes.get(field));
             await setFilterField(field, condition);
-            return `已把「${titleOf(field)}」筛成 ${describeValue(condition)}`;
+            return `已把「${filterTitleOf(field)}」筛成 ${describeValue(condition)}`;
           },
           [clearFilterCmd]: async (params) => {
             const field = toStringOrEmpty(params.field).trim();
@@ -1067,10 +1118,10 @@ export function createTableBridge(options: TableBridgeOptions): TableBridge {
               return '已清空本表全部筛选条件';
             }
             if (!readFilters().some((item) => item.field === field)) {
-              return `「${titleOf(field)}」本来就没有筛选条件`;
+              return `「${filterTitleOf(field)}」本来就没有筛选条件`;
             }
             await clearFilters(field);
-            return `已清空「${titleOf(field)}」的筛选条件`;
+            return `已清空「${filterTitleOf(field)}」的筛选条件`;
           },
           /*
            * 取某个枚举列的候选值（纯读）。

@@ -90,6 +90,7 @@ export interface FilterTableProps {
      *
      * 筛选字段不用单独配：列上写 `filterType` 即会出现在筛选面板里
      * （筛选面板与分组面板直接读列上的原始键，两种写法都认）
+     * 开始 / 结束两列要合成一个区间时，在开始列上再配 `filterRangeEnd`（见列定义用法第十八节）。
      */
     columns: ColumnsDefine | AppColumnDef[];
     /** 原始数据 */

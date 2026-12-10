@@ -26,8 +26,21 @@ export type ColumnDataType =
  * - `enum`：多选（候选项从当前页数据去重）
  * - `date` / `number`：区间
  * - `text`：包含
+ *
+ * `date` 列再配 `filterRangeEnd` 就能和「结束日期」那列合成**一个**区间筛选（见该属性的说明）。
  */
 export type FilterType = 'enum' | 'date' | 'number' | 'text';
+
+/**
+ * 两列合成一个区间筛选时的**命中口径**（`filterRangeEnd` 配了才有意义）。
+ *
+ * - `start` / `end`：这一行在开始列 / 结束列上的值，已归一到 `YYYY-MM-DD`（空串 = 没填）；
+ * - `min` / `max`：用户在面板里选的区间（`undefined` = 那一端不限）。
+ *
+ * 返回 `false` 的行被隐藏。不传就是默认口径：**区间相交**（空端当无穷）。
+ * 传自定义函数时请同时配 `filterHit`，否则面板和界面桥只能标成「自定义口径」。
+ */
+export type DateRangeMatcher = (start: string, end: string, min?: string, max?: string) => boolean;
 
 /**
  * 可排序配置：
@@ -125,6 +138,34 @@ export type AppColumnLeafDef = AppColumnCommonDef & {
    * 不用再单独配 FilterField。不配 = 这一列不参与筛选。
    */
   filterType?: FilterType;
+  /**
+   * 和哪一列合成**一个**区间筛选：配了它，本列的日期筛选覆盖 `[本列, filterRangeEnd]`，
+   * 面板里只出一个区间控件，`filterRangeEnd` 指向的那一列不再单独出筛选
+   * （就算它自己误配了 `filterType` 也会被忽略）。
+   *
+   * 典型用法是「开始日期 ~ 结束日期」两列合成一条区间条件：
+   *
+   * ```ts
+   * { field: 'StartDate', title: '开始日期', dataType: 'date',
+   *   filterType: 'date', filterRangeEnd: 'EndDate', filterTitle: '起止日期' },
+   * { field: 'EndDate', title: '结束日期', dataType: 'date' }, // 不再配 filterType
+   * ```
+   *
+   * 默认判定是**两段区间相交**（空端当无穷）；要换口径传 `filterMatch`，
+   * 并用 `filterHit` 说明语义。
+   */
+  filterRangeEnd?: string;
+  /** 两列合并时的命中口径；不传 = 区间相交（见 `DateRangeMatcher`） */
+  filterMatch?: DateRangeMatcher;
+  /**
+   * 命中口径的人话说明：筛选面板的悬停提示 + 界面桥列上的 `hint`。
+   *
+   * 不传时自动生成（默认「与『开始日期 ~ 结束日期』有交集」；传了自定义
+   * `filterMatch` 又没写这里时退成「自定义口径」）。常规用法不用写。
+   */
+  filterHit?: string;
+  /** 筛选面板里的行标签（条件标签也用它）；不传 = 列标题。两列合并时用来说「起止日期」 */
+  filterTitle?: string;
   /** 显示格式：传了就用它，覆盖 dataType 推导出的默认格式（如 date 的 formatDate） */
   fieldFormat?: AppColumnFieldFormat;
   /**
@@ -218,6 +259,10 @@ const APP_COLUMN_KEYS: ReadonlySet<string> = new Set([
   'booleanText',
   'sortable',
   'filterType',
+  'filterRangeEnd',
+  'filterMatch',
+  'filterHit',
+  'filterTitle',
   'aggregate',
   'group',
   'columnProps',
@@ -420,6 +465,12 @@ export function buildColumns(
       ...(def.group ? { group: true } : {}),
       ...(typeof def.sortable === 'string' ? { defaultSort: def.sortable } : {}),
       ...(def.filterType ? { filterType: def.filterType } : {}),
+      // 两列合并成一个区间筛选的声明也要带上：页面把 buildColumns 的产物直接喂给 FilterTable 时，
+      // collectFilterFields 还能从转换后的列上读到（与上面的 filterType 同理）
+      ...(def.filterRangeEnd ? { filterRangeEnd: def.filterRangeEnd } : {}),
+      ...(def.filterMatch ? { filterMatch: def.filterMatch } : {}),
+      ...(def.filterHit ? { filterHit: def.filterHit } : {}),
+      ...(def.filterTitle ? { filterTitle: def.filterTitle } : {}),
       // 兜底口子放最后：写在 columnProps 里的同名配置整体覆盖（不与默认值合并）
       ...(def.columnProps ?? {}),
     };
@@ -660,7 +711,33 @@ export type FilterableColumn = {
   field: string;
   title: string;
   type: FilterType;
+  /** 配了它：这条条件覆盖 `[field, rangeEnd]` 两列（区间筛选），见 AppColumnLeafDef.filterRangeEnd */
+  rangeEnd?: string;
+  /** 两列合并时的命中口径；不传 = 区间相交 */
+  match?: DateRangeMatcher;
+  /** 命中口径的人话说明（面板悬停提示 / 界面桥 hint） */
+  hit?: string;
 };
+
+/**
+ * 两列合成一个区间筛选时，命中口径的人话说明。
+ *
+ * 面板和界面桥共用这一份：两处各写一套，迟早会出现「面板说相交、桥说包含」。
+ * 传了自定义 `filterMatch` 又没写 `filterHit` 时只能退成「自定义口径」——
+ * 不猜它的语义，也别让界面显示成相交把人骗了。
+ */
+export function describeRangeHit(
+  startTitle: string,
+  endTitle: string,
+  custom = false,
+  translate: Translate = defaultTranslate,
+): string {
+  return translate(custom
+    ? '按「{start} ~ {end}」区间筛（自定义口径）'
+    : '与「{start} ~ {end}」有交集', {
+    vars: { start: startTitle, end: endTitle },
+  });
+}
 
 /**
  * 从列定义里收集「配了 `filterType` 的列」（给 FilterTable 的筛选面板用）。
@@ -668,12 +745,26 @@ export type FilterableColumn = {
  * 规则与 collectGroupableColumns 一致：递归展开分组表头，只取有 `field` 的叶子列；
  * `title` 是函数就先调一次拿文本；同一个字段只保留第一次出现。顺序与 columns 一致。
  * 没配 `filterType` 的列不参与筛选。
+ *
+ * `filterRangeEnd` 指向的列会从结果里剔除：它已经和开始列合成一条条件，
+ * 再单独出一条「结束日期在区间内」既多余又容易让人以为两个条件都要满足。
+ * 剔除按**全部叶子列**算，结束列自己不配 `filterType` 也认得出来。
  */
 export function collectFilterFields(
   columns: ColumnSource,
   translate: Translate = defaultTranslate,
 ): FilterableColumn[] {
-  const result: FilterableColumn[] = [];
+  type Leaf = {
+    field: string;
+    title: string;
+    filterType?: string;
+    filterRangeEnd?: string;
+    filterMatch?: DateRangeMatcher;
+    filterHit?: string;
+    filterTitle?: string;
+  };
+  /** 全部叶子列：结束列的标题也得先收着，命中口径的文案要用 */
+  const leaves: Leaf[] = [];
   const seen = new Set<string>();
 
   const walk = (cols: ColumnSource) => {
@@ -686,6 +777,10 @@ export function collectFilterFields(
         title?: unknown;
         titleIsLocalized?: unknown;
         filterType?: unknown;
+        filterRangeEnd?: unknown;
+        filterMatch?: unknown;
+        filterHit?: unknown;
+        filterTitle?: unknown;
       };
       const nested = childColumnsOf(cell);
       if (nested) {
@@ -693,7 +788,6 @@ export function collectFilterFields(
         continue;
       }
       if (typeof cell.field !== 'string' || seen.has(cell.field)) continue;
-      if (typeof cell.filterType !== 'string') continue;
       seen.add(cell.field);
       const rawTitle = cell.title;
       const rawTitleText =
@@ -704,11 +798,53 @@ export function collectFilterFields(
       const title = source !== undefined
         ? translate(source)
         : cell.titleIsLocalized === true ? rawTitleText : translate(rawTitleText);
-      result.push({ field: cell.field, title, type: cell.filterType as FilterType });
+      leaves.push({
+        field: cell.field,
+        title,
+        ...(typeof cell.filterType === 'string' ? { filterType: cell.filterType } : {}),
+        ...(typeof cell.filterRangeEnd === 'string' && cell.filterRangeEnd
+          ? { filterRangeEnd: cell.filterRangeEnd }
+          : {}),
+        ...(typeof cell.filterMatch === 'function'
+          ? { filterMatch: cell.filterMatch as DateRangeMatcher }
+          : {}),
+        ...(typeof cell.filterHit === 'string' && cell.filterHit ? { filterHit: cell.filterHit } : {}),
+        ...(typeof cell.filterTitle === 'string' && cell.filterTitle
+          ? { filterTitle: cell.filterTitle }
+          : {}),
+      });
     }
   };
-
   walk(columns);
+
+  const titles = new Map(leaves.map((leaf) => [leaf.field, leaf.title]));
+  /** 被别的列收作结束列的字段（只认真的配了 `filterType` 的声明，避免把没生效的配置也算进去） */
+  const endFields = new Set(
+    leaves
+      .filter((leaf) => leaf.filterType !== undefined)
+      .map((leaf) => leaf.filterRangeEnd)
+      .filter((field): field is string => Boolean(field)),
+  );
+
+  const result: FilterableColumn[] = [];
+  for (const leaf of leaves) {
+    if (leaf.filterType === undefined) continue;
+    if (endFields.has(leaf.field)) continue;
+    const item: FilterableColumn = {
+      field: leaf.field,
+      title: leaf.filterTitle ? translate(leaf.filterTitle) : leaf.title,
+      type: leaf.filterType as FilterType,
+    };
+    if (leaf.filterRangeEnd) {
+      const endTitle = titles.get(leaf.filterRangeEnd) ?? leaf.filterRangeEnd;
+      item.rangeEnd = leaf.filterRangeEnd;
+      if (leaf.filterMatch) item.match = leaf.filterMatch;
+      item.hit = leaf.filterHit
+        ? translate(leaf.filterHit)
+        : describeRangeHit(leaf.title, endTitle, leaf.filterMatch !== undefined, translate);
+    }
+    result.push(item);
+  }
   return result;
 }
 

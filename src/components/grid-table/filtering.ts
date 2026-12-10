@@ -17,7 +17,7 @@
 import type {ColumnsDefine} from '@visactor/vtable';
 import type {FilterCondition, FilterField, FilterModel} from './TableFilter';
 import {type AppColumnDef, collectFilterFields} from './columnBuilder';
-import {formatDate} from '@/utils';
+import {formatDate, overlapsDateRange} from '@/utils';
 
 /**
  * 条件是否为空 —— 「这个字段实际上没在筛」。
@@ -41,6 +41,8 @@ export function isEmptyFilterCondition(condition?: FilterCondition): boolean {
  * - `fields` 决定每个字段怎么比：`enum` 精确匹配、`text` 包含、`date` / `number` 区间；
  *   不在 `fields` 里的字段（列上没配 `filterType`）条件被忽略。
  * - 字段之间是「且」，同字段内的条件按上面的类型各自判定。
+ * - 配了 `rangeEnd` 的日期字段是**两列合成的一个区间**：判的是「这一行在开始~结束
+ *   两列上的区间」与「用户选的区间」，默认取**相交**（空端当无穷），可用 `match` 换口径。
  * - **不改入参**：没有生效条件时原样返回同一个数组引用，页面的 `useMemo` 依赖才稳。
  * - 日期按 `YYYY-MM-DD` 字符串比较（与列上显示 / 面板回填的格式一致）。
  */
@@ -52,11 +54,14 @@ export function filterRecords(
     const activeFilters = Object.entries(filters).filter(([, condition]) => !isEmptyFilterCondition(condition));
     if (activeFilters.length === 0 || fields.length === 0) return records;
 
-    const fieldMap = new Map(fields.map((field) => [field.field, field.type]));
+    const fieldMap = new Map(fields.map((field) => [field.field, field]));
     return records.filter((record) =>
         activeFilters.every(([field, condition]) => {
-            const type = fieldMap.get(field);
+            const spec = fieldMap.get(field);
             const value = record[field];
+            // 没配 filterType 的字段：条件不参与过滤
+            if (!spec) return true;
+            const type = spec.type;
             if (type === 'enum') {
                 if (!condition.values?.length) return true;
                 return condition.values.includes(String(value));
@@ -65,8 +70,15 @@ export function filterRecords(
                 if (!condition.text) return true;
                 return value != null && String(value).toLowerCase().includes(condition.text.toLowerCase());
             }
-            // 没配 filterType 的字段、以及认识不了的类型：条件不参与过滤
             if (type !== 'date' && type !== 'number') return true;
+            // 两列合成的一个区间：比的是「行区间 vs 所选区间」，不是单字段落在哪儿
+            if (type === 'date' && spec.rangeEnd) {
+                const min = condition.min === undefined ? undefined : String(condition.min);
+                const max = condition.max === undefined ? undefined : String(condition.max);
+                const start = formatDate(value);
+                const end = formatDate(record[spec.rangeEnd]);
+                return spec.match ? spec.match(start, end, min, max) : overlapsDateRange(start, end, min, max);
+            }
             // 日期先归一到 YYYY-MM-DD 再比：记录里可能是 Dayjs / ISO 串 / 已是 YYYY-MM-DD。
             // String(Dayjs) 得到的是 'Wed, 05 Nov 2026 …' 这种 UTC 串，星期字母开头永远大于
             // '2'，直接比大小会把整表筛空；formatDate 与列显示、面板回填同一口径（本地时区、到日）。

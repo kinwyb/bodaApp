@@ -99,6 +99,11 @@ export function createXxxBridge(read: () => XxxBridgeContext): UIBridgeHost {
 
 表内 `filterType` 不是 query。前者只隐藏当前数据，后者重新请求。
 
+日期列配了列上的 `filterRangeEnd`（如 `开始日期 → EndDate`）时，两列合成一条区间筛选：
+`filter` 只标在开始列上，`filter.options` 与 `<name>.filter` 都按开始列字段名操作，
+命中口径（默认「与开始~结束日期有交集」）自动写进该列的 `hint`；页面传了自定义
+`filterMatch` 函数时必须自己写 `filterHit`，否则 `hint` 只能标成「自定义口径」。
+
 ## 业务命令
 
 从页面的 `CommandItem` 映射，不复制按钮逻辑：

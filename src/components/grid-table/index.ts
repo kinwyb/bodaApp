@@ -86,6 +86,7 @@ export type {
   ColumnSource,
   ColumnTagItem,
   ColumnTagItemLike,
+  DateRangeMatcher,
   FilterType,
   SortableOption,
 } from './columnBuilder';
