@@ -1,7 +1,7 @@
 import {type CapacityBridgeContext, createCapacityBridge,} from '../shared/capacityBridge';
 
 export const WEAVING_GUIDE = {
-    summary: '织造产能：按周查看各机型的正式 / 预排 / 全部工时、比率和差异，异常工时单独汇总',
+    summary: '织造产能负荷：按周查看各机型的正式 / 预排 / 全部工时、比率和差异，异常工时单独汇总',
     steps: [
         '数据行不在快照里：用 capacity.page 传 offset / limit 取',
         '换组织 / 产地 / 订单号用 query.set',

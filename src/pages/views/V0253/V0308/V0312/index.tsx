@@ -10,16 +10,15 @@ import type {CapacityPageAdapter, CapacityWeekDetailTarget} from '../shared/useC
 import {useCapacityPage} from '../shared/useCapacityPage';
 import {CapacityPageLayout} from '../shared/CapacityPageLayout';
 import type {CapacityBridgeContext} from '../shared/capacityBridge';
-import {useSewingCapacityCommands, type SewingCapacityCommandContext} from './command';
+import {type SewingCapacityCommandContext, useSewingCapacityCommands} from './command';
 import {createSewingCapacityBridge, SEWING_GUIDE} from './bridged';
 import {PlanLoadSewOrderDetailModal} from './models/PlanLoadSewOrderDetailModal';
 import {PlanLoadSewOrderSettingModal} from './models/PlanLoadSewOrderSettingModal';
 import {PlanLoadSewWeekDetailModal} from './models/PlanLoadSewWeekDetailModal';
+import {usePageTitle} from "@/store/tab-title-context.ts";
+import {ORG_BJ} from "@/store/orgs.ts";
 
-const ORG_BJ = '0001E610000000KO20VW';
-const ORG_VN = '0001E610000000KWHO9D';
-
-const SewingCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
+const SewCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
     const {message, modal} = App.useApp();
     const [orderSettingOpen, setOrderSettingOpen] = useState(false);
     const [orderDetailOpen, setOrderDetailOpen] = useState(false);
@@ -44,7 +43,6 @@ const SewingCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
         },
         columnOptions: {groupTitle: '缝制分类', captionMode: 'sew'},
         showOrgSelect: true,
-        orgIds: [ORG_BJ, ORG_VN],
         includeAllOrg: false,
         workPlaceLabel: '工厂',
         workPlaceOptions: (orgId) => orgId === ORG_BJ
@@ -77,7 +75,7 @@ const SewingCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
     }), [message, modal, page.tableRef, page.orderCode]);
     const commands = useSewingCapacityCommands(commandContext);
 
-    const applyBridgeQuery = useCallback(async (patch: {orgId?: string; workPlace?: string; orderCode?: string}) => {
+    const applyBridgeQuery = useCallback(async (patch: { orgId?: string; workPlace?: string; orderCode?: string }) => {
         if (patch.orgId !== undefined && !page.orgOptions.some((option) => option.value === patch.orgId)) {
             throw new Error(`组织必须是候选之一：${page.orgOptions.map((option) => `${option.value}=${option.label}`).join('、')}`);
         }
@@ -129,6 +127,8 @@ const SewingCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
     const bridge = useMemo(() => createSewingCapacityBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);
 
+    usePageTitle('缝制产能负荷');
+
     return (
         <CapacityPageLayout
             view={view}
@@ -149,7 +149,9 @@ const SewingCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
             onOrderCodeChange={page.setOrderCode}
             showRate={page.showRate}
             onShowRateChange={page.setShowRate}
-            onQuery={() => { void applyBridgeQuery({orgId: page.orgId, workPlace: page.workPlace, orderCode: page.orderCode}); }}
+            onQuery={() => {
+                void applyBridgeQuery({orgId: page.orgId, workPlace: page.workPlace, orderCode: page.orderCode});
+            }}
             commands={commands}
             tableRef={page.tableRef}
             columns={page.columns}
@@ -198,4 +200,4 @@ const SewingCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
     );
 };
 
-export default SewingCapacityPage;
+export default SewCapacityPage;

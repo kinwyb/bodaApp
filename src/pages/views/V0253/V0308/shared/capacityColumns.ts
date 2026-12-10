@@ -44,8 +44,8 @@ function machineCaption(
     actualText?: string,
 ): string {
     const detail = actualText ?? (mode === 'sew'
-        ? `${machine.Item}h * ${machine.ItemCount}人[${machine.Rate}组]`
-        : `${machine.Item}h * ${machine.ItemCount}台 * ${formatPercent(rateToPercent(machine.Rate), {digits: 0})}`);
+        ? `${machine.ItemCount}人[${machine.Rate}组] * ${machine.Item}h`
+        : `${machine.ItemCount}台 * ${machine.Item}h * ${formatPercent(rateToPercent(machine.Rate), {digits: 0})}`);
     return `${machine.RawGroup} (${detail})`;
 }
 
@@ -82,7 +82,6 @@ function machineLeaf(
         width: MACHINE_COLUMN_WIDTH,
         dataType: 'double',
         precision: kind === 'diff' ? 1 : 2,
-        filterType: 'number',
         headerAlign: 'center',
         fieldFormat: format,
         ...(field.endsWith('Z') ? {style: ZERO_STYLE} : {}),
@@ -165,7 +164,6 @@ export function buildCapacityColumns(
                     width: ERROR_COLUMN_WIDTH,
                     dataType: 'double',
                     precision: 1,
-                    filterType: 'number',
                     headerAlign: 'center',
                     fieldFormat: (record) => formatHours(record.ErrY, 1),
                 },
@@ -176,7 +174,6 @@ export function buildCapacityColumns(
                     width: ERROR_COLUMN_WIDTH,
                     dataType: 'double',
                     precision: 1,
-                    filterType: 'number',
                     headerAlign: 'center',
                     fieldFormat: (record) => formatHours(record.ErrZ, 1),
                 },

@@ -14,13 +14,13 @@ export type CapacityPageLayoutProps = {
     loading: boolean;
     orgsLoading: boolean;
     showOrgSelect: boolean;
-    orgOptions: Array<{value: string; label: string}>;
+    orgOptions: Array<{ value: string; label: string }>;
     orgId: string;
     onOrgChange: (value: string) => void;
     workPlaceVisible: boolean;
     workPlaceLabel: string;
     workPlace: string;
-    workPlaceOptions: Array<{value: string; label: string}>;
+    workPlaceOptions: Array<{ value: string; label: string }>;
     onWorkPlaceChange: (value: string) => void;
     orderCode: string;
     onOrderCodeChange: (value: string) => void;
@@ -40,36 +40,36 @@ export type CapacityPageLayoutProps = {
 };
 
 export function CapacityPageLayout({
-    view,
-    trail,
-    t,
-    loading,
-    orgsLoading,
-    showOrgSelect,
-    orgOptions,
-    orgId,
-    onOrgChange,
-    workPlaceVisible,
-    workPlaceLabel,
-    workPlace,
-    workPlaceOptions,
-    onWorkPlaceChange,
-    orderCode,
-    onOrderCodeChange,
-    showRate,
-    onShowRateChange,
-    onQuery,
-    commands,
-    tableRef,
-    columns,
-    rows,
-    exportName,
-    emptyTip,
-    cellStyle,
-    mergeRowCells,
-    onCellDblClick,
-    dialogs,
-}: CapacityPageLayoutProps): React.ReactElement {
+                                       view,
+                                       trail,
+                                       t,
+                                       loading,
+                                       orgsLoading,
+                                       showOrgSelect,
+                                       orgOptions,
+                                       orgId,
+                                       onOrgChange,
+                                       workPlaceVisible,
+                                       workPlaceLabel,
+                                       workPlace,
+                                       workPlaceOptions,
+                                       onWorkPlaceChange,
+                                       orderCode,
+                                       onOrderCodeChange,
+                                       showRate,
+                                       onShowRateChange,
+                                       onQuery,
+                                       commands,
+                                       tableRef,
+                                       columns,
+                                       rows,
+                                       exportName,
+                                       emptyTip,
+                                       cellStyle,
+                                       mergeRowCells,
+                                       onCellDblClick,
+                                       dialogs,
+                                   }: CapacityPageLayoutProps): React.ReactElement {
     return (
         <div className="page-container page-fill">
             <PageBreadcrumb trail={trail}/>
@@ -132,6 +132,7 @@ export function CapacityPageLayout({
                 rowKey="_rowKey"
                 loading={loading}
                 showPagination={false}
+                frozenColCount={3}
                 exportName={exportName}
                 cellStyle={cellStyle}
                 mergeRowCells={mergeRowCells}

@@ -8,10 +8,6 @@ import type {ViewPageProps} from '@/pages/types';
 import {
     buildCapacityMachineGroups,
     buildCapacityResult,
-    loadCapacityChanges,
-    loadCapacityLoads,
-    loadCapacityMachines,
-    loadCapacityStandard,
     type CapacityBuildOptions,
     type CapacityGroupChange,
     type CapacityLoadConfig,
@@ -19,13 +15,18 @@ import {
     type CapacityRawLoad,
     type CapacityStandard,
     type CapacityWorkPlaceFilter,
+    loadCapacityChanges,
+    loadCapacityLoads,
+    loadCapacityMachines,
+    loadCapacityStandard,
 } from '@/services/planLoadCapacity';
 import {useAuth} from '@/store/auth-context';
 import {useServiceOrg} from '@/store/service-org';
 import {toNumberOrZero, toStringOrEmpty} from '@/utils';
 import {buildCapacityColumns, capacityCellStyle, type CapacityColumnOptions} from './capacityColumns';
+import {ORG_BJ, ORG_VN} from "@/store/orgs.ts";
 
-export type CapacityOption = {value: string; label: string};
+export type CapacityOption = { value: string; label: string };
 
 export type CapacityPageAdapter = {
     config: Omit<CapacityLoadConfig, 'orgId' | 'workPlace'>;
@@ -40,7 +41,7 @@ export type CapacityPageAdapter = {
     toWorkPlaceFilter: (workPlace: string) => CapacityWorkPlaceFilter;
 };
 
-export type CapacityLoadedContext = {orgId: string; workPlace: string};
+export type CapacityLoadedContext = { orgId: string; workPlace: string };
 
 export type CapacityWeekDetailTarget = {
     fieldName: string;
@@ -121,7 +122,7 @@ export function useCapacityPage(
 
     const orgOptions = useMemo<CapacityOption[]>(() => {
         if (!adapter.showOrgSelect) return [];
-        const ids = adapter.orgIds ?? [];
+        const ids = adapter.orgIds ?? [ORG_BJ, ORG_VN];
         const available = ids
             .map((id) => userOrgs.find((org) => org.OrgID === id))
             .filter((org): org is UserOrg => Boolean(org));
@@ -141,7 +142,7 @@ export function useCapacityPage(
     );
     const workPlaceVisible = adapter.workPlaceVisible(orgId);
 
-    const loadAll = useCallback(async (query: {orgId: string; workPlace: string; orderCode: string}) => {
+    const loadAll = useCallback(async (query: { orgId: string; workPlace: string; orderCode: string }) => {
         setLoading(true);
         try {
             const config: CapacityLoadConfig = {
@@ -172,7 +173,7 @@ export function useCapacityPage(
         }
     }, [adapter, message, settleQuery, t]);
 
-    const loadLoadsOnly = useCallback(async (query: {orgId: string; workPlace: string; orderCode: string}) => {
+    const loadLoadsOnly = useCallback(async (query: { orgId: string; workPlace: string; orderCode: string }) => {
         setLoading(true);
         try {
             const config: CapacityLoadConfig = {
@@ -190,7 +191,7 @@ export function useCapacityPage(
         }
     }, [adapter, message, settleQuery, t]);
 
-    const runQuery = useCallback(async (query: {orgId: string; workPlace: string; orderCode: string}) => {
+    const runQuery = useCallback(async (query: { orgId: string; workPlace: string; orderCode: string }) => {
         const loaded = loadedContextRef.current;
         const needsFull = !loaded
             || loaded.orgId !== query.orgId
@@ -199,7 +200,11 @@ export function useCapacityPage(
         else await loadLoadsOnly(query);
     }, [loadAll, loadLoadsOnly]);
 
-    const applyQuery = useCallback((patch: Partial<{orgId: string; workPlace: string; orderCode: string}>): Promise<void> => (
+    const applyQuery = useCallback((patch: Partial<{
+        orgId: string;
+        workPlace: string;
+        orderCode: string
+    }>): Promise<void> => (
         new Promise<void>((resolve) => {
             const nextOrgId = patch.orgId ?? orgId;
             const defaultWorkPlace = adapter.workPlaceOptions(nextOrgId)[0]?.value ?? '';

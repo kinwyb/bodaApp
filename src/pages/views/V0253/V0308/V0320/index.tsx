@@ -10,12 +10,13 @@ import type {CapacityPageAdapter, CapacityWeekDetailTarget} from '../shared/useC
 import {useCapacityPage} from '../shared/useCapacityPage';
 import {CapacityPageLayout} from '../shared/CapacityPageLayout';
 import type {CapacityBridgeContext} from '../shared/capacityBridge';
-import {createWeavingOutBridge, WEAVING_OUT_GUIDE} from './bridged';
+import {createKnitOutBridge, KNIT_OUT_GUIDE} from './bridged';
 import {useWeavingOutCommands, type WeavingOutCommandContext} from './command';
 import {PlanLoadDetailModal} from '../V0309/models/PlanLoadDetailModal';
 import {PlanLoadOrderDetailModal} from '../V0309/models/PlanLoadOrderDetailModal';
+import {usePageTitle} from "@/store/tab-title-context.ts";
 
-const WeavingOutCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
+const KnitOutCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
     const {message, modal} = App.useApp();
     const [orderDetailOpen, setOrderDetailOpen] = useState(false);
     const [weekDetailOpen, setWeekDetailOpen] = useState(false);
@@ -58,7 +59,7 @@ const WeavingOutCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) 
     const commands = useWeavingOutCommands(commandContext);
 
     const applyBridgeQuery = useCallback(
-        (patch: {orgId?: string; workPlace?: string; orderCode?: string}) => page.applyQuery(patch),
+        (patch: { orgId?: string; workPlace?: string; orderCode?: string }) => page.applyQuery(patch),
         [page],
     );
 
@@ -74,10 +75,12 @@ const WeavingOutCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) 
         commands,
         readTable: () => page.tableRef.current,
         applyQuery: applyBridgeQuery,
-        guide: WEAVING_OUT_GUIDE,
+        guide: KNIT_OUT_GUIDE,
     }), [view, page, commands, applyBridgeQuery]);
-    const bridge = useMemo(() => createWeavingOutBridge(() => bridgeContext), [bridgeContext]);
+    const bridge = useMemo(() => createKnitOutBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);
+
+    usePageTitle('织造(委外)产能负荷');
 
     return (
         <CapacityPageLayout
@@ -99,7 +102,9 @@ const WeavingOutCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) 
             onOrderCodeChange={page.setOrderCode}
             showRate={page.showRate}
             onShowRateChange={page.setShowRate}
-            onQuery={() => { void page.applyQuery({orderCode: page.orderCode}); }}
+            onQuery={() => {
+                void page.applyQuery({orderCode: page.orderCode});
+            }}
             commands={commands}
             tableRef={page.tableRef}
             columns={page.columns}
@@ -144,4 +149,4 @@ const WeavingOutCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) 
     );
 };
 
-export default WeavingOutCapacityPage;
+export default KnitOutCapacityPage;

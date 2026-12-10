@@ -1,9 +1,12 @@
 import {toStringOrEmpty} from "@/utils";
 
+export const ORG_BJ = '0001E610000000KO20VW';
+export const ORG_VN = '0001E610000000KWHO9D';
+
 /** 组织机构 id -> 工厂名 */
 export const ORGS: Record<string, string> = {
-    '0001E610000000KO20VW': '义乌工厂',
-    '0001E610000000KWHO9D': '越南工厂',
+    [ORG_BJ]: '义乌工厂',
+    [ORG_VN]: '越南工厂',
     '0001E610000000KKY2HO': '供应链',
     '0001E610000000KZ5SLF': '顺杰',
     '0001E610000000KWBIIM': '硕杰',

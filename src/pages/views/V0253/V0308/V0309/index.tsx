@@ -18,11 +18,10 @@ import {useWeavingCapacityCommands, type WeavingCapacityCommandContext} from './
 import {PlanLoadDetailModal} from './models/PlanLoadDetailModal';
 import {PlanLoadOrderDetailModal} from './models/PlanLoadOrderDetailModal';
 import {PlanLoadOrderSettingModal} from './models/PlanLoadOrderSettingModal';
+import {usePageTitle} from "@/store/tab-title-context.ts";
+import {ORG_BJ} from "@/store/orgs.ts";
 
-const ORG_BJ = '0001E610000000KO20VW';
-const ORG_VN = '0001E610000000KWHO9D';
-
-const WeavingCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
+const KnitCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
     const {message, modal} = App.useApp();
     const [orderSettingOpen, setOrderSettingOpen] = useState(false);
     const [orderDetailOpen, setOrderDetailOpen] = useState(false);
@@ -48,7 +47,6 @@ const WeavingCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) => 
         },
         columnOptions: {groupTitle: '机型', captionMode: 'knit'},
         showOrgSelect: true,
-        orgIds: [ORG_BJ, ORG_VN],
         includeAllOrg: true,
         workPlaceLabel: '产地',
         workPlaceOptions: (orgId) => orgId === ORG_BJ
@@ -128,6 +126,8 @@ const WeavingCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) => 
     const bridge = useMemo(() => createWeavingCapacityBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);
 
+    usePageTitle('织造产能负荷');
+
     return (
         <CapacityPageLayout
             view={view}
@@ -148,7 +148,9 @@ const WeavingCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) => 
             onOrderCodeChange={page.setOrderCode}
             showRate={page.showRate}
             onShowRateChange={page.setShowRate}
-            onQuery={() => { void applyBridgeQuery({orgId: page.orgId, workPlace: page.workPlace, orderCode: page.orderCode}); }}
+            onQuery={() => {
+                void applyBridgeQuery({orgId: page.orgId, workPlace: page.workPlace, orderCode: page.orderCode});
+            }}
             commands={commands}
             tableRef={page.tableRef}
             columns={page.columns}
@@ -198,4 +200,4 @@ const WeavingCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) => 
     );
 };
 
-export default WeavingCapacityPage;
+export default KnitCapacityPage;
