@@ -155,7 +155,6 @@ function parseMachineRows(rows: Record<string, string>[]): CapacityMachineRow[] 
 export function buildCapacityMachineGroups(
     rows: CapacityMachineRow[],
     source: 'weaving' | 'sewing',
-    changes: CapacityGroupChange[] = [],
 ): CapacityMachineGroup[] {
     const groups = new Map<string, CapacityMachineGroup>();
     rows.forEach((row) => {
@@ -186,20 +185,6 @@ export function buildCapacityMachineGroups(
                 : row.Item * row.ItemCount * row.Rate,
         });
     });
-
-    if (source === 'weaving') {
-        changes.forEach((change) => {
-            const group = normalizeCapacityGroup(change.ParentGroup);
-            const existing = groups.get(group);
-            if (!existing) return;
-            const rawGroup = toStringOrEmpty(change.RawParentGroup).trim();
-            if (rawGroup) existing.RawGroup = rawGroup;
-            existing.Item = change.Item;
-            existing.ItemCount = change.ItemCount;
-            existing.Rate = change.Rate;
-            existing.TotalHour = existing.Item * existing.ItemCount * existing.Rate;
-        });
-    }
 
     return [...groups.values()];
 }

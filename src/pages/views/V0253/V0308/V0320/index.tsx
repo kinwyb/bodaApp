@@ -38,7 +38,7 @@ const WeavingOutCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) 
             includeActualCapacity: true,
             actualCapacityMode: 'weaving',
         },
-        columnOptions: {groupTitle: '机型', captionMode: 'weaving', hasActualCapacity: true},
+        columnOptions: {groupTitle: '机型', captionMode: 'weaving'},
         showOrgSelect: false,
         workPlaceLabel: '产地',
         workPlaceOptions: () => [],

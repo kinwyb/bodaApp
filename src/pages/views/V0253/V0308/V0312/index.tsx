@@ -42,7 +42,7 @@ const SewingCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
             includeActualCapacity: true,
             actualCapacityMode: 'sewing',
         },
-        columnOptions: {groupTitle: '缝制分类', captionMode: 'sewing', hasActualCapacity: true},
+        columnOptions: {groupTitle: '缝制分类', captionMode: 'sewing'},
         showOrgSelect: true,
         orgIds: [ORG_BJ, ORG_VN],
         includeAllOrg: false,

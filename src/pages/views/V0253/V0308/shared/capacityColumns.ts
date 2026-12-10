@@ -13,7 +13,6 @@ const ZERO_STYLE = {bgColor: '#e0e0e0'};
 export type CapacityColumnOptions = {
     groupTitle: string;
     captionMode: 'weaving' | 'sewing';
-    hasActualCapacity: boolean;
     /**
      * 开头生效的实际产能（group → `24h * 7台 * 85%`）。
      * 有值时机型列头直接显示它，替代机型表上的默认配置；开头也就不再单列「实际产能」行。

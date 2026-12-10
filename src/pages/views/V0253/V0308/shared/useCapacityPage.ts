@@ -156,7 +156,7 @@ export function useCapacityPage(
                 loadCapacityLoads(config, query.orderCode),
             ]);
             setData({
-                machines: buildCapacityMachineGroups(machineRows, config.source, changes),
+                machines: buildCapacityMachineGroups(machineRows, config.source),
                 standards,
                 changes,
                 loads,
