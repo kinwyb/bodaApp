@@ -9,7 +9,7 @@
     "prebuild": "npm run menu:descriptions",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "node --test --experimental-strip-types src/components/grid-table/tag.test.ts src/utils/date.test.ts src/i18n/resolver.test.ts src/pages/agent/protocol/digital-twin.test.ts src/pages/agent/protocol/downlink/attachments.test.ts src/pages/agent/protocol/uplink/chat-send.test.ts src/pages/agent/timeline.test.ts src/pages/agent/ui-bridge/action-policy.test.ts src/pages/views/V0386/V0389/V0390/models/detail/partMatch.test.ts",
+    "test": "node --test --experimental-strip-types src/components/grid-table/tag.test.ts src/utils/date.test.ts src/i18n/resolver.test.ts src/pages/agent/protocol/digital-twin.test.ts src/pages/agent/protocol/downlink/attachments.test.ts src/pages/agent/protocol/uplink/chat-send.test.ts src/pages/agent/timeline.test.ts src/pages/agent/ui-bridge/action-policy.test.ts src/pages/views/V0386/V0389/V0390/models/detail/partMatch.test.ts src/store/tab-snapshot.test.ts",
     "i18n:check": "node scripts/check-i18n.mjs",
     "i18n:import-menu": "node scripts/import-legacy-menu-i18n.mjs",
     "i18n:pages:extract": "node scripts/extract-page-i18n.mjs",

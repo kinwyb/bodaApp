@@ -39,6 +39,12 @@ import {useFilesDock} from '../store/files-dock-context';
 import {buildTabKey, instanceOfParams, sameParams} from '../store/tab-key';
 import {TabActiveContext} from '../store/tab-active-context';
 import {TabTitleContext, type TabTitleScope} from '../store/tab-title-context';
+import {
+    clearTabSnapshot,
+    readTabSnapshot,
+    writeTabSnapshot,
+    type TabSnapshotMeta,
+} from '../store/tab-snapshot';
 import type {DesktopMenu} from '../api';
 import {getHttpTraceEnabled, setActiveView, subscribeHttpTrace} from '../api/http-trace';
 import {filterAvailableMenuTree} from '../services';
@@ -68,26 +74,27 @@ interface MenuMeta {
     trail: ViewTrailItem[];
 }
 
-/**
- * 一个页签的完整信息。
- *
- * - `key`：页签唯一标识（`view` 或 `view::实例标识`），见 tab-key.ts；
- * - `view`：菜单 View，用来解析页面组件（registry）与面包屑；
- * - `label`：菜单名，页签标题的默认值；
- * - `customTitle`：页面运行时指定的标题（优先于 label），见 useTabTitle。
- */
-interface TabMeta {
-    key: string;
-    view: string;
-    label: string;
-    customTitle?: string;
-    trail: ViewTrailItem[];
-    params?: Record<string, unknown>;
-}
+/** 页签完整信息；字段定义与刷新恢复的序列化规则见 store/tab-snapshot.ts */
+type TabMeta = TabSnapshotMeta;
 
 /** 页签上显示的文字：页面自定义过就用自定义的 */
 function displayTitle(meta: TabMeta, t: Translate): string {
     return meta.customTitle ?? t(meta.label, {scope: 'menu'});
+}
+
+/** sessionStorage 在隐私模式/受限环境可能抛异常；拿不到就退化为不持久化 */
+function sessionStore(): Storage | null {
+    try {
+        return window.sessionStorage;
+    } catch {
+        return null;
+    }
+}
+
+/** 菜单重命名或组织切换后，用当前菜单同步页签标题与面包屑 */
+function sameTrail(a: ViewTrailItem[], b: ViewTrailItem[]): boolean {
+    return a.length === b.length
+        && a.every((item, index) => item.view === b[index]?.view && item.name === b[index]?.name);
 }
 
 /*
@@ -274,11 +281,39 @@ const MainLayout: React.FC<{
 
     const [menuKeyword, setMenuKeyword] = useState('');
     const [searchOpen, setSearchOpen] = useState(false);
-    const [openKeys, setOpenKeys] = useState<string[]>([]);
+    /**
+     * 刷新恢复：只读一次 sessionStorage。
+     *
+     * 恢复的是 L1（页签集合/激活项）+ L2（view/params）；页面内部状态不恢复，
+     * 页面挂载后会按 params 重新取数。
+     */
+    const [initialTabs] = useState(() => {
+        const snapshot = readTabSnapshot(sessionStore(), userInfo?.UserID);
+        const tabs: TabMeta[] = [];
+        const seen = new Set<string>();
+        const push = (tab: TabMeta) => {
+            if (seen.has(tab.key)) return;
+            seen.add(tab.key);
+            tabs.push(tab);
+        };
+        push(HOME_TAB);
+        push(FILES_TAB);
+        snapshot?.tabs.forEach(push);
+
+        const activeKey = snapshot?.activeKey && tabs.some((tab) => tab.key === snapshot.activeKey)
+            ? snapshot.activeKey
+            : HOME_TAB.key;
+        return {tabs, activeKey, orgId: snapshot?.orgId ?? ''};
+    });
+    const snapshotOrgRef = useRef(initialTabs.orgId);
+    const [openKeys, setOpenKeys] = useState<string[]>(() => {
+        const active = initialTabs.tabs.find((tab) => tab.key === initialTabs.activeKey);
+        return active?.trail.slice(0, -1).map((item) => item.view) ?? [];
+    });
     // 页签状态由 ContextTabs 持有（右键关闭、keep-alive 都在里面）；
     // 这里只留镜像供菜单高亮 / 窗口标题等周边界面渲染，写操作一律走 ref。
-    const [openTabs, setOpenTabs] = useState<TabMeta[]>([HOME_TAB]);
-    const [activeTab, setActiveTab] = useState(HOME_TAB.key);
+    const [openTabs, setOpenTabs] = useState<TabMeta[]>(initialTabs.tabs);
+    const [activeTab, setActiveTab] = useState(initialTabs.activeKey);
     const tabsRef = useRef<ContextTabsHandle<TabMeta>>(null);
     /** 请求日志抽屉：可见性归壳，采集开关归 api/http-trace（关抽屉不影响记录） */
     const [httpLogOpen, setHttpLogOpen] = useState(false);
@@ -299,7 +334,17 @@ const MainLayout: React.FC<{
          * 子组件的 effect 先于父组件跑，晚一帧写会把首批请求记到上一个页签上。
          */
         setActiveView(tabs.find((tab) => tab.key === active)?.view ?? '');
-    }, []);
+        // 快照写入跟着页签变化走（右键关闭、标题变化、激活切换都会经过这里）。
+        // 固定页签不存：它们每次启动都会重新加入，存了反而可能造成顺序/重复问题。
+        const persistedTabs = tabs.filter(
+            (tab) => tab.key !== HOME_TAB.key && tab.key !== FILES_TAB.key,
+        );
+        writeTabSnapshot(sessionStore(), userInfo?.UserID, {
+            orgId: serviceOrg || snapshotOrgRef.current,
+            activeKey: active,
+            tabs: persistedTabs,
+        });
+    }, [serviceOrg, userInfo?.UserID]);
 
     // 停靠期间文件页签整块去右栏：主界面页签栏隐藏它（状态保留，取消固定原样回来）
     const filesHiddenKeys = useMemo(
@@ -324,9 +369,26 @@ const MainLayout: React.FC<{
     useEffect(() => {
         if (orgEpoch === prevOrgEpoch.current) return;
         prevOrgEpoch.current = orgEpoch;
+        snapshotOrgRef.current = serviceOrg || snapshotOrgRef.current;
         tabsRef.current?.reset([HOME_TAB, FILES_TAB], HOME_TAB.key);
         setOpenKeys([]);
-    }, [orgEpoch]);
+    }, [orgEpoch, serviceOrg]);
+
+    /**
+     * 刷新时 sessionStorage 里的快照可能来自另一个组织。
+     * 组织是异步从响应头拿到的，所以等 serviceOrg 到达后校验一次；
+     * 不一致就回到工作台，避免把 A 组织的页签继续挂在 B 组织下取数。
+     */
+    const restoredOrgCheckedRef = useRef(false);
+    useEffect(() => {
+        if (!serviceOrg) return;
+        snapshotOrgRef.current = serviceOrg;
+        if (restoredOrgCheckedRef.current) return;
+        restoredOrgCheckedRef.current = true;
+        if (initialTabs.orgId && initialTabs.orgId !== serviceOrg) {
+            tabsRef.current?.reset([HOME_TAB, FILES_TAB], HOME_TAB.key);
+        }
+    }, [serviceOrg, initialTabs.orgId]);
 
     /** View -> 菜单元数据（标签名 + 从根到当前的层级，用于面包屑） */
     const menuMetaMap = useMemo(() => {
@@ -345,6 +407,62 @@ const MainLayout: React.FC<{
         walk(visibleMenuTree, []);
         return map;
     }, [visibleMenuTree]);
+
+    /**
+     * 菜单权限加载完成后，剪掉已无权限/已下线的页签，并用当前菜单刷新标题与面包屑。
+     *
+     * menuMetaMap 为空时不动：可能是权限请求失败，不能据此把用户刚恢复的页签清空。
+     * 固定页签（工作台/文件浏览）不受菜单权限影响。
+     */
+    useEffect(() => {
+        if (menuLoading || menuMetaMap.size === 0) return;
+        const handle = tabsRef.current;
+        if (!handle) return;
+
+        const current = handle.getTabs();
+        const next: TabMeta[] = [];
+        let removed = false;
+
+        current.forEach((tab) => {
+            if (tab.key === HOME_TAB.key || tab.key === FILES_TAB.key) {
+                next.push(tab);
+                return;
+            }
+            const registeredView = resolveViewPath(tab.view);
+            const menuMeta = menuMetaMap.get(registeredView ?? tab.view);
+            if (!menuMeta) {
+                /*
+                 * 代码打开的页面不一定是菜单项（例如调试快捷入口）。
+                 * 快照里没有菜单面包屑（trail 为空）且 registry 仍能解析时保留；
+                 * 菜单页失去权限/下线时 trail 一定非空，按失效处理。
+                 */
+                if (registeredView && tab.trail.length === 0) {
+                    next.push(tab);
+                    return;
+                }
+                removed = true;
+                return;
+            }
+            next.push(
+                tab.label === menuMeta.label && sameTrail(tab.trail, menuMeta.trail)
+                    ? tab
+                    : {...tab, label: menuMeta.label, trail: menuMeta.trail},
+            );
+        });
+
+        const activeKey = handle.getActiveKey();
+        if (removed) {
+            const nextActive = next.some((tab) => tab.key === activeKey) ? activeKey : HOME_TAB.key;
+            handle.reset(next, nextActive);
+            return;
+        }
+
+        // 只更新标题/面包屑时走 updateTab，不重建页面实例
+        next.forEach((tab, index) => {
+            if (tab === current[index]) return;
+            handle.updateTab(tab.key, {label: tab.label, trail: tab.trail});
+        });
+    }, [menuLoading, menuMetaMap]);
 
     const displayTree = useMemo(
         () => filterMenuTree(
@@ -562,9 +680,10 @@ const MainLayout: React.FC<{
     );
 
     const handleLogout = useCallback(() => {
+        clearTabSnapshot(sessionStore(), userInfo?.UserID);
         logout();
         navigate('/login', {replace: true});
-    }, [logout, navigate]);
+    }, [logout, navigate, userInfo?.UserID]);
 
     const userMenuItems = useMemo(
         () => ({
@@ -775,8 +894,8 @@ const MainLayout: React.FC<{
                             <ContextTabs
                                 ref={tabsRef}
                                 className="main-tabs"
-                                initialTabs={[HOME_TAB, FILES_TAB]}
-                                initialActiveKey={HOME_TAB.key}
+                                initialTabs={initialTabs.tabs}
+                                initialActiveKey={initialTabs.activeKey}
                                 isClosable={(tab) => tab.key !== HOME_TAB.key && tab.key !== FILES_TAB.key}
                                 hiddenKeys={filesHiddenKeys}
                                 renderLabel={(tab) => displayTitle(tab, t)}
