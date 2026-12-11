@@ -58,8 +58,25 @@ function describe(condition: FilterCondition, type: FilterField['type']): string
     if (condition.min && condition.max) return `${condition.min} ~ ${condition.max}`;
     return condition.min ? `≥ ${condition.min}` : `≤ ${condition.max}`;
   }
+  if (condition.min !== undefined && condition.max !== undefined && String(condition.min) === String(condition.max)) {
+    return `= ${condition.min}`;
+  }
   if (condition.min !== undefined && condition.max !== undefined) return `${condition.min} ~ ${condition.max}`;
   return condition.min !== undefined ? `≥ ${condition.min}` : `≤ ${condition.max}`;
+}
+
+/**
+ * 数字区间只填了一端时，把这一端补到另一端。
+ *
+ * 用户只想筛一个具体值（如「数量 = 5」）时只填最小或只填最大就够了，
+ * 补成 [5, 5] 后过滤、标签、桥快照都按等值处理，不用两端各填一遍。
+ * `0` 是有效值，判空不能用 `!condition.min`。
+ */
+function fillNumberBounds(condition: FilterCondition): FilterCondition {
+  const noMin = condition.min === undefined || condition.min === '';
+  const noMax = condition.max === undefined || condition.max === '';
+  if (noMin === noMax) return condition;
+  return noMin ? { ...condition, min: condition.max } : { ...condition, max: condition.min };
 }
 
 /**
@@ -81,6 +98,8 @@ export const TableFilter: React.FC<TableFilterProps> = ({ fields, options, value
   }, [open, value]);
 
   const activeFields = useMemo(() => fields.filter((item) => !isEmpty(value[item.field])), [fields, value]);
+
+  const fieldTypes = useMemo(() => new Map(fields.map((item) => [item.field, item.type])), [fields]);
 
   const patch = useCallback((field: string, condition: FilterCondition) => {
     setDraft((prev) => ({ ...prev, [field]: condition }));
@@ -179,7 +198,8 @@ export const TableFilter: React.FC<TableFilterProps> = ({ fields, options, value
           onClick={() => {
             const next: FilterModel = {};
             Object.entries(draft).forEach(([field, condition]) => {
-              if (!isEmpty(condition)) next[field] = condition;
+              if (isEmpty(condition)) return;
+              next[field] = fieldTypes.get(field) === 'number' ? fillNumberBounds(condition) : condition;
             });
             onChange(next);
             setOpen(false);
