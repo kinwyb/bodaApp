@@ -55,10 +55,16 @@ const ProductionMonitorPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const {message, modal} = App.useApp();
     const [form] = Form.useForm<SearchValues>();
     const tableRef = useRef<FilterTableApi | null>(null);
+    const editingRef = useRef(false);
+    const loadSeqRef = useRef(0);
     const pendingQueryRef = useRef<(() => void) | null>(null);
     const [rows, setRows] = useState<ProductionMonitorRow[]>([]);
     const [query, setQuery] = useState<ProductionMonitorQueryState | null>(null);
     const [loading, setLoading] = useState(false);
+    const [editing, setEditing] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const savingCountRef = useRef(0);
+    const savingWaitersRef = useRef<Array<() => void>>([]);
     const [activeRow, setActiveRow] = useState<ProductionMonitorRow | null>(null);
     const [selectionCount, setSelectionCount] = useState(0);
     const [filters, setFilters] = useState<FilterModel>({});
@@ -75,6 +81,7 @@ const ProductionMonitorPage: React.FC<ViewPageProps> = ({view, trail}) => {
 
     const loadData = useCallback(async () => {
         if (!query) return;
+        const seq = ++loadSeqRef.current;
         setLoading(true);
         try {
             const result = await misProductionMonitorApi.queryList({
@@ -84,14 +91,19 @@ const ProductionMonitorPage: React.FC<ViewPageProps> = ({view, trail}) => {
                 MachineCode: query.machineCode,
                 RoomCode: query.roomCode,
             });
+            // 连续提交会并发刷新；只让最后一次请求回填，避免旧结果覆盖新数据
+            if (seq !== loadSeqRef.current) return;
             setRows((result.data ?? []).map(toRow));
             setActiveRow(null);
             setSelectionCount(0);
         } catch (error) {
+            if (seq !== loadSeqRef.current) return;
             void message.error(ErrorMessage(error, '数据加载失败'));
         } finally {
-            setLoading(false);
-            settleQuery();
+            if (seq === loadSeqRef.current) {
+                setLoading(false);
+                settleQuery();
+            }
         }
     }, [message, query, settleQuery]);
 
@@ -144,19 +156,56 @@ const ProductionMonitorPage: React.FC<ViewPageProps> = ({view, trail}) => {
         if (info.field !== 'Pieces') return;
         const rowId = String(info.record?.ID ?? '');
         if (!rowId) return;
-        void changePieces(rowId, toNumberOrZero(info.value)).catch((error) => {
-            void message.error(ErrorMessage(error, '数据修改失败'));
-        });
+        savingCountRef.current += 1;
+        setSaving(true);
+        void changePieces(rowId, toNumberOrZero(info.value))
+            .catch((error) => {
+                void message.error(ErrorMessage(error, '数据修改失败'));
+            })
+            .finally(() => {
+                savingCountRef.current = Math.max(0, savingCountRef.current - 1);
+                if (savingCountRef.current > 0) return;
+                setSaving(false);
+                const waiters = savingWaitersRef.current.splice(0);
+                waiters.forEach((resolve) => resolve());
+            });
     }, [changePieces, message]);
+
+    const toggleEditing = useCallback(async (): Promise<boolean> => {
+        if (editingRef.current) {
+            tableRef.current?.getTable()?.cancelEditCell();
+            // 回车提交后的保存是异步的：先等最后一批提交落库并刷新，再退出编辑态，
+            // 避免用户紧跟着点「取消编辑」时看起来把这次提交吞掉了。
+            if (savingCountRef.current > 0) {
+                await new Promise<void>((resolve) => {
+                    savingWaitersRef.current.push(resolve);
+                });
+            }
+            editingRef.current = false;
+            setEditing(false);
+            return false;
+        }
+        editingRef.current = true;
+        setEditing(true);
+        return true;
+    }, []);
+
+    const editableFields = useMemo<Record<string, string> | undefined>(
+        () => (editing ? PIECES_EDITABLE_FIELDS : undefined),
+        [editing],
+    );
 
     const commandContext = useMemo<ProductionMonitorCommandContext>(() => ({
         message,
         modal,
         tableRef,
+        editing,
+        saving,
         selectionCount,
         getSelectedRows,
+        toggleEditing,
         reload: loadData,
-    }), [message, modal, selectionCount, getSelectedRows, loadData]);
+    }), [message, modal, editing, saving, selectionCount, getSelectedRows, toggleEditing, loadData]);
     const commands = useProductionMonitorCommands(commandContext);
     const auditSelected = useCallback(() => runProductionMonitorAudit(commandContext), [commandContext]);
 
@@ -164,14 +213,16 @@ const ProductionMonitorPage: React.FC<ViewPageProps> = ({view, trail}) => {
         view,
         query,
         commands,
+        editing,
         activeRow,
         selectionCount,
         applyQuery,
         auditSelected,
+        toggleEditing,
         changePieces,
         openChangeLog,
         readTable: () => tableRef.current,
-    }), [view, query, commands, activeRow, selectionCount, applyQuery, auditSelected, changePieces, openChangeLog]);
+    }), [view, query, commands, editing, activeRow, selectionCount, applyQuery, auditSelected, toggleEditing, changePieces, openChangeLog]);
     const bridge = useMemo(() => createProductionMonitorBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);
 
@@ -233,7 +284,7 @@ const ProductionMonitorPage: React.FC<ViewPageProps> = ({view, trail}) => {
                 exportName={t("产量差异调整")}
                 filters={filters}
                 onFilterChange={setFilters}
-                editableFields={PIECES_EDITABLE_FIELDS}
+                editableFields={editableFields}
                 editCellTrigger="click"
                 onCellValueChange={handlePiecesChange}
                 onSelectedChange={(info) => setActiveRow((info.record as ProductionMonitorRow | undefined) ?? null)}

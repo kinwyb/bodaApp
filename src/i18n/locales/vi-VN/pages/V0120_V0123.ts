@@ -34,4 +34,6 @@ export default {
   "踩毛边员工名称": "Tên công nhân may phôi",
   "踩毛边员工编号": "Số hiệu công nhân may phôi",
   "踩毛边金额": "Số tiền may phôi thô",
+  "取消编辑": "Hủy chỉnh sửa",
+  "保存中…": "Đang lưu…",
 } satisfies LocaleMessages;

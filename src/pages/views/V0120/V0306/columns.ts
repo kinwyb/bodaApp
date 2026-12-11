@@ -12,9 +12,9 @@ export const OUT_STORE_DETAIL_COLUMNS: AppColumnDef[] = [
     {field: 'ProductCode', title: '物料号', width: 110, filterType: 'text'},
     {field: 'ProductName', title: '物料名称', width: 150, filterType: 'text'},
     {field: 'Color', title: '颜色', width: 90, filterType: 'text'},
-    {field: 'Size', title: '尺码', width: 70, filterType: 'enum'},
+    {field: 'Size', title: '尺码', width: 70, filterType: 'text'},
     {field: 'DispatchNo', title: '派工单号', width: 125, filterType: 'text'},
     {field: 'DataShiftStart', title: '班次时间', width: 150, filterType: 'text'},
     {field: 'MachCode', title: '机台号', width: 90, dataType: 'int', filterType: 'number'},
-    {field: 'Qty', title: '数量', width: 90, dataType: 'int', aggregate: 'sum', filterType: 'number'},
+    {field: 'Qty', title: '数量', width: 90, dataType: 'int', aggregate: 'sum'},
 ];

@@ -34,4 +34,6 @@ export default {
   "踩毛边员工名称": "Flash staff name",
   "踩毛边员工编号": "Flash employee number",
   "踩毛边金额": "On amount of burrs",
+  "取消编辑": "Cancel edit",
+  "保存中…": "Saving…",
 } satisfies LocaleMessages;

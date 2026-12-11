@@ -11,10 +11,12 @@ export type ProductionMonitorBridgeContext = {
     view: string;
     query: ProductionMonitorQueryState | null;
     commands: CommandItem[];
+    editing: boolean;
     activeRow: ProductionMonitorRow | null;
     selectionCount: number;
     applyQuery: (next: ProductionMonitorQueryState) => Promise<void>;
     auditSelected: () => Promise<void>;
+    toggleEditing: () => Promise<boolean>;
     changePieces: (rowId: string, pieces: number) => Promise<void>;
     openChangeLog: (rowId: string) => void;
     readTable: () => FilterTableApi | null;
@@ -25,16 +27,18 @@ const GUIDE: UIGuide = {
     steps: [
         '首屏不自动查询：先用 query.set 设置开始/结束日期（YYYY-MM-DD），再读 data.page',
         '批量审核先用 data.select 选中多行（首列勾选框会同步），审核只提交选中且尚未审核的记录',
-        '调整正品产量用 data.changePieces；查看/调整明细记录用 data.openChangeLog 或双击数据行',
+        '调整正品产量先执行 edit 进入编辑态，再用 data.changePieces；查看/调整明细记录用 data.openChangeLog 或双击数据行',
     ],
     terms: {
         Status: '界面派生：Flag=1 显示审核，Flag2=1 显示调整',
         ZPTime: '界面派生：Cycle * Pieces / 3600，接口不返回',
-        Pieces: '正品产量，可在表格内联修改',
+        Pieces: '正品产量，执行 edit 进入编辑态后可在表格内联修改',
         DispatchNo: '派工单号；查询条里的派工单号是表内筛选，不会重新请求后端',
     },
     cautions: [
         'query.set 会重新请求后端；data.filter 只在已查回结果里筛选',
+        '未执行 edit 时正品产量只读；edit 是切换命令，再执行一次退出编辑态',
+        '回车提交后保存是异步的：保存完成前 edit 会显示「保存中…」并等待，不会丢掉最后一次提交',
         '底部统计行不是业务记录，不要把它当订单行',
         '打开调整记录弹窗前只校验 fmid 是否存在，明细在弹窗内加载一次',
         '补打条码/打印按项目约定未迁',
@@ -98,6 +102,7 @@ export function createProductionMonitorBridge(read: () => ProductionMonitorBridg
             if (!rowId) throw new Error('请传 rowId（来自 data.page 的 rowId）');
             const pieces = Number(params.pieces);
             if (!Number.isInteger(pieces) || pieces < 0) throw new Error('pieces 必须是非负整数');
+            if (!read().editing) throw new Error('请先执行 edit 进入编辑态，再调整正品产量');
             await read().changePieces(rowId, pieces);
             return `已将 ${rowId} 的正品产量调整为 ${pieces}`;
         },
@@ -112,9 +117,15 @@ export function createProductionMonitorBridge(read: () => ProductionMonitorBridg
     read().commands.forEach((item) => {
         if (!item.onClick) return;
         handlers[item.key] = async () => {
-            const latest = read().commands.find((command) => command.key === item.key) ?? item;
-            if (latest.disabled) return `「${latest.label}」现在不可用：请先用 data.select 选中记录`;
-            await Promise.resolve(latest.onClick?.());
+        const latest = read().commands.find((command) => command.key === item.key) ?? item;
+        if (latest.disabled) return `「${latest.label}」现在不可用：请先用 data.select 选中记录`;
+        if (latest.key === 'edit') {
+            const next = await read().toggleEditing();
+            return next
+                ? '已进入编辑态；可点击「正品产量」单元格或调用 data.changePieces 修改'
+                : '已退出编辑态，正品产量恢复只读';
+        }
+        await Promise.resolve(latest.onClick?.());
             return latest.waitConfirm
                 ? `「${latest.label}」已触发，等待用户确认`
                 : `已执行：${latest.label}`;
@@ -144,7 +155,11 @@ export function createProductionMonitorBridge(read: () => ProductionMonitorBridg
                         group: 'toolbar' as const,
                         disabled: item.disabled,
                         waitConfirm: item.waitConfirm,
-                        disabledReason: item.disabled ? '需要先选中至少一条记录：用 data.select 传 rowId' : undefined,
+                        disabledReason: item.disabled
+                            ? item.key === 'edit'
+                                ? '正在保存，保存完成后才能退出编辑态'
+                                : '需要先选中至少一条记录：用 data.select 传 rowId'
+                            : undefined,
                     })),
                     ...tableBridge.actions(),
                     {
@@ -157,6 +172,8 @@ export function createProductionMonitorBridge(read: () => ProductionMonitorBridg
                         id: 'data.changePieces',
                         label: '调整正品产量',
                         group: 'row',
+                        disabled: !ctx.editing,
+                        disabledReason: ctx.editing ? undefined : '先执行 edit 进入编辑态',
                         params: [
                             {name: 'rowId', type: 'text', required: true, hint: '来自 data.page 的 rowId'},
                             {name: 'pieces', type: 'number', required: true, hint: '非负整数'},

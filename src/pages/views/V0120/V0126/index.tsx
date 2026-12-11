@@ -14,15 +14,13 @@ import {useAuth} from '@/store/auth-context';
 import {formatDate, now, toDayjs} from '@/utils';
 import {createProduceDataBridge, type ProduceDataBridgeContext, type ProduceDataQuery} from './bridged';
 import {createProduceDataColumns} from './columns';
-import {useProduceDataCommands, type ProduceDataCommandContext} from './command';
+import {type ProduceDataCommandContext, useProduceDataCommands} from './command';
 import {QtyChangeModal} from './models/qtyChange';
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
+import {ORG_VN} from "@/store/orgs.ts";
 
 const t = createPageTranslator("V0120_V0126");
-
-
-const VN_ORG_ID = '0001E610000000KWHO9D';
 
 type SearchValues = {
     dateRange: [Dayjs, Dayjs];
@@ -44,7 +42,7 @@ const ProduceDataPage: React.FC<ViewPageProps> = ({view, trail}) => {
         machCode: '',
     }));
     const initialRange = useMemo<[Dayjs, Dayjs]>(() => [now().add(-1, 'day'), now()], []);
-    const isVietnam = userInfo?.OrgID === VN_ORG_ID;
+    const isVietnam = userInfo?.OrgID === ORG_VN;
     const columns = useMemo(() => createProduceDataColumns(isVietnam), [isVietnam]);
     const pendingQueryRef = useRef<(() => void) | null>(null);
 

@@ -1,5 +1,5 @@
 import type { ColumnsDefine, TextColumnDefine, TYPES } from '@visactor/vtable';
-import { formatDate, formatDateTime } from '@/utils';
+import { formatDate, formatDateTime, isDebugEnv } from '@/utils';
 import type { Translate } from '@/i18n';
 import { translate as defaultTranslate } from '@/i18n';
 import type { GroupAggregate, GroupAggregateType } from './group';
@@ -743,7 +743,8 @@ export function describeRangeHit(
  * 从列定义里收集「配了 `filterType` 的列」（给 FilterTable 的筛选面板用）。
  *
  * 规则与 collectGroupableColumns 一致：递归展开分组表头，只取有 `field` 的叶子列；
- * `title` 是函数就先调一次拿文本；同一个字段只保留第一次出现。顺序与 columns 一致。
+ * `title` 是函数就先调一次拿文本；同一个字段只保留第一次出现（**筛选声明也以第一处为准**，
+ * 写在后面那列会被忽略，dev 下会告警）。顺序与 columns 一致。
  * 没配 `filterType` 的列不参与筛选。
  *
  * `filterRangeEnd` 指向的列会从结果里剔除：它已经和开始列合成一条条件，
@@ -787,7 +788,29 @@ export function collectFilterFields(
         walk(nested);
         continue;
       }
-      if (typeof cell.field !== 'string' || seen.has(cell.field)) continue;
+      if (typeof cell.field !== 'string') continue;
+      if (seen.has(cell.field)) {
+        /*
+         * 同名字段只认第一次出现那列的筛选声明。后面这处若又配了筛选，会被静默丢掉 ——
+         * 这正是「列上配了 filterRangeEnd、面板里却没有这个筛选」最常见的成因
+         * （V0126 的 DateShiftStart 就是：数据日期在前、班次开始时间在后）。
+         * 开发期喊一声，别让人对着面板猜。
+         */
+        if (
+          isDebugEnv
+          && (cell.filterType !== undefined
+            || cell.filterRangeEnd !== undefined
+            || cell.filterMatch !== undefined
+            || cell.filterHit !== undefined
+            || cell.filterTitle !== undefined)
+        ) {
+          console.warn(
+            `[collectFilterFields] 字段「${cell.field}」在列定义里出现了多次：`
+              + '筛选声明只认第一次出现的那一列，这一处的配置被忽略。',
+          );
+        }
+        continue;
+      }
       seen.add(cell.field);
       const rawTitle = cell.title;
       const rawTitleText =
