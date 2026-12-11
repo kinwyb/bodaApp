@@ -22,7 +22,7 @@ export const DELIVER_PLAN_COLUMNS: AppColumnDef[] = [
         filterType: 'date',
     },
     {field: 'ZHDate', title: '预计走货期', width: 110, dataType: 'date', sortable: true, filterType: 'date'},
-    {field: 'Qty', title: '数量', width: 90, dataType: 'int', sortable: true, filterType: 'number', aggregate: 'sum'},
+    {field: 'Qty', title: '数量', width: 90, dataType: 'int', sortable: true, aggregate: 'sum'},
     {
         field: 'ZHMonth',
         title: '走货月份',

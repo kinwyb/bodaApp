@@ -9,9 +9,10 @@ import type {Dayjs} from 'dayjs';
 import {type FieldConfig, type FieldMapping, N, OpS, S, sqlApi} from './sql';
 import {pickByEnv, toStringOrEmpty} from "@/utils";
 import {
-    YupaiOrderCompleteDeliverPlanSchema,
     type YupaiOrderCompleteDeliverPlan as YupaiOrderCompleteDeliverPlanDto,
+    YupaiOrderCompleteDeliverPlanSchema,
 } from '../schemas/plan/yupaiOrderCompleteDeliverPlan';
+import type {AppColumnDef} from "@/components/grid-table";
 
 /** 尺码列标题，按界面原样展示 */
 export const YupaiMachineSizeHeader = [
@@ -31,9 +32,24 @@ export const YupaiMachineSizeHeader = [
     '16/1584',
     '17/1680',
     '18/1766',
-    '21/1290',
     '21/1904'
 ];
+
+export const YupaiMachineSizeColumn: AppColumnDef[] = YupaiMachineSizeHeader.map((title, index) => {
+    const field = `MCSize${index + 1}`;
+    return {
+        field,
+        title,
+        width: 82,
+        dataType: 'int',
+        aggregate: 'sum',
+        fieldFormat: (record: YupaiOrder) => {
+            const value = record[field];
+            if (value === null || value === undefined || value === '') return '';
+            return Number(value) > 0 ? value : '';
+        },
+    };
+});
 
 /**
  * 预订单记录：**后端接口真实返回的形状**（字段与后端返回一致），不含派生字段。

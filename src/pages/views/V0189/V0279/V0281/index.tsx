@@ -18,7 +18,7 @@ import {DATE_FORMAT, formatDate, now} from "@/utils";
 import {COLUMNS} from "@/pages/views/V0189/V0279/V0281/columns.ts";
 import {usePageTitle, useTabTitle} from "@/store/tab-title-context";
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
 
 const t = createPageTranslator("V0189_V0279_V0281");
 
@@ -135,10 +135,10 @@ const YupaiOrderChangePage: React.FC<ViewPageProps> = ({trail, params}) => {
                 <Form.Item name="status" hidden={true}>
                     <Select placeholder={t("状态")} allowClear style={{width: 120}} options={actionOptions}/>
                 </Form.Item>
-                <Form.Item name="dateRange">
+                <Form.Item name="dateRange" label={t("变更日期")}>
                     <DatePicker.RangePicker/>
                 </Form.Item>
-                <Form.Item name="orderCode">
+                <Form.Item name="orderCode" label={t('订单号')}>
                     <Input placeholder={t("订单号")} allowClear/>
                 </Form.Item>
                 <Form.Item>

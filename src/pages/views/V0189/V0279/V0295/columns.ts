@@ -9,7 +9,7 @@ function blankWhenZero(value: unknown): unknown {
 
 /** 已下单汇总主表 */
 export const YUPAI_COMPLETE_GROUP_COLUMNS: AppColumnDef[] = [
-    {field: 'OrderCode', title: '订单号', width: 110, filterType: 'enum'},
+    {field: 'OrderCode', title: '订单号', width: 110, filterType: 'text'},
     {field: 'CompleteDate', title: '下单日期', width: 109, dataType: 'date', filterType: 'date'},
     {field: 'BillNo', title: 'NC合同编号', width: 120, filterType: 'text'},
     {

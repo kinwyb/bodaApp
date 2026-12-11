@@ -29,8 +29,7 @@ const DATE_TYPE_OPTIONS: Array<{value: YupaiOrderCompleteDateType; label: string
 
 type SearchValues = {
     dateType: YupaiOrderCompleteDateType;
-    startDate: Dayjs;
-    endDate: Dayjs;
+    dateRange: [Dayjs, Dayjs];
 };
 
 /**
@@ -112,8 +111,7 @@ const YupaiCompletedPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
     const applyQuery = useCallback((next: YupaiCompletedQuery): Promise<boolean> => {
         form.setFieldsValue({
             dateType: next.dateType,
-            startDate: toDayjs(next.startDate),
-            endDate: toDayjs(next.endDate),
+            dateRange: [toDayjs(next.startDate)!, toDayjs(next.endDate)!],
         });
 
         pendingLoadRef.current?.resolve(false);
@@ -145,13 +143,13 @@ const YupaiCompletedPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
                 layout="inline"
                 initialValues={{
                     dateType: 2,
-                    startDate: defaultRange[0],
-                    endDate: defaultRange[1],
+                    dateRange: defaultRange,
                 }}
                 onFinish={(values) => {
+                    const [start, end] = values.dateRange;
                     setQuery({
-                        startDate: values.startDate.format(DATE_FORMAT),
-                        endDate: values.endDate.format(DATE_FORMAT),
+                        startDate: start.format(DATE_FORMAT),
+                        endDate: end.format(DATE_FORMAT),
                         dateType: values.dateType,
                     });
                 }}
@@ -159,11 +157,8 @@ const YupaiCompletedPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
                 <Form.Item name="dateType" label={t("日期类型")}>
                     <Select style={{width: 110}} options={DATE_TYPE_OPTIONS}/>
                 </Form.Item>
-                <Form.Item name="startDate" label={t("开始日期")}>
-                    <DatePicker allowClear={false}/>
-                </Form.Item>
-                <Form.Item name="endDate" label={t("结束日期")}>
-                    <DatePicker allowClear={false}/>
+                <Form.Item name="dateRange" label={t("日期")}>
+                    <DatePicker.RangePicker allowClear={false}/>
                 </Form.Item>
                 <Form.Item>
                     <Space>

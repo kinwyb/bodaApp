@@ -35,7 +35,7 @@ import {
 } from '@/pages/agent/ui-bridge';
 import {toStringOrEmpty} from '@/utils';
 import type {FormMode} from '../command';
-import {MACHINE_SIZE_FIELD_HINTS, MACHINE_SIZE_GUIDE_TERM} from '../machineSize';
+import {MACHINE_SIZE_GUIDE_TERM} from '../machineSize';
 import {DETAIL_COLUMNS, HD_WORK_OPTIONS, type yupaiOrderDetailRow} from './yupaiOrderEditColumns';
 import type {yupaiOrderFormValues} from './yupaiOrderEdit';
 
@@ -80,7 +80,6 @@ const DETAIL_FIELDS: Array<{
     label: string;
     type: UIFieldType;
     options?: string[];
-    hint?: string;
 }> =
     DETAIL_COLUMNS.map((column) => ({
         field: column.field,
@@ -92,7 +91,6 @@ const DETAIL_FIELDS: Array<{
                     ? 'select'
                     : 'text',
         options: column.field === 'HDWorkName' ? HD_WORK_OPTIONS.map((item) => item.value) : undefined,
-        hint: MACHINE_SIZE_FIELD_HINTS[column.field],
     }));
 
 /** 明细里不归用户填的内部字段：写回时原样带回来，别让 agent 改 */

@@ -35,7 +35,6 @@ function qtyColumn(field: string, title: string): AppColumnDef {
         dataType: 'int',
         aggregate: 'sum',
         sortable: false,
-        filterType: 'text',
         fieldFormat: (record: Record<string, unknown>) => {
             const value = record[field];
             if (value === null || value === undefined || value === '') return '';

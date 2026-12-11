@@ -7,9 +7,9 @@ import type {AppColumnDef} from "@/components/grid-table/columnBuilder.ts";
 export const COLUMNS: AppColumnDef[] = [
     {field: 'WorkPlace', title: '产地', width: 90, filterType: 'enum'},
     {field: 'ChangeDate', title: '修改日期', width: 100, dataType: 'date', sortable: true},
-    {field: 'OrderCode', title: '订单号', width: 110, sortable: true, filterType: 'enum'},
-    {field: 'StyleCode', title: '款号', width: 110, filterType: 'enum'},
-    {field: 'ProductName', title: '款式描述', width: 150, filterType: 'enum'},
+    {field: 'OrderCode', title: '订单号', width: 110, sortable: true, filterType: 'text'},
+    {field: 'StyleCode', title: '款号', width: 110, filterType: 'text'},
+    {field: 'ProductName', title: '款式描述', width: 150, filterType: 'text'},
     {field: 'Number', title: '款式数量', width: 80, dataType: 'int', sortable: true},
     {field: 'QRDate', title: '确认日期', width: 100, dataType: 'date'},
     {field: 'ZHDate', title: '走货日期', width: 100, dataType: 'date'},

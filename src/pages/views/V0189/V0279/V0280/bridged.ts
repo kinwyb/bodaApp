@@ -28,7 +28,7 @@ import {createTableBridge} from '@/pages/agent/ui-bridge';
 import type {UIBridgeHandler, UIBridgeHost} from '@/pages/agent/ui-bridge';
 import {toStringOrEmpty} from '@/utils';
 import {COLUMNS} from './columns';
-import {MACHINE_SIZE_FIELD_HINTS, MACHINE_SIZE_GUIDE_TERM} from './machineSize';
+import {MACHINE_SIZE_GUIDE_TERM} from './machineSize';
 
 /**
  * 页面自述：告诉 agent 这一页该怎么操作。
@@ -42,8 +42,8 @@ const PREORDER_GUIDE: UIGuide = {
     steps: [
         '数据行不在快照里：用 data.page 传 offset / limit 取，offset 0 = 用户屏幕第 1 行（「第 5 条」就传 offset=4）',
         'data.page 默认只回关键列（结果里的 fields 会写明给了哪些）：要别的列就传 fields，要全部列传 fields="*"',
-        '问「12寸960针机器有多少量」这类尺码分布时，把对应列加进 data.page 的 fields：' +
-            '12/960 = MCSize1、13/1152 = MCSize3（完整对应见术语「尺码分布(寸/针机型)」）',
+        '问「12寸960针机器有多少量」这类尺码分布时，把对应列加进 data.page 的 fields' +
+            '（寸/针与字段的对应见术语「尺码分布(寸/针机型)」）',
         '要看表格上没显示的字段（主键、分批明细、状态位等）或核对整单：用 data.row 传 rowId 取完整一行',
         '筛列表用 data.filter（列上配了 filterType 的都能筛，页面没有另外的查询条件）：' +
             '枚举值直接给值（多个用逗号）、文本给关键字、日期写「起~止」如 2026-11-01~2026-11-13',
@@ -166,7 +166,6 @@ export function createYupaiOrderBridge(read: () => YupaiOrderBridgeContext): UIB
         columnHints: {
             WorkPlace: '可选值：越南工厂 / 义乌工厂',
             YPDate: '预排日期，格式 YYYY-MM-DD；筛选按区间给（2026-11-01~2026-11-13）',
-            ...MACHINE_SIZE_FIELD_HINTS,
         },
         // 页面工具栏的 disabled 读 activeRow（React state），选中后要等它落地再回执
         waitSelected: (rowId) => waitForActiveRow(() => read().readActiveRow(), rowId),

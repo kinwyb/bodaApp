@@ -20,7 +20,7 @@ import {createTableBridge} from '@/pages/agent/ui-bridge';
 import type {UIBridgeHost} from '@/pages/agent/ui-bridge';
 import {PRESCHEDULE_COLUMNS} from './columns';
 // 机型列「寸/针」的术语表暂时住在 V0280，等第三处用到再提到共用位置 —— 复制一份必然漂移
-import {MACHINE_SIZE_FIELD_HINTS, MACHINE_SIZE_GUIDE_TERM} from '../V0280/machineSize';
+import {MACHINE_SIZE_GUIDE_TERM} from '../V0280/machineSize';
 
 /** 页面级查询条件（顶部表单）：改完会重新查库 */
 export interface PrescheduleQuery {
@@ -168,7 +168,6 @@ export function createPrescheduleBridge(read: () => PrescheduleBridgeContext): U
             XDMonth: '下单月份：按确认下单期(QRDate)算出的年月，界面派生列',
             Qty: '整单总数量',
             Number: '款式数量（与 Qty 不同：这是一单里这一款的数量）',
-            ...MACHINE_SIZE_FIELD_HINTS,
         },
     });
 

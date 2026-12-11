@@ -1,9 +1,10 @@
 import type {AppColumnLeafDef} from '@/components/grid-table/columnBuilder';
 import {
     registerAntdInputEditor,
-    registerAntdNumberEditor, registerAntdSelectEditor,
+    registerAntdNumberEditor,
+    registerAntdSelectEditor,
 } from '@/components/grid-table/editors/register';
-import {yupaiApi, YupaiMachineSizeHeader} from '@/api/modules/yupai';
+import {yupaiApi, YupaiMachineSizeColumn, YupaiMachineSizeHeader} from '@/api/modules/yupai';
 import {DETAIL_FIELD_RULES, yupaiService} from '@/services/yupai';
 import {isBlank, toStringOrEmpty} from "@/utils";
 
@@ -68,12 +69,7 @@ export const DETAIL_COLUMNS: AppColumnLeafDef[] = [
     {field: 'MWeight', title: '中码下机克重', width: 108, dataType: 'double'},
     {field: 'MCycle', title: '中码下机时间', width: 108, dataType: 'double'},
     {field: 'MSewWt', title: '缝制工时', width: 88, dataType: 'double'},
-    ...YupaiMachineSizeHeader.map((title, index) => ({
-        field: `MCSize${index + 1}`,
-        title,
-        width: 82,
-        dataType: 'int' as const,
-    })),
+    ...(YupaiMachineSizeColumn as AppColumnLeafDef[])
 ];
 
 // ─── 单字段校验规则 ──────────────────────────────────────────────────────────
@@ -146,9 +142,9 @@ function registerDetailEditor(column: AppColumnLeafDef): string {
                 const styleDefaultValue = await yupaiApi.styleDefaultValue(value);
                 if (styleDefaultValue.data) {
                     row.setFields({
-                        MCycle:styleDefaultValue.data.MCycle,
-                        MWeight:styleDefaultValue.data.MWeight,
-                        HDWorkName:styleDefaultValue.data.HDWorkName,
+                        MCycle: styleDefaultValue.data.MCycle,
+                        MWeight: styleDefaultValue.data.MWeight,
+                        HDWorkName: styleDefaultValue.data.HDWorkName,
                     })
                 }
                 return undefined;
