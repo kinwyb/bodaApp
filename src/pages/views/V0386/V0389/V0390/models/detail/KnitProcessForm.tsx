@@ -9,7 +9,7 @@ import {usePageI18n} from '@/i18n/context';
 import type {KnitProcessFormApi, MaterialRow, SizeSpecRow} from '../../types';
 import {MaterialTable, type MaterialTableApi} from './MaterialTable';
 import {SizeSpecTable, type SizeSpecTableApi} from './SizeSpecTable';
-import type {DetailRowBase} from './EditableDetailTable';
+import type {EditableRowBase} from '@/components/editable-table';
 import {createMaterialRow, createSizeSpecRow} from './rows';
 import {stripRowIdentity} from './rowIdentity';
 
@@ -27,15 +27,15 @@ const toSizeSpecRows = (rows: KnitProcessSizeSpec[] | null | undefined): SizeSpe
 const toMaterialRows = (rows: KnitProcessMaterial[] | null | undefined): MaterialRow[] =>
     (rows ?? []).map((row, index) => ({...createMaterialRow(`mi${index}`), ...row}));
 
-const hasContent = <TRow extends DetailRowBase>(row: TRow) =>
+const hasContent = <TRow extends EditableRowBase>(row: TRow) =>
     !isBlankExcept(row, ['__key', SEQUENCE_FIELD]);
 
-const stripKeys = <TRow extends DetailRowBase>(rows: TRow[]): Array<Omit<TRow, '__key'>> => rows
+const stripKeys = <TRow extends EditableRowBase>(rows: TRow[]): Array<Omit<TRow, '__key'>> => rows
     .filter(hasContent)
     .map(({__key: _key, ...rest}) => rest as Omit<TRow, '__key'>);
 
 /** 只在编辑态调用：末尾补一行可输入的空白行；只读态不补 */
-const ensureTail = <TRow extends DetailRowBase>(rows: TRow[], blank: () => TRow): TRow[] => {
+const ensureTail = <TRow extends EditableRowBase>(rows: TRow[], blank: () => TRow): TRow[] => {
     if (rows.length === 0) return [blank()];
     return hasContent(rows[rows.length - 1]) ? [...rows, blank()] : rows;
 };

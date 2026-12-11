@@ -1,5 +1,5 @@
 import type {KnitProcessMaterial, KnitProcessQuery, KnitProcessSizeSpec} from '@/api';
-import type {EditableTableApi} from './models/detail/EditableDetailTable';
+import type {EditableTableApi} from '@/components/editable-table';
 
 /** 尺寸规格表的行：直接继承接口结构，__key 只在本表内当 rowId 用 */
 export type SizeSpecRow = KnitProcessSizeSpec & {__key: string};

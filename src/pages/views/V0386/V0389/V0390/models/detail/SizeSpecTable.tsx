@@ -6,9 +6,10 @@ import type {AppColumnDef} from '@/components/grid-table';
 import {scopedEditorKey, useEditorScope} from '@/components/nc/bomMatrix/editorScope';
 import {toStringOrEmpty} from '@/utils';
 import type {SizeSpecRow} from '../../types';
-import {EditableDetailTable, type EditableTableApi} from './EditableDetailTable';
+import {EditableTable, type EditableTableApi} from '@/components/editable-table';
 import {PART_SELECT_EDITOR, PartSelectModal} from './PartSelectModal';
 import {findPartByKeyword} from './partDirectory';
+import {DETAIL_IDENTITY_FIELDS} from './rowIdentity';
 import {createSizeSpecRow} from './rows';
 
 /** 尺寸规格表对外只暴露这一种行对象，桥与表单不再用通用 Record */
@@ -132,7 +133,7 @@ export const SizeSpecTable = forwardRef<SizeSpecTableApi, Props>(function SizeSp
 
     return (
         <>
-            <EditableDetailTable
+            <EditableTable
                 ref={tableRef}
                 value={value}
                 fields={FIELDS}
@@ -141,8 +142,8 @@ export const SizeSpecTable = forwardRef<SizeSpecTableApi, Props>(function SizeSp
                 onChange={onChange}
                 onDelete={onDelete}
                 createRow={createRow}
+                identityFields={DETAIL_IDENTITY_FIELDS}
                 editable={editable}
-                flush
             />
             {/* 部位选择弹窗（编辑器模式：格子里点放大镜打开，选完回填两列） */}
             <PartSelectModal

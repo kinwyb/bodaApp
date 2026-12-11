@@ -1,24 +1,34 @@
 import React, {useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState} from 'react';
-import {Button} from 'antd';
-import {DeleteOutlined} from '@ant-design/icons';
 import {
     type AppColumnDef,
     GridTable,
     type GridTableCanEditCellHook,
     type GridTableCellValueChangeInfo,
     type GridTableMenuConfig,
-    type GridTableSelectedRowChangeInfo,
 } from '@/components/grid-table';
 import {registerAntdEditors} from '@/components/grid-table/editors/register';
 import {usePageI18n} from '@/i18n/context';
 import {isBlankFields} from '@/utils';
-import {stripRowIdentity} from './rowIdentity';
 
-/** 明细行的最小约束：__key 只在本表内有效，提交时会剥掉 */
-export type DetailRowBase = {__key: string};
+/**
+ * 带常用菜单的可编辑表格（**任何需要「边看边改 + 增删行」的表格都能用**，不限明细）。
+ *
+ * 它把「一张可编辑表格总要做的那几件事」收在一层里，调用方只需要提供行对象与列定义：
+ * 序号按行序重排、末尾自动补空白行、右键菜单（上移 / 下移 / 复制本行 / 下方插入）、
+ * 右上角「删除选中行」、单元格编辑回写、底部统计行。
+ *
+ * 典型用法：详情页里一个卡片一张表（BOM、尺寸规格、报价成本），
+ * 也可以用在弹窗里做多行录入 —— 行结构由调用方决定，这里的 `__key` 只是本表内的行标识。
+ *
+ * 与 `GridTable` 的分工：`GridTable` 是渲染层（列、编辑、筛选全都要自己接），
+ * 这一层是「编辑态交互」的默认实现；需要自定义交互时直接用 `GridTable`。
+ */
 
-/** 一张可编辑明细表的命令式 API；具体表用各自的行对象收窄 */
-export type EditableTableApi<TRow extends DetailRowBase> = {
+/** 行的最小约束：`__key` 只在本表内当行标识，提交给后端前会剥掉 */
+export type EditableRowBase = {__key: string};
+
+/** 一张可编辑表格的命令式 API；具体表用各自的行对象收窄 */
+export type EditableTableApi<TRow extends EditableRowBase> = {
     /** 提交 / 桥读取用：过滤掉末尾空白行，保留 rowId（__key） */
     getRows: () => TRow[];
     addRow: (values?: Partial<Omit<TRow, '__key'>>, afterRowId?: string) => string;
@@ -34,7 +44,7 @@ export type EditableTableApi<TRow extends DetailRowBase> = {
     setRows: (rows: TRow[]) => void;
 };
 
-type Props<TRow extends DetailRowBase> = {
+export type EditableTableProps<TRow extends EditableRowBase> = {
     value: TRow[];
     /** 可编辑字段（列定义里其它列只读）；序号列不要放进来 */
     fields: ReadonlyArray<keyof TRow & string>;
@@ -48,29 +58,104 @@ type Props<TRow extends DetailRowBase> = {
     onDelete: (row: TRow) => Promise<boolean>;
     /** 新建一行（__key 由本组件生成）；各表在这里补齐自己的所有字段 */
     createRow: (key: string) => TRow;
+    /**
+     * 判断「整行没填过内容」只看这些字段（默认 = `fields`）。
+     *
+     * 有些列在新建行时就有默认值（损耗率、单位…），它们不该让空白行算作有内容 ——
+     * 否则末尾自动补的那一行会永远「不空」，保存时被当成真实数据提交。
+     */
+    blankFields?: ReadonlyArray<string>;
+    /**
+     * 复制本行时要剥掉的身份字段（各表自己的主键）。
+     *
+     * 这些主键属于来源行：原样复制后删除会按来源主键调后端，删掉别人的数据。
+     * 默认不剥（表里没有主键时无需传）。
+     */
+    identityFields?: ReadonlyArray<string>;
     /** 只读态：不给编辑单元格，也不显示删除按钮 */
     editable?: boolean;
-    /** 贴边模式：父卡片 body padding 已去掉时，按钮行自己留内边距，表格贴边框 */
-    flush?: boolean;
+    /**
+     * 是否允许增删行（默认 true）。
+     *
+     * 单行表（一组参数只录一次：工资、制造费用）传 false —— 关掉删除按钮、右键菜单，
+     * `autoAppendBlank` 随之失效，只保留单元格编辑。
+     */
+    canAddRemove?: boolean;
+    /**
+     * 编辑态在末尾自动补一行空白行（点它就能直接录入）。
+     *
+     * 只读态不补；`getRows()` 永远过滤掉空白行，所以父级拿到的一定是真实数据。
+     * 需要「添加」按钮手动加行时不要开它。
+     */
+    autoAppendBlank?: boolean;
+    /** 底部统计行：按列 field 给值（主键由表格自己补，不用写） */
+    summary?: Record<string, unknown>;
+    /**
+     * 列宽不足时是否拉伸填满容器（默认 true）。
+     *
+     * 传 false 就按各列的 `width` 原样排，右侧留空 —— 列宽是精确算过的表用它，
+     * 避免最后一列（比如备注）被拉得过宽。
+     */
+    autoFillWidth?: boolean;
+    /**
+     * 是否允许拖动列宽（默认 false）。
+     *
+     * 编辑表格的列宽是按「能放下编辑器」算好的：拖窄了搜索按钮会把输入区挤没，
+     * 拖宽了会挤掉后面的列。确实需要让用户调列宽时再传 true。
+     */
+    resizableColumns?: boolean;
+    /**
+     * 高度跟着行数长，不封顶（默认封顶 320px、超出表内滚动）。
+     *
+     * 用在「页面整体滚动、表内不要独立滚动条」的详情页：几层表格叠加时，
+     * 内层滚动 + 外层滚动会变成两层滚动条，鼠标滚到表格上就卡住不动了。
+     */
+    growWithRows?: boolean;
     height?: number;
 };
 
 const ROW_HEIGHT = 28;
 const HEADER_HEIGHT = 32;
 const MAX_HEIGHT = 320;
+/**
+ * 容器与内容之间的余量。
+ *
+ * 普通表 2px 就够（边框 + 取整）；**有底部统计行时要多给 4px** —— 冻结行在
+ * vtable 里另有一段分隔与取整误差，只留 2px 会差 2~3px，冒出纵向滚动条。
+ * 反过来，给没有统计行的表也留 6px，就会在表格底部看到一条明显的白边。
+ */
+const BORDER_ALLOWANCE = 2;
+const FROZEN_ROW_ALLOWANCE = 4;
 /** 序号列由表格按当前行序重排，不给用户手改 */
 const SEQUENCE_FIELD = 'SortNo';
 
-const heightFor = (count: number) => Math.min(MAX_HEIGHT, HEADER_HEIGHT + Math.max(count, 1) * ROW_HEIGHT + 2);
+/**
+ * 容器高度 = 表头 + 真实内容行数（数据行 + 统计行）。
+ *
+ * 三个容易错的点：
+ * - **统计行自己占一行**：不算进来它就被挤到容器外，只能表内再滚一次；
+ * - **空表不要多算一行**：有统计行时内容只有那一行，再加「占位行」就会在表格底部留一大条空白；
+ * - **不加滚动条余量**：vtable 的滚动条是覆盖绘制的，不占布局高度，加了就是纯空白。
+ */
+const heightFor = (count: number, grow: boolean, summaryRow: number) => {
+    const dataRows = count > 0 ? count : (summaryRow > 0 ? 0 : 1);
+    const full = HEADER_HEIGHT + (dataRows + summaryRow) * ROW_HEIGHT
+        + BORDER_ALLOWANCE + (summaryRow > 0 ? FROZEN_ROW_ALLOWANCE : 0);
+    return grow ? full : Math.min(MAX_HEIGHT, full);
+};
 
 /**
- * 可编辑明细表的公共交互层。
+ * 末尾空白行的 key：只存在于界面上，但必须全局唯一。
  *
- * 行结构由调用方决定（尺寸规格 / BOM 各用自己的对象），这里只处理两张表一致的
- * 序号重排、末尾空白行、右键复制 / 插入 / 移动、删除选中行和单元格改值。
- * 各表的列、字段、编辑器与桥 API 放在各自组件里，避免以后一处改动串到另一张表。
+ * 从行数推导会在增删后复用旧 key（表格把新行当成旧行，编辑器回填到错的行）。
  */
-function EditableDetailTableInner<TRow extends DetailRowBase>(
+let tailSeq = 0;
+function nextTailKey(): string {
+    tailSeq += 1;
+    return `tail-${Date.now().toString(36)}-${tailSeq}`;
+}
+
+function EditableTableInner<TRow extends EditableRowBase>(
     {
         value,
         fields,
@@ -80,10 +165,17 @@ function EditableDetailTableInner<TRow extends DetailRowBase>(
         onChange,
         onDelete,
         createRow,
+        blankFields,
+        identityFields,
         editable = true,
-        flush = false,
+        canAddRemove = true,
+        autoAppendBlank = false,
+        summary,
+        growWithRows = false,
+        resizableColumns = false,
+        autoFillWidth = true,
         height,
-    }: Props<TRow>,
+    }: EditableTableProps<TRow>,
     ref: React.ForwardedRef<EditableTableApi<TRow>>,
 ): React.ReactElement {
     const {t} = usePageI18n();
@@ -92,8 +184,6 @@ function EditableDetailTableInner<TRow extends DetailRowBase>(
     useEffect(() => {
         registerAntdEditors();
     }, []);
-    /** 当前点选的行：右上角「删除」按钮按它删，不依赖表格行号 */
-    const [selectedKey, setSelectedKey] = useState('');
     /** 删除请求在途：按钮转圈并禁止重复点 */
     const [deletingKey, setDeletingKey] = useState('');
 
@@ -111,11 +201,25 @@ function EditableDetailTableInner<TRow extends DetailRowBase>(
         () => fields.filter((field) => field !== SEQUENCE_FIELD),
         [fields],
     );
+    const blankFieldsToCheck = useMemo(
+        () => (blankFields ?? contentFields).filter((field) => field !== SEQUENCE_FIELD),
+        [blankFields, contentFields],
+    );
     const isBlankRow = useCallback((row: TRow) =>
-        isBlankFields(row, contentFields), [contentFields]);
+        isBlankFields(row, blankFieldsToCheck), [blankFieldsToCheck]);
 
     /** 传给表格的行统一带序号；父级 state 仍只存没有实质内容的空白行 */
-    const rows = useMemo(() => renumber(value), [renumber, value]);
+    const numberedRows = useMemo(() => renumber(value), [renumber, value]);
+    /** 末尾空白行的 key 只随行数变化：编辑别的行时不要重建它，否则正在编辑的格子会掉焦点 */
+    const tailKey = useMemo(() => `${nextTailKey()}-n${value.length}`, [value.length]);
+    const rows = useMemo(() => {
+        if (!editable || !autoAppendBlank || !canAddRemove) return numberedRows;
+        const blank = createRow(tailKey);
+        if (numberedRows.length === 0) return [blank];
+        return isBlankRow(numberedRows[numberedRows.length - 1])
+            ? numberedRows
+            : [...numberedRows, blank];
+    }, [autoAppendBlank, canAddRemove, createRow, editable, isBlankRow, numberedRows, tailKey]);
     /** 等后端删除期间用户可能又改了别的单元格：用最新行表做本地删除，别把新改动冲掉 */
     const rowsRef = useRef(rows);
     useEffect(() => {
@@ -132,6 +236,16 @@ function EditableDetailTableInner<TRow extends DetailRowBase>(
         return `${prefix}${seed.current}`;
     }, []);
 
+    /** 复制行时剥掉来源行的身份字段 */
+    const stripIdentity = useCallback((row: TRow): TRow => {
+        if (!identityFields || identityFields.length === 0) return {...row};
+        const next = {...row} as Record<string, unknown>;
+        identityFields.forEach((field) => {
+            Reflect.deleteProperty(next, field);
+        });
+        return next as TRow;
+    }, [identityFields]);
+
     const addRow = useCallback((values?: Partial<Omit<TRow, '__key'>>, afterRowId?: string) => {
         const row = {...createRow(nextKey()), ...(values ?? {})} as TRow;
         const next = [...rows];
@@ -142,7 +256,7 @@ function EditableDetailTableInner<TRow extends DetailRowBase>(
     }, [createRow, lastDataIndex, nextKey, onChange, renumber, rows]);
 
     const handleCellChange = useCallback(({field, record, value: next}: GridTableCellValueChangeInfo) => {
-        const key = String((record as Partial<DetailRowBase> | undefined)?.__key ?? '');
+        const key = String((record as Partial<EditableRowBase> | undefined)?.__key ?? '');
         if (!key) return;
         // 保留编辑器给的类型：数字列是 antd 数字编辑器，转 String 会把整数存成字符串
         const row = rows.find((item) => item.__key === key);
@@ -156,9 +270,9 @@ function EditableDetailTableInner<TRow extends DetailRowBase>(
         if (!source || isBlankRow(source)) return;
         const next = [...rows];
         // 主键属于来源行：带着它删除会删错单，保存时也可能覆盖来源数据
-        next.splice(index + 1, 0, {...stripRowIdentity(source), __key: nextKey()} as TRow);
+        next.splice(index + 1, 0, {...stripIdentity(source), __key: nextKey()} as TRow);
         onChange(renumber(next));
-    }, [isBlankRow, nextKey, onChange, renumber, rows]);
+    }, [isBlankRow, nextKey, onChange, renumber, rows, stripIdentity]);
 
     const insertRow = useCallback((index: number) => {
         const next = [...rows];
@@ -184,16 +298,10 @@ function EditableDetailTableInner<TRow extends DetailRowBase>(
             const removed = await onDelete(row);
             if (!removed) return;
             onChange(renumber(rowsRef.current.filter((item) => item.__key !== key)));
-            setSelectedKey('');
         } finally {
             setDeletingKey('');
         }
     }, [deletingKey, onChange, onDelete, renumber]);
-
-    const handleSelectedChange = useCallback((info: GridTableSelectedRowChangeInfo) => {
-        const record = info.isSummaryRow ? null : info.record as Partial<DetailRowBase> | undefined;
-        setSelectedKey(String(record?.__key ?? ''));
-    }, []);
 
     /** 按字段白名单更新一行；保持行对象身份，编辑器回填才能继续找到它 */
     const patchRow = useCallback((row: TRow, patch: Partial<Omit<TRow, '__key'>>) => {
@@ -225,15 +333,12 @@ function EditableDetailTableInner<TRow extends DetailRowBase>(
             if (!row) return false;
             const removed = await onDelete(row);
             if (!removed) return false;
-            if (selectedKey === rowId) setSelectedKey('');
             onChange(renumber(rowsRef.current.filter((row) => row.__key !== rowId)));
             return true;
         },
         setRows: (next) => onChange(renumber(next)),
     };
     useImperativeHandle(ref, () => api);
-
-    const canDelete = Boolean(selectedKey && rows.some((row) => row.__key === selectedKey));
 
     const editableFields = useMemo(() => {
         const map: Record<string, string | true> = {};
@@ -242,6 +347,17 @@ function EditableDetailTableInner<TRow extends DetailRowBase>(
         });
         return map;
     }, [contentFields, editors]);
+
+    /** 默认给每列加 `disableColumnResize`：编辑表格的列宽是算好的，别让拖动破坏 */
+    const tableColumns = useMemo(
+        () => (resizableColumns
+            ? columns
+            : columns.map((column) => ({
+                ...column,
+                columnProps: {...column.columnProps, disableColumnResize: true},
+            }))),
+        [columns, resizableColumns],
+    );
 
     const menu = useMemo<GridTableMenuConfig>(() => ({
         contextMenuItems: (ctx) => {
@@ -254,6 +370,7 @@ function EditableDetailTableInner<TRow extends DetailRowBase>(
                 ...(index >= 0 && index < lastDataIndex ? [{text: t('下移'), menuKey: 'moveDown'}] : []),
                 {text: t('复制本行'), menuKey: 'copy'},
                 {text: t('在下方插入一行'), menuKey: 'insert'},
+                {text: t('删除本行'), menuKey: 'deleteRow'},
             ];
         },
         onClick: (info) => {
@@ -264,53 +381,41 @@ function EditableDetailTableInner<TRow extends DetailRowBase>(
             else if (info.menuKey === 'moveDown') moveRow(index, 1);
             else if (info.menuKey === 'copy') copyRow(index);
             else if (info.menuKey === 'insert') insertRow(index);
+            else if (info.menuKey === 'deleteRow') {
+                const row = rows[index];
+                if (row) void removeRowByKey(row.__key);
+            }
         },
-    }), [copyRow, editable, insertRow, isBlankRow, lastDataIndex, moveRow, rows, t]);
+    }), [copyRow, editable, insertRow, isBlankRow, lastDataIndex, moveRow, removeRowByKey, rows, t]);
 
     return (
         <div>
-            {editable && (
-                <div style={{
-                    display: 'flex',
-                    justifyContent: 'flex-end',
-                    marginBottom: 8,
-                    ...(flush ? {padding: '8px 12px 0'} : {}),
-                }}>
-                    <Button
-                        size="small"
-                        danger
-                        icon={<DeleteOutlined/>}
-                        loading={Boolean(deletingKey)}
-                        disabled={!canDelete}
-                        onClick={() => removeRowByKey(selectedKey)}
-                    >
-                        {t('删除选中行')}
-                    </Button>
-                </div>
-            )}
-            <div style={{height: height ?? heightFor(rows.length)}}>
+            <div style={{height: height ?? heightFor(rows.length, growWithRows, summary ? 1 : 0)}}>
                 <GridTable
-                    columns={columns}
+                    columns={tableColumns}
                     records={rows as unknown as Array<Record<string, unknown>>}
                     rowKey="__key"
                     rowNumber={false}
-                    autoFillWidth={true}
+                    // 编辑表格一次只操作一行：关掉 Ctrl / Shift 多选与拖选，
+                    // 右键菜单、删除、桥的 items.* 都以「当前这一行」为准
+                    multiSelect={false}
+                    autoFillWidth={autoFillWidth}
                     rowHeight={ROW_HEIGHT}
                     headerRowHeight={HEADER_HEIGHT}
+                    summary={summary}
                     editCellTrigger="click"
                     editableFields={editable ? editableFields : undefined}
                     canEditCell={editable ? canEditCell : undefined}
                     onCellValueChange={handleCellChange}
-                    onSelectedChange={handleSelectedChange}
-                    menu={editable ? menu : undefined}
+                    menu={editable && canAddRemove ? menu : undefined}
                 />
             </div>
         </div>
     );
 }
 
-export const EditableDetailTable = React.forwardRef(EditableDetailTableInner) as <
-    TRow extends DetailRowBase,
+export const EditableTable = React.forwardRef(EditableTableInner) as <
+    TRow extends EditableRowBase,
 >(
-    props: Props<TRow> & {ref?: React.Ref<EditableTableApi<TRow>>},
+    props: EditableTableProps<TRow> & {ref?: React.Ref<EditableTableApi<TRow>>},
 ) => React.ReactElement;

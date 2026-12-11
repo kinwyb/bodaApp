@@ -15,8 +15,9 @@ import NCProductorModal, {PRODUCTOR_EDITOR} from '@/components/nc/productorModal
 import {scopedEditorKey, useEditorScope} from '@/components/nc/bomMatrix/editorScope';
 import {toStringOrEmpty} from '@/utils';
 import type {MaterialRow} from '../../types';
-import {EditableDetailTable, type EditableTableApi} from './EditableDetailTable';
+import {EditableTable, type EditableTableApi} from '@/components/editable-table';
 import {createMaterialRow} from './rows';
+import {DETAIL_IDENTITY_FIELDS} from './rowIdentity';
 
 /** BOM 表对外只暴露这一种行对象，桥与表单不再用通用 Record */
 export type MaterialTableApi = EditableTableApi<MaterialRow>;
@@ -245,7 +246,7 @@ export const MaterialTable = forwardRef<MaterialTableApi, Props>(function Materi
 
     return (
         <>
-            <EditableDetailTable
+            <EditableTable
                 ref={tableRef}
                 value={value}
                 fields={FIELDS}
@@ -255,8 +256,8 @@ export const MaterialTable = forwardRef<MaterialTableApi, Props>(function Materi
                 onChange={handleChange}
                 onDelete={onDelete}
                 createRow={createRow}
+                identityFields={DETAIL_IDENTITY_FIELDS}
                 editable={editable}
-                flush
             />
             <NCMaterialModal
                 open={false}

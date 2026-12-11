@@ -9,7 +9,7 @@ import type {UIBridgeHandler, UIBridgeHost} from '@/pages/agent/ui-bridge';
 import {toStringOrEmpty} from '@/utils';
 import {flattenCommands, flattenCommandsHandler} from "@/components/commands/flatten.ts";
 import type {MaterialRow, SizeSpecRow} from '../../types';
-import type {EditableTableApi} from './EditableDetailTable';
+import type {EditableTableApi} from '@/components/editable-table';
 import {findPartByKeyword} from './partDirectory';
 import {createMaterialRow} from './rows';
 

@@ -14,12 +14,15 @@ import NCMaterialModal, {MATERIAL_EDITOR} from '@/components/nc/materialModal';
 import NCMaterialVFreeModal, {MATERIAL_VFREE_EDITOR} from '@/components/nc/materialVFreeModal';
 import NCProductorModal, {PRODUCTOR_EDITOR} from '@/components/nc/productorModal';
 import {toStringOrEmpty} from '@/utils';
-import {EditableDetailTable, type EditableTableApi} from '../../../V0390/models/detail/EditableDetailTable';
+import {EditableTable, type EditableTableApi} from '@/components/editable-table';
 import type {BomRow} from '../../types';
 import {createBomRow} from './rows';
 
 /** BOM 表对外只暴露这一种行对象 */
 export type BomTableApi = EditableTableApi<BomRow>;
+
+/** 复制本行时剥掉的明细主键：带着它删除会作用到来源单 */
+const IDENTITY_FIELDS = ['SewProcessMaterialID'] as const;
 
 type Props = {
     value: BomRow[];
@@ -66,7 +69,7 @@ const MATERIAL_CLEAR_FIELDS: Partial<BomRow> = {
  * 缝制工艺详情里的「缝制bom」表。
  *
  * 底层表格交互（序号重排、末尾空白行、右键增删、删除选中行）复用 V0390 的
- * `EditableDetailTable`；本文件只负责这张表的列、可编辑字段、NC 选择控件与回填规则。
+ * `EditableTable`；本文件只负责这张表的列、可编辑字段、NC 选择控件与回填规则。
  */
 export const BomTable = forwardRef<BomTableApi, Props>(function BomTable(
     {value, onChange, onDelete, editable = true},
@@ -219,7 +222,7 @@ export const BomTable = forwardRef<BomTableApi, Props>(function BomTable(
 
     return (
         <>
-            <EditableDetailTable
+            <EditableTable
                 ref={tableRef}
                 value={value}
                 fields={FIELDS}
@@ -229,8 +232,8 @@ export const BomTable = forwardRef<BomTableApi, Props>(function BomTable(
                 onChange={onChange}
                 onDelete={onDelete}
                 createRow={createRow}
+                identityFields={IDENTITY_FIELDS}
                 editable={editable}
-                flush
             />
             <NCMaterialModal
                 open={false}
