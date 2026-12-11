@@ -1,0 +1,107 @@
+import {CopyOutlined, DeleteOutlined, EyeOutlined, PlusOutlined} from '@ant-design/icons';
+import {quotationApi} from '@/api';
+import {ErrorMessage} from '@/api/request';
+import {useCommands} from '@/components/commands';
+import {createPageTranslator} from '@/i18n';
+import type {QuotationListContext, QuotationListFactory} from './types';
+
+const t = createPageTranslator('V0386_V0387_V0427');
+
+/** 查看：打开详情页签（与双击行等价） */
+const viewCommand: QuotationListFactory = ({activeRow, openDetail, message}) => ({
+    key: 'view',
+    label: t('查看'),
+    icon: <EyeOutlined/>,
+    disabled: !activeRow,
+    onClick: () => {
+        if (!activeRow) {
+            void message.warning(t('请先选中一条'));
+            return;
+        }
+        openDetail(activeRow);
+    },
+});
+
+/** 自制报价（只有销售报价有） */
+const createCommand: QuotationListFactory = ({mode, openCreate}) => (
+    mode === 'sale'
+        ? {
+            key: 'create',
+            label: t('自制报价'),
+            icon: <PlusOutlined/>,
+            onClick: () => openCreate('custom'),
+        }
+        : []
+);
+
+/** 复制报价（只有销售报价有）：选中一条，把它的明细套到新单 */
+const copyCommand: QuotationListFactory = ({mode, activeRow, openCreate, message}) => (
+    mode === 'sale'
+        ? {
+            key: 'copy',
+            label: t('复制报价'),
+            icon: <CopyOutlined/>,
+            disabled: !activeRow,
+            onClick: () => {
+                if (!activeRow) {
+                    void message.warning(t('请先选中一条'));
+                    return;
+                }
+                openCreate('copy');
+            },
+        }
+        : []
+);
+
+/**
+ * 删除 / 驳回。
+ *
+ * 销售报价叫「删除」，财务报价叫「驳回」—— 调的是各自的 del 接口，语义都是让这张单不再参与流程。
+ */
+const deleteCommand: QuotationListFactory = ({mode, activeRow, message, modal, reload}) => {
+    const execute = async () => {
+        if (!activeRow) throw new Error(t('请先选中一条'));
+        await quotationApi.del(mode, String(activeRow.CostID ?? ''));
+        void message.success(mode === 'sale' ? t('删除成功') : t('驳回成功'));
+        await reload();
+    };
+    return {
+        key: 'delete',
+        label: mode === 'sale' ? t('删除') : t('驳回'),
+        icon: <DeleteOutlined/>,
+        danger: true,
+        disabled: !activeRow,
+        dividerBefore: true,
+        waitConfirm: true,
+        onClick: () => {
+            if (!activeRow) {
+                void message.warning(t('请先选中一条'));
+                return;
+            }
+            // 销售报价提交后不允许删（旧站 deletData 的校验）
+            if (mode === 'sale' && activeRow.IsCheck) {
+                void message.error(t('报价已确认提交，不能删除'));
+                return;
+            }
+            modal.confirm({
+                title: mode === 'sale' ? t('删除报价') : t('驳回报价'),
+                content: t('确定处理报价单 {code} 吗？', {vars: {code: String(activeRow.StyleCode || activeRow.CostID || '')}}),
+                okText: mode === 'sale' ? t('删除') : t('驳回'),
+                okButtonProps: {danger: true},
+                cancelText: t('取消'),
+                onOk: async () => {
+                    await execute().catch((error: unknown) => {
+                        void message.error(ErrorMessage(error, t('操作失败')));
+                    });
+                },
+            });
+        },
+        execute,
+    };
+};
+
+const COMMANDS: QuotationListFactory[] = [viewCommand, createCommand, copyCommand, deleteCommand];
+
+export function useQuotationListCommands(context: QuotationListContext) {
+    return useCommands(context, COMMANDS);
+}

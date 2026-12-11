@@ -105,6 +105,23 @@ export type {
     KnitProcessMaterial,
     KnitProcessSizeSpec,
 } from './modules/plm/knitProcess';
+export {quotationApi, QUOTATION_CAPS, styleBriefApi} from './modules/plm/costQuotation';
+export type {
+    QuotationMode,
+    QuotationQuery,
+    QuotationPaging,
+    QuotationListResult,
+    DesignCostDye,
+    DesignCostKnitMaterial,
+    DesignCostList,
+    DesignCostOther,
+    DesignCostSewMaterial,
+    DesignCostWorker,
+    SaleCost,
+    SaleCostManager,
+    SaleCostRun,
+    StyleBrief,
+} from './modules/plm/costQuotation';
 export {materialClassApi, partApi, PART_TYPE_COMPONENT, PART_TYPE_PART} from './modules/plm/part';
 export type {PartListReq} from './modules/plm/part';
 export type {Part} from './schemas/plm/part';
