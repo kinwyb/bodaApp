@@ -290,6 +290,56 @@ export async function request<T = unknown>(
     }
 }
 
+/** 二进制响应：导出接口直接返回文件流，不能再走 request 的 JSON 解析 */
+export type BlobResponse = {
+    blob: Blob;
+    headers: Headers;
+};
+
+/**
+ * GET 二进制文件。
+ *
+ * 保留 request 的统一边界：token、Accept-Language、Service-Org 捕获，
+ * 以及 401/403/10001 的会话失效广播；只是响应体按 Blob 读，不做 JSON 解析。
+ * 二进制响应不写 HTTP 日志（日志体按文本展示），其余请求行为与 request 一致。
+ */
+export async function requestBlob(
+    path: string,
+    options: Pick<RequestOptions, 'params' | 'headers' | 'signal'> = {},
+): Promise<BlobResponse> {
+    const {params, headers, signal} = options;
+    const token = getToken();
+    const response = await fetch(`${joinUrl(path)}${buildQuery(params)}`, {
+        method: 'GET',
+        headers: {
+            'Accept-Language': getCurrentLocale(),
+            ...(token ? {token: `${token}`} : {}),
+            ...headers,
+        },
+        signal,
+    });
+
+    captureServiceOrg(response.headers);
+    if (!response.ok) {
+        let message = `网络请求失败：${response.status} ${response.statusText}`;
+        try {
+            const payload = await response.json() as {errmsg?: string; message?: string};
+            message = payload.errmsg ?? payload.message ?? message;
+        } catch {
+            // 错误体不是 JSON 时保留状态码文案
+        }
+        fail(response.status, message);
+    }
+
+    // 后端业务失败仍可能返回 200 + JSON；正常文件流不会走这里
+    if ((response.headers.get('Content-Type') ?? '').includes('application/json')) {
+        const payload = await response.json() as {code?: number; errmsg?: string};
+        fail(payload.code ?? -1, payload.errmsg ?? '接口没有返回文件');
+    }
+
+    return {blob: await response.blob(), headers: response.headers};
+}
+
 /** 按 HTTP 方法封装的快捷调用 */
 export const http = {
     get: <T = unknown>(path: string, params?: RequestOptions['params'], options?: Omit<RequestOptions, 'params' | 'body'>) =>

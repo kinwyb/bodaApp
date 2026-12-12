@@ -1,8 +1,9 @@
-import {CopyOutlined, DeleteOutlined, EyeOutlined, PlusOutlined} from '@ant-design/icons';
+import {CopyOutlined, DeleteOutlined, DownloadOutlined, EyeOutlined, PlusOutlined} from '@ant-design/icons';
 import {quotationApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
 import {useCommands} from '@/components/commands';
 import {createPageTranslator} from '@/i18n';
+import {downloadBlob, toStringOrEmpty} from '@/utils';
 import type {QuotationListContext, QuotationListFactory} from './types';
 
 const t = createPageTranslator('V0386_V0387_V0427');
@@ -53,6 +54,37 @@ const copyCommand: QuotationListFactory = ({mode, activeRow, openCreate, message
         }
         : []
 );
+
+/** 导出总结 Excel：按当前列表查询的创建日期范围生成 */
+const exportCommand: QuotationListFactory = ({mode, query, message}) => {
+    const run = async (): Promise<string> => {
+        const file = await quotationApi.exportSummary(
+            mode,
+            toStringOrEmpty(query.CreateStartDate),
+            toStringOrEmpty(query.CreateEndDate),
+        );
+        downloadBlob(file.blob, file.filename);
+        return t('导出成功');
+    };
+    return {
+        key: 'export',
+        label: t('导出'),
+        icon: <DownloadOutlined/>,
+        dividerBefore: true,
+        onClick: () => {
+            const hide = message.loading(t('正在导出…'), 0);
+            void run()
+                .then((text) => {
+                    void message.success(text);
+                })
+                .catch((error: unknown) => {
+                    void message.error(ErrorMessage(error, t('导出失败')));
+                })
+                .finally(hide);
+        },
+        execute: run,
+    };
+};
 
 /**
  * 删除 / 驳回。
@@ -116,7 +148,7 @@ const deleteCommand: QuotationListFactory = ({mode, activeRow, message, modal, r
     };
 };
 
-const COMMANDS: QuotationListFactory[] = [viewCommand, createCommand, copyCommand, deleteCommand];
+const COMMANDS: QuotationListFactory[] = [viewCommand, createCommand, copyCommand, exportCommand, deleteCommand];
 
 export function useQuotationListCommands(context: QuotationListContext) {
     return useCommands(context, COMMANDS);

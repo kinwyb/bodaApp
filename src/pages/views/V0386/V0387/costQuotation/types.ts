@@ -16,6 +16,7 @@ import type {
 import type {CommandContext, CommandFactory} from '@/components/commands';
 import type {EditableTableApi} from '@/components/editable-table';
 import type {FilterTableApi} from '@/components/grid-table';
+import {now} from '@/utils';
 
 /** 销售 / 财务报价的页面入口参数：没有 costID 就是列表，有就是详情页签 */
 export type QuotationViewParams = {
@@ -34,15 +35,19 @@ export type QuotationSearchValues = {
     IsAudit?: string;
 };
 
-/** 列表页的查询条件（不传日期就是旧站的「开始为空、结束 2099」语义） */
-export const toQuery = (values: QuotationSearchValues): QuotationQuery => ({
-    StyleCode: values.StyleCode ?? '',
-    OrderCode: values.OrderCode ?? '',
-    CreateStartDate: values.range?.[0] ? values.range[0].format('YYYY-MM-DD') : '',
-    CreateEndDate: values.range?.[1] ? values.range[1].format('YYYY-MM-DD') : '',
-    IsCheck: values.IsCheck ?? '',
-    IsAudit: values.IsAudit ?? '',
-});
+/** 列表页的查询条件：日期不能为空，未选时默认近 1 个月 */
+export const toQuery = (values: QuotationSearchValues): QuotationQuery => {
+    const end = now();
+    const start = end.subtract(1, 'month');
+    return {
+        StyleCode: values.StyleCode ?? '',
+        OrderCode: values.OrderCode ?? '',
+        CreateStartDate: values.range?.[0] ? values.range[0].format('YYYY-MM-DD') : start.format('YYYY-MM-DD'),
+        CreateEndDate: values.range?.[1] ? values.range[1].format('YYYY-MM-DD') : end.format('YYYY-MM-DD'),
+        IsCheck: values.IsCheck ?? '',
+        IsAudit: values.IsAudit ?? '',
+    };
+};
 
 /* ────────────────────────── 明细行 ────────────────────────── */
 
@@ -103,6 +108,8 @@ export type QuotationFormApi = {
 
 export type QuotationListDeps = {
     mode: QuotationMode;
+    /** 当前已提交的查询条件：列表导出按其中的日期范围生成 */
+    query: QuotationQuery;
     activeRow: DesignCostList | null;
     tableRef: RefObject<FilterTableApi | null>;
     reload: () => Promise<void>;

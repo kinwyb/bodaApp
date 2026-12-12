@@ -1,18 +1,17 @@
 import React from 'react';
 import {Button, DatePicker, Form, Input, Select} from 'antd';
 import {SearchOutlined} from '@ant-design/icons';
-import type {QuotationMode} from '@/api';
 import {CommandBar} from '@/components/CommandBar';
 import {type AppColumnDef, FilterTable} from '@/components/grid-table';
 import {PageBreadcrumb} from '@/components/PageBreadcrumb';
 import {usePageI18n} from '@/i18n/context';
 import type {ViewPageProps} from '@/pages/types';
+import {toDayjs} from '@/utils';
 import {CreateQuotationModal} from './dialogs/CreateQuotationModal';
 import type {QuotationListState} from './useQuotationList';
 import {toQuery, type QuotationSearchValues} from './types';
 
 type Props = ViewPageProps & {
-    mode: QuotationMode;
     /** 列表列定义由具体页面给（销售 / 财务的列不一样） */
     columns: AppColumnDef[];
     /** 是否有「提交 / 审核」两个筛选（只有销售报价有） */
@@ -27,11 +26,11 @@ type Props = ViewPageProps & {
  * 状态在 `useQuotationList` 里、桥在页面 `index.tsx` 里注册；这里只把查询条、命令条、
  * 表格与新建弹窗摆出来。两张列表的差别只有列定义、命令条与两个状态筛选。
  */
-export const QuotationListPage: React.FC<Props> = ({mode, view, trail, columns, showStatusFilters = false, state}) => {
+export const QuotationListPage: React.FC<Props> = ({view, trail, columns, showStatusFilters = false, state}) => {
     const {t} = usePageI18n(view);
     const {
         form, tableRef, rows, loading, page, pageSize, total, commands,
-        createOpen, createVariant, activeRow, loadData, handleSelectedChange,
+        query, createOpen, createVariant, activeRow, loadData, handleSelectedChange,
         setPage, setPageSize, setQuery, setCreateOpen, pageSizeOptions, openDetail,
     } = state;
 
@@ -43,14 +42,25 @@ export const QuotationListPage: React.FC<Props> = ({mode, view, trail, columns, 
                 className="page-search"
                 layout="inline"
                 form={form}
+                initialValues={{
+                    range: [toDayjs(query.CreateStartDate) ?? null, toDayjs(query.CreateEndDate) ?? null],
+                    StyleCode: query.StyleCode,
+                    OrderCode: query.OrderCode,
+                    IsCheck: query.IsCheck || undefined,
+                    IsAudit: query.IsAudit || undefined,
+                }}
                 onFinish={(values) => {
                     setQuery(toQuery(values as QuotationSearchValues));
                     setPage(1);
                 }}
                 style={{marginTop: 10, marginBottom: 8}}
             >
-                <Form.Item name="range" label={t('创建日期')}>
-                    <DatePicker.RangePicker allowClear format="YYYY-MM-DD" style={{width: 240}}/>
+                <Form.Item
+                    name="range"
+                    label={t('创建日期')}
+                    rules={[{required: true, message: t('请选择创建日期范围')}]}
+                >
+                    <DatePicker.RangePicker allowClear={false} format="YYYY-MM-DD" style={{width: 240}}/>
                 </Form.Item>
                 <Form.Item name="StyleCode" label={t('款号')}>
                     <Input placeholder={t('款号')} allowClear onPressEnter={() => form.submit()} style={{width: 140}}/>
@@ -97,7 +107,6 @@ export const QuotationListPage: React.FC<Props> = ({mode, view, trail, columns, 
                     records={rows as unknown as Array<Record<string, unknown>>}
                     rowKey="CostID"
                     loading={loading}
-                    exportName={mode === 'sale' ? t('销售报价') : t('财务报价')}
                     total={total}
                     page={page}
                     pageSize={pageSize}

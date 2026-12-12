@@ -8,7 +8,7 @@ import type {AppColumnDef, FilterTableApi, GridTableSelectedRowChangeInfo} from 
 import {usePageI18n} from '@/i18n/context';
 import {useReloadOnTabActivate} from '@/store/tab-active-context';
 import {useTabs} from '@/store/tabs';
-import {toStringOrEmpty} from '@/utils';
+import {now, toStringOrEmpty} from '@/utils';
 import {useQuotationListCommands} from './listCommands';
 import type {QuotationListBridgeContext} from './listBridge';
 import {toQuery, type QuotationListContext, type QuotationSearchValues, type QuotationViewParams} from './types';
@@ -61,16 +61,21 @@ export function useQuotationList(mode: QuotationMode, view: string, columns: App
 
     /** 桥改的是 state，Form 的 store 不会跟着变；逐字段回写，避免界面停在旧条件 */
     const applyQuery = useCallback(async (next: QuotationQuery) => {
+        const end = now();
+        const start = end.subtract(1, 'month');
+        const normalized: QuotationQuery = {
+            ...next,
+            CreateStartDate: next.CreateStartDate || start.format('YYYY-MM-DD'),
+            CreateEndDate: next.CreateEndDate || end.format('YYYY-MM-DD'),
+        };
         form.setFieldsValue({
-            range: next.CreateStartDate && next.CreateEndDate
-                ? [dayjs(next.CreateStartDate), dayjs(next.CreateEndDate)]
-                : null,
-            StyleCode: next.StyleCode ?? '',
-            OrderCode: next.OrderCode ?? '',
-            IsCheck: next.IsCheck || undefined,
-            IsAudit: next.IsAudit || undefined,
+            range: [dayjs(normalized.CreateStartDate), dayjs(normalized.CreateEndDate)],
+            StyleCode: normalized.StyleCode ?? '',
+            OrderCode: normalized.OrderCode ?? '',
+            IsCheck: normalized.IsCheck || undefined,
+            IsAudit: normalized.IsAudit || undefined,
         });
-        setQuery(next);
+        setQuery(normalized);
         setPage(1);
     }, [form]);
 
@@ -102,11 +107,12 @@ export function useQuotationList(mode: QuotationMode, view: string, columns: App
         modal,
         tableRef,
         mode,
+        query,
         activeRow,
         reload: loadData,
         openDetail,
         openCreate,
-    }), [activeRow, loadData, message, modal, mode, openCreate, openDetail]);
+    }), [activeRow, loadData, message, modal, mode, openCreate, openDetail, query]);
 
     const commands = useQuotationListCommands(commandContext);
 

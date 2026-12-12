@@ -1,15 +1,19 @@
 import {
     ArrowLeftOutlined,
     CloseOutlined,
+    DownloadOutlined,
     EditOutlined,
     RollbackOutlined,
-    SaveOutlined,
     SafetyCertificateOutlined,
+    SaveOutlined,
     SendOutlined,
     UndoOutlined,
 } from '@ant-design/icons';
+import {quotationApi} from '@/api';
+import {ErrorMessage} from '@/api/request';
 import {useCommands} from '@/components/commands';
 import {createPageTranslator} from '@/i18n';
+import {downloadBlob, toStringOrEmpty} from '@/utils';
 import type {QuotationDetailContext, QuotationDetailFactory} from '../types';
 
 const t = createPageTranslator('V0386_V0387_V0427');
@@ -64,6 +68,37 @@ const backCommand: QuotationDetailFactory = ({back}) => ({
     icon: <ArrowLeftOutlined/>,
     onClick: back,
 });
+
+/** 导出：只有销售报价有，按当前报价单 ID 生成 Excel */
+const exportExcelCommand: QuotationDetailFactory = ({mode, detail, message}) => {
+    if (mode !== 'sale') return [];
+    const costID = toStringOrEmpty(detail?.CostID);
+    const run = async (): Promise<string> => {
+        if (!costID) throw new Error(t('缺少报价单 ID'));
+        const file = await quotationApi.exportExcel(costID);
+        downloadBlob(file.blob, file.filename);
+        return t('导出成功');
+    };
+    return {
+        key: 'exportExcel',
+        label: t('导出'),
+        icon: <DownloadOutlined/>,
+        dividerBefore: true,
+        disabled: !costID,
+        onClick: () => {
+            const hide = message.loading(t('正在导出…'), 0);
+            void run()
+                .then((text) => {
+                    void message.success(text);
+                })
+                .catch((error: unknown) => {
+                    void message.error(ErrorMessage(error, t('导出失败')));
+                })
+                .finally(hide);
+        },
+        execute: run,
+    };
+};
 
 /** 审核 / 取消审核：两个平级按钮，按 IsAudit 互斥禁用 */
 const auditCommand: QuotationDetailFactory = ({detail, audit, message}) => {
@@ -120,7 +155,14 @@ const checkCommand: QuotationDetailFactory = ({mode, detail, check, message}) =>
     ];
 };
 
-const COMMANDS: QuotationDetailFactory[] = [backCommand, editCommand, cancelEditCommand, auditCommand, checkCommand];
+const COMMANDS: QuotationDetailFactory[] = [
+    backCommand,
+    editCommand,
+    cancelEditCommand,
+    auditCommand,
+    checkCommand,
+    exportExcelCommand,
+];
 
 export function useQuotationDetailCommands(context: QuotationDetailContext) {
     return useCommands(context, COMMANDS);

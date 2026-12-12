@@ -66,6 +66,7 @@ export default {
   "请先输入款号": "Please enter a style code first",
   "请先选中一条": "Please select a row first",
   "请选择产品类别": "Please select a product category",
+  "请选择创建日期范围": "Please select a creation date range",
   "请选择尺码": "Please select a size",
   "请选择生产基地": "Please select a production base",
   "请选择颜色": "Please select a color",

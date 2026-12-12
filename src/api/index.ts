@@ -12,6 +12,7 @@ export {
     isUnauthorizedError,
     onSessionExpired,
     request,
+    requestBlob,
     setToken,
 } from './request';
 export {
@@ -111,6 +112,7 @@ export type {
     QuotationQuery,
     QuotationPaging,
     QuotationListResult,
+    QuotationExportFile,
     DesignCostDye,
     DesignCostKnitMaterial,
     DesignCostList,

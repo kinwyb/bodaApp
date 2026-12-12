@@ -10,7 +10,7 @@ import {createQuotationListBridge, type QuotationListBridgeContext} from '../cos
 export type {QuotationListBridgeContext} from '../costQuotation/listBridge';
 
 export const GUIDE: UIGuide = {
-    summary: 'PLM销售报价：按创建日期、款号、订单号、提交/审核状态查报价单，双击进详情编辑各段成本，可自制/复制/删除报价（表格自带导出）',
+    summary: 'PLM销售报价：按创建日期、款号、订单号、提交/审核状态查报价单，双击进详情编辑各段成本，可自制/复制/删除报价，命令条可导出总结 Excel',
     steps: [
         '查询用 query.set：日期给 YYYY-MM-DD；「提交 / 审核」筛选项给 true / false，空表示全部',
         '列表行用 data.page 按屏幕行号取；要操作某一行先 data.select 传 rowId（或 detail.open 直接传 rowId）',

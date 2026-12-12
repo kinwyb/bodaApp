@@ -66,6 +66,7 @@ export default {
   "请先输入款号": "Vui lòng nhập mã hàng trước",
   "请先选中一条": "Vui lòng chọn một dòng trước",
   "请选择产品类别": "Vui lòng chọn loại sản phẩm",
+  "请选择创建日期范围": "Vui lòng chọn khoảng ngày tạo",
   "请选择尺码": "Vui lòng chọn kích cỡ",
   "请选择生产基地": "Vui lòng chọn cơ sở sản xuất",
   "请选择颜色": "Vui lòng chọn màu",

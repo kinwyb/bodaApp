@@ -26,7 +26,6 @@ const SalesQuotationList: React.FC<ViewPageProps> = ({view, trail}) => {
     useUIBridgeHost(view, bridge);
     return (
         <QuotationListPage
-            mode="sale"
             view={view}
             trail={trail}
             columns={COLUMNS}

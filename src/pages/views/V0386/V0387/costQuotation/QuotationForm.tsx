@@ -110,7 +110,10 @@ const toRows = (detail: SaleCost): QuotationRows => {
         KnitCost: withKey(detail.KnitCost, createKnitRow) as KnitRow[],
         SewCost: withKey(detail.SewCost, createSewRow) as SewRow[],
         PackCost: withKey(detail.PackCost, createPackRow) as PackRow[],
-        DyeCost: withKey(detail.DyeCost, createDyeRow) as DyeRow[],
+        DyeCost: withKey(detail.DyeCost, createDyeRow).map((row) => ({
+            ...row,
+            Weight: toStringOrEmpty(detail.Weight),
+        })) as DyeRow[],
         OtherCost: withKey(detail.OtherCost, createOtherRow) as OtherRow[],
         WorkerCost: worker,
         RunCost: run,
@@ -148,7 +151,11 @@ export const QuotationForm = React.forwardRef<QuotationFormApi, Props>(function 
 
     const [rows, setRows] = useState<QuotationRows>(() => toRows(detail));
 
-    const weight = toNumberOrZero(Form.useWatch('Weight', form) ?? detail.Weight);
+    // 表单还没连上时 useWatch 才是 undefined；用户清空后是 null，不能回退到 detail.Weight
+    const watchedWeight = Form.useWatch('Weight', form);
+    const weightField = watchedWeight === undefined ? detail.Weight : watchedWeight;
+    const weight = toNumberOrZero(weightField);
+    const weightText = toStringOrEmpty(weightField);
     const gsValue = toNumberOrZero(Form.useWatch('Gs', form) ?? detail.Gs);
     const knitND = toStringOrEmpty(Form.useWatch('KnitND', form) ?? detail.KnitND);
     const fromStyle = Boolean(toStringOrEmpty(detail.DesignStyleID));
@@ -178,13 +185,12 @@ export const QuotationForm = React.forwardRef<QuotationFormApi, Props>(function 
         };
     }, [fromStyle, rows, weight]);
 
-    /** 下机克重变化：染色第一行的克重跟着走（旧站 getWeightVal） */
+    /** 下机克重变化：染色所有行的克重跟着走（只读列，旧站 getWeightVal） */
     const applyWeight = useCallback((value: unknown) => {
+        const nextWeight = toStringOrEmpty(value);
         setRows((prev) => {
-            if (prev.DyeCost.length === 0) return prev;
-            const next = [...prev.DyeCost];
-            next[0] = {...next[0], Weight: toStringOrEmpty(value)};
-            return {...prev, DyeCost: next};
+            if (prev.DyeCost.every((row) => toStringOrEmpty(row.Weight) === nextWeight)) return prev;
+            return {...prev, DyeCost: prev.DyeCost.map((row) => ({...row, Weight: nextWeight}))};
         });
     }, []);
 
@@ -315,7 +321,8 @@ export const QuotationForm = React.forwardRef<QuotationFormApi, Props>(function 
             })),
             DyeCost: dropBlank(rows.DyeCost, BLANK_FIELDS.DyeCost).map((row) => ({
                 ...stripKey(row),
-                Cost: String(dyeCostOf(row)),
+                Weight: weightText,
+                Cost: String(dyeCostOf({...row, Weight: weightText})),
             })),
             OtherCost: dropBlank(rows.OtherCost, BLANK_FIELDS.OtherCost).map((row) => ({
                 ...stripKey(row),
@@ -331,7 +338,7 @@ export const QuotationForm = React.forwardRef<QuotationFormApi, Props>(function 
         };
         await quotationApi.save(mode, payload);
         void message.success(t('保存成功'));
-    }, [detail, form, fromStyle, message, mode, rows, t, totals]);
+    }, [detail, form, fromStyle, message, mode, rows, t, totals, weightText]);
 
     useImperativeHandle(ref, () => ({
         save,
@@ -539,6 +546,7 @@ export const QuotationForm = React.forwardRef<QuotationFormApi, Props>(function 
                 <DyeCostTable
                     ref={dyeRef}
                     value={rows.DyeCost}
+                    weight={weightText}
                     onChange={(next) => setRows((prev) => ({...prev, DyeCost: dropBlank(next, BLANK_FIELDS.DyeCost)}))}
                     editable={editing}
                 />

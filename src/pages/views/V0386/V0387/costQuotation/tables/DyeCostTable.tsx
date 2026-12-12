@@ -15,6 +15,8 @@ export type DyeCostTableApi = EditableTableApi<DyeRow>;
 type Props = {
     value: DyeRow[];
     onChange: (rows: DyeRow[]) => void;
+    /** 表单上的下机克重（已转成文本，空值保持空）：染色克重只读，始终跟它一致 */
+    weight: string;
     editable?: boolean;
 };
 
@@ -37,7 +39,7 @@ const toNumericText = (value: unknown): string => {
  * 克重取整单的下机克重（只读），染色成本 = 单价 × 克重 × (1 + 损耗%) / 1000。
  */
 export const DyeCostTable = forwardRef<DyeCostTableApi, Props>(function DyeCostTable(
-    {value, onChange, editable = true},
+    {value, onChange, weight, editable = true},
     ref,
 ) {
     const tableRef = useRef<DyeCostTableApi | null>(null);
@@ -81,7 +83,7 @@ export const DyeCostTable = forwardRef<DyeCostTableApi, Props>(function DyeCostT
         Sunhao: ANTD_NUMBER_EDITOR,
     }), []);
 
-    const createRow = useCallback((key: string) => createDyeRow(key), []);
+    const createRow = useCallback((key: string) => ({...createDyeRow(key), Weight: weight}), [weight]);
 
     const handleChange = useCallback((rows: DyeRow[]) => {
         rows.forEach((row) => {

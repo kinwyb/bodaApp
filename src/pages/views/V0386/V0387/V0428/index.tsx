@@ -21,7 +21,6 @@ const FinanceQuotationList: React.FC<ViewPageProps> = ({view, trail}) => {
     useUIBridgeHost(view, bridge);
     return (
         <QuotationListPage
-            mode="finance"
             view={view}
             trail={trail}
             columns={COLUMNS}
