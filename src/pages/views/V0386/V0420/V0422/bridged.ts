@@ -3,7 +3,7 @@ import type {CommandItem} from '@/components/CommandBar';
 import {approvalForCommand} from '@/components/commandItem';
 import {flattenCommands, flattenCommandsHandler} from '@/components/commands/flatten.ts';
 import type {AppColumnDef, FilterTableApi} from '@/components/grid-table';
-import type {UIField, UIGuide, UISnapshotData} from '@/pages/agent/protocol';
+import type {UIAction, UIField, UIGuide, UISnapshotData} from '@/pages/agent/protocol';
 import type {UIBridgeHandler, UIBridgeHost} from '@/pages/agent/ui-bridge';
 import {createTableBridge} from '@/pages/agent/ui-bridge';
 import {stableStringify, toStringOrEmpty} from '@/utils';
@@ -95,12 +95,8 @@ export function createPartBridge(getContext: () => PartBridgeContext): UIBridgeH
     return {
         snapshot: (): UISnapshotData => {
             const ctx = read();
-            return {
-                view: ctx.view,
-                title: '部位档案',
-                mode: 'list',
-                guide: GUIDE,
-                actions: flattenCommands(ctx.commands).map((item) => ({
+            const actions: UIAction[] = [
+                ...flattenCommands(ctx.commands).map((item) => ({
                     id: item.key,
                     label: item.label,
                     group: 'toolbar' as const,
@@ -109,6 +105,26 @@ export function createPartBridge(getContext: () => PartBridgeContext): UIBridgeH
                     disabled: item.disabled ?? false,
                     disabledReason: commandDisabledReason(item),
                 })),
+                // 表格命令（data.page / data.row / data.select / data.filter*）必须进动作目录，
+                // 只在 handlers 里注册的话模型调不到
+                ...tableBridge.actions(),
+                {
+                    id: 'query.set',
+                    label: '设置查询条件并重新查询',
+                    group: 'filter',
+                    params: queryFields().map((field) => ({
+                        name: field.id,
+                        type: field.type,
+                        hint: field.hint ?? field.label,
+                    })),
+                },
+            ];
+            return {
+                view: ctx.view,
+                title: '部位档案',
+                mode: 'list',
+                guide: GUIDE,
+                actions,
                 query: queryFields(),
                 tables: [tableBridge.data({active: ctx.activeRow})],
             };
