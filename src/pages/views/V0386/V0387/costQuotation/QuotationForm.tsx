@@ -14,6 +14,7 @@ import {
     knitWageOf,
     laborCostOf,
     machineSumOf,
+    managerCostChainOf,
     manufactureCostOf,
     materialCostOf,
     orderRateOf,
@@ -57,7 +58,6 @@ type Props = {
     detail: SaleCost;
     /** 命令条的「编辑」按钮控制：只读时表单与所有明细表都不给改 */
     editing: boolean;
-    onSaved?: () => void;
 };
 
 /**
@@ -130,7 +130,7 @@ const dropBlank = <TRow extends {__key: string}>(rows: TRow[], fields: readonly 
  * 状态里只存用户录入的字段 —— 这样改一行不会把其他行算好的值冲掉。
  */
 export const QuotationForm = React.forwardRef<QuotationFormApi, Props>(function QuotationForm(
-    {mode, view, detail, editing, onSaved},
+    {mode, view, detail, editing},
     ref,
 ) {
     const {t} = usePageI18n(view);
@@ -223,6 +223,29 @@ export const QuotationForm = React.forwardRef<QuotationFormApi, Props>(function 
         setRows((prev) => ({...prev, WorkerCost: {...next, Sew: sew}}));
     }, []);
 
+    /**
+     * 界面桥改基本信息：写表单值，并触发与手工输入一致的联动。
+     *
+     * 只按传入的字段算，没传的沿用表单当前值 —— 这样 agent 改 Gs 不会把 KnitND 冲掉。
+     */
+    const setOrder = useCallback((patch: Record<string, unknown>): boolean => {
+        const next: Record<string, unknown> = {};
+        (['OrderCode', 'Weight', 'Gs', 'KnitND', 'OrderQty'] as const).forEach((field) => {
+            if (patch[field] !== undefined) next[field] = patch[field];
+        });
+        if (Object.keys(next).length === 0) return false;
+        form.setFieldsValue(next);
+        if ('Weight' in next) applyWeight(next.Weight);
+        if ('Gs' in next || 'KnitND' in next) {
+            applyWorkTime(
+                'Gs' in next ? next.Gs : form.getFieldValue('Gs'),
+                'KnitND' in next ? next.KnitND : form.getFieldValue('KnitND'),
+            );
+        }
+        if ('OrderQty' in next) applyOrderQty(next.OrderQty);
+        return true;
+    }, [applyOrderQty, applyWeight, applyWorkTime, form]);
+
     /** 包装表复制 / 粘贴（旧站用 localStorage 存一份，跨单复用同样的包装配置） */
     const copyPack = useCallback(() => {
         const current = rows.PackCost.filter((row) => toStringOrEmpty(row.MaterialName) || toStringOrEmpty(row.MaterialCode));
@@ -268,6 +291,8 @@ export const QuotationForm = React.forwardRef<QuotationFormApi, Props>(function 
         if (mode === 'sale' && detail.IsCheck) throw new Error(t('已提交，不可以编辑保存'));
         const values = await form.validateFields();
         const weightValue = toNumberOrZero(values.Weight);
+        // 经营费用整条链一次算完，写回 Cost —— 否则提交的是加载时的旧值
+        const managerCosts = managerCostChainOf(rows.ManagerCost, totals.produce);
         const payload: SaleCost = {
             ...detail,
             OrderCode: toStringOrEmpty(values.OrderCode),
@@ -298,15 +323,19 @@ export const QuotationForm = React.forwardRef<QuotationFormApi, Props>(function 
             })),
             WorkerCost: {...stripKey(rows.WorkerCost), Cost: formatCost(laborCostOf(rows.WorkerCost))},
             RunCost: {...stripKey(rows.RunCost), Cost: formatCost(manufactureCostOf(rows.RunCost))},
-            ManagerCost: rows.ManagerCost.map((row) => stripKey(row)),
+            ManagerCost: rows.ManagerCost.map((row, index) => ({
+                ...stripKey(row),
+                // 第 1 行「生产成本合计」展示的就是 totals.produce，别把它写成 0
+                Cost: String(index === 0 ? totals.produce : managerCosts[index] ?? 0),
+            })),
         };
         await quotationApi.save(mode, payload);
         void message.success(t('保存成功'));
-        onSaved?.();
-    }, [detail, form, fromStyle, message, mode, onSaved, rows, t]);
+    }, [detail, form, fromStyle, message, mode, rows, t, totals]);
 
     useImperativeHandle(ref, () => ({
         save,
+        setOrder,
         rows: () => rows,
         tables: (): QuotationTables => ({
             KnitCost: knitRef.current,

@@ -1,8 +1,9 @@
 import type {DesignCostList, QuotationMode, QuotationQuery} from '@/api';
 import type {CommandItem} from '@/components/CommandBar';
+import {approvalForCommand} from '@/components/commandItem';
 import {flattenCommands, flattenCommandsHandler} from '@/components/commands/flatten';
 import type {AppColumnDef, FilterTableApi} from '@/components/grid-table';
-import type {UIField, UIGuide, UISnapshotData} from '@/pages/agent/protocol';
+import type {UIAction, UIField, UIGuide, UISnapshotData} from '@/pages/agent/protocol';
 import {createTableBridge, type UIBridgeHandler, type UIBridgeHost} from '@/pages/agent/ui-bridge';
 import {stableStringify, toStringOrEmpty} from '@/utils';
 
@@ -33,6 +34,16 @@ function toBooleanFlag(value: unknown): boolean | null {
     return null;
 }
 
+/** 选中是页面 state：等 activeRow 真正落地再回执，否则下一步 copy / detail.open 可能被拒 */
+async function waitSelected(read: () => QuotationListBridgeContext, rowId: string): Promise<boolean> {
+    const deadline = Date.now() + 800;
+    for (;;) {
+        if (String(read().activeRow?.CostID ?? '') === rowId) return true;
+        if (Date.now() >= deadline) return false;
+        await new Promise((resolve) => setTimeout(resolve, 16));
+    }
+}
+
 /**
  * @param guide 本页的桥说明（由各页面的 `bridged.ts` 给：销售有自制/复制，财务没有）
  */
@@ -47,6 +58,7 @@ export function createQuotationListBridge(
         rowKey: 'CostID',
         readTable: () => read().readTable(),
         keyFields: ['StyleCode', 'ProductName', 'OrderCode', 'CheckUser', 'DesignStyleID'],
+        waitSelected: (rowId) => waitSelected(read, rowId),
     });
 
     const queryFields = (): UIField[] => {
@@ -126,21 +138,70 @@ export function createQuotationListBridge(
     return {
         snapshot: (): UISnapshotData => {
             const ctx = read();
+            const actions: UIAction[] = [
+                ...flattenCommands(ctx.commands).map((item) => ({
+                    id: item.key,
+                    label: item.label,
+                    group: 'toolbar' as const,
+                    danger: item.danger,
+                    waitConfirm: item.waitConfirm,
+                    disabled: item.disabled ?? false,
+                })),
+                // 表格命令（data.page / data.row / data.select / data.filter*）必须出现在动作目录里，
+                // 否则桥只注册了 handlers，模型调不到（执行前会先在 actions 里找命令）
+                ...tableBridge.actions(),
+                {
+                    id: 'query.set',
+                    label: '设置查询条件并重新查询',
+                    group: 'filter',
+                    params: queryFields().map((field) => ({
+                        name: field.id,
+                        type: field.type,
+                        hint: field.hint ?? field.label,
+                    })),
+                },
+                {
+                    id: 'detail.open',
+                    label: '打开报价详情（新页签）',
+                    group: 'row',
+                    effect: 'state',
+                    params: [
+                        {
+                            name: 'rowId',
+                            type: 'text',
+                            hint: '行的 rowId（CostID）；不传就用当前选中行。行数据先用 data.page 取',
+                        },
+                    ],
+                },
+            ];
+            if (ctx.mode === 'sale') {
+                actions.push({
+                    id: 'create.open',
+                    label: '新建报价（自制 / 复制）',
+                    group: 'toolbar',
+                    params: [
+                        {
+                            name: 'kind',
+                            type: 'select',
+                            required: true,
+                            options: ['custom', 'copy'],
+                            hint: 'custom=自制空白单；copy=复制当前选中单（需先 data.select）',
+                        },
+                    ],
+                });
+            }
             return {
                 view: ctx.view,
                 title: ctx.mode === 'sale' ? '销售报价' : '财务报价',
                 mode: 'list',
                 guide,
-                actions: flattenCommands(ctx.commands).map((item) => ({
-                    id: item.key,
-                    label: item.label,
-                    disabled: item.disabled ?? false,
-                })),
+                actions,
                 query: queryFields(),
                 tables: [tableBridge.data({active: ctx.activeRow})],
             };
         },
         handlers,
+        approval: (actionId, params) => approvalForCommand(flattenCommands(read().commands), actionId, params),
         ready: () => Boolean(read().readTable()),
     };
 }

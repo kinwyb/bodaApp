@@ -61,6 +61,8 @@ const copyCommand: QuotationListFactory = ({mode, activeRow, openCreate, message
 const deleteCommand: QuotationListFactory = ({mode, activeRow, message, modal, reload}) => {
     const execute = async () => {
         if (!activeRow) throw new Error(t('请先选中一条'));
+        // 分身审批会直接走 execute，前置校验必须和按钮点击完全一致
+        if (mode === 'sale' && activeRow.IsCheck) throw new Error(t('报价已确认提交，不能删除'));
         await quotationApi.del(mode, String(activeRow.CostID ?? ''));
         void message.success(mode === 'sale' ? t('删除成功') : t('驳回成功'));
         await reload();
@@ -97,6 +99,19 @@ const deleteCommand: QuotationListFactory = ({mode, activeRow, message, modal, r
             });
         },
         execute,
+        describeApproval: () => {
+            if (!activeRow) return null;
+            const code = String(activeRow.StyleCode || activeRow.CostID || '');
+            return {
+                title: mode === 'sale' ? t('删除报价') : t('驳回报价'),
+                summary: t('确定处理报价单 {code} 吗？', {vars: {code}}),
+                danger: true,
+                target: {
+                    CostID: String(activeRow.CostID ?? ''),
+                    StyleCode: String(activeRow.StyleCode ?? ''),
+                },
+            };
+        },
     };
 };
 

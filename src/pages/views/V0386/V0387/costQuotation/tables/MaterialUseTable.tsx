@@ -91,7 +91,6 @@ export const MaterialUseTable = forwardRef<MaterialUseTableApi, Props>(function 
             MaterialVID: material.pk_material,
             MaterialName: material.name,
             Unit: material.measdoc,
-            CostMaterialID: material.pk_material,
         });
         row.endEdit();
     }, []);
@@ -241,6 +240,7 @@ export const MaterialUseTable = forwardRef<MaterialUseTableApi, Props>(function 
                 onChange={handleChange}
                 onDelete={async () => true}
                 createRow={createRow}
+                identityFields={['CostMaterialID']}
                 blankFields={variant === 'pack' ? BLANK_FIELDS.PackCost : BLANK_FIELDS.SewCost}
                 editable={editable}
                 autoAppendBlank

@@ -88,11 +88,6 @@ export function useQuotationList(mode: QuotationMode, view: string, columns: App
         });
     }, [message, mode, openView, t, view]);
 
-    const getSelectedRows = useCallback(
-        () => (tableRef.current?.getSelection().rows ?? []) as DesignCostList[],
-        [],
-    );
-
     const openCreate = useCallback((kind: 'custom' | 'copy') => {
         setCreateVariant(kind);
         setCreateOpen(true);
@@ -108,12 +103,10 @@ export function useQuotationList(mode: QuotationMode, view: string, columns: App
         tableRef,
         mode,
         activeRow,
-        getSelectedRows,
-        rows,
         reload: loadData,
         openDetail,
         openCreate,
-    }), [activeRow, getSelectedRows, loadData, message, modal, mode, openCreate, openDetail, rows]);
+    }), [activeRow, loadData, message, modal, mode, openCreate, openDetail]);
 
     const commands = useQuotationListCommands(commandContext);
 

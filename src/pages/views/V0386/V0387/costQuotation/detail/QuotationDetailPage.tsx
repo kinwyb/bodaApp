@@ -118,6 +118,7 @@ export const QuotationDetailPage: React.FC<Props> = ({mode, view, trail, params}
         editing,
         rows: () => formRef.current?.rows() ?? null,
         tables: () => formRef.current?.tables() ?? null,
+        setOrder: (patch) => formRef.current?.setOrder(patch) ?? false,
         commands,
         error: data.error,
     }), [commands, data.detail, data.error, editing, mode, view]);
@@ -146,7 +147,6 @@ export const QuotationDetailPage: React.FC<Props> = ({mode, view, trail, params}
                                         view={view}
                                         detail={data.detail}
                                         editing={editing}
-                                        onSaved={() => void reload()}
                                     />
                                 )
                                 : null}

@@ -78,12 +78,6 @@ const BASE: Record<QuotationMode, string> = {
     finance: '/plm/cost/finance',
 };
 
-/** 各模式的能力差异，界面据它决定显示哪些按钮 */
-export const QUOTATION_CAPS: Record<QuotationMode, {check: boolean; create: boolean}> = {
-    sale: {check: true, create: true},
-    finance: {check: false, create: false},
-};
-
 export const quotationApi = {
     /** 列表：body=查询条件，query=分页；分页信息在响应体的 page 段 */
     list: async (

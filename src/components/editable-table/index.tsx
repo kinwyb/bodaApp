@@ -215,11 +215,11 @@ function EditableTableInner<TRow extends EditableRowBase>(
     const rows = useMemo(() => {
         if (!editable || !autoAppendBlank || !canAddRemove) return numberedRows;
         const blank = createRow(tailKey);
-        if (numberedRows.length === 0) return [blank];
+        if (numberedRows.length === 0) return renumber([blank]);
         return isBlankRow(numberedRows[numberedRows.length - 1])
             ? numberedRows
-            : [...numberedRows, blank];
-    }, [autoAppendBlank, canAddRemove, createRow, editable, isBlankRow, numberedRows, tailKey]);
+            : renumber([...numberedRows, blank]);
+    }, [autoAppendBlank, canAddRemove, createRow, editable, isBlankRow, numberedRows, renumber, tailKey]);
     /** 等后端删除期间用户可能又改了别的单元格：用最新行表做本地删除，别把新改动冲掉 */
     const rowsRef = useRef(rows);
     useEffect(() => {

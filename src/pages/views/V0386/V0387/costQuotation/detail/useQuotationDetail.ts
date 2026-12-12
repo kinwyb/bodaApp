@@ -35,5 +35,5 @@ export function useQuotationDetail(mode: QuotationMode, costID: string) {
         void reload();
     }, [reload]);
 
-    return {detail, loading, error, reload, setDetail};
+    return {detail, loading, error, reload};
 }

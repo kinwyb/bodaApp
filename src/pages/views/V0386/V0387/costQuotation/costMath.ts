@@ -124,30 +124,48 @@ export function machineSumOf(
     return String(ratioMemo) === '7' ? main.FeeTwo : main.FeeOne;
 }
 
-/** 某一行经营费用（第 1 行是生产成本合计，不走这里） */
-export function managerCostOf(
-    rows: Array<{Cost?: unknown; Value?: unknown}>,
-    index: number,
+/**
+ * 经营费用整条链的「费用合计」。
+ *
+ * 第 2 行从生产成本合计起算，之后每行都取**上一行刚刚算出来的值** ——
+ * 不能读 `rows[i - 1].Cost`：那是加载时后端给的值，用户改了比例它不会跟着变，
+ * 第 3 行以后就会一直按旧值滚。
+ *
+ * 返回与 rows 等长的数组（第 1 行「生产成本合计」固定 0，实际值由调用方展示 totalCost）。
+ */
+export function managerCostChainOf(
+    rows: ReadonlyArray<{Value?: unknown}>,
     totalCost: number,
-): number {
-    const row = rows[index];
-    if (!row || index <= 0) return 0;
-    const value = toNumberOrZero(row.Value);
-    const previous = toNumberOrZero(rows[index - 1]?.Cost);
-    switch (index) {
-        case 1:
-            return roundTo(totalCost * (value / 100), 4);
-        case 2:
-        case 3:
-        case 4:
-            return roundTo(previous * (value / 100), 4);
-        case 5:
-            return value > 0 ? roundTo(previous / value, 4) : 0;
-        case 6:
-            return value > 0 ? roundTo(previous / (value / 100), 4) : 0;
-        default:
-            return roundTo(previous * (value / 100), 4);
-    }
+): number[] {
+    const costs: number[] = [];
+    rows.forEach((row, index) => {
+        if (index <= 0) {
+            costs.push(0);
+            return;
+        }
+        const value = toNumberOrZero(row.Value);
+        const previous = index === 1 ? totalCost : costs[index - 1] ?? 0;
+        switch (index) {
+            case 1:
+                costs.push(roundTo(totalCost * (value / 100), 4));
+                break;
+            case 2:
+            case 3:
+            case 4:
+                costs.push(roundTo(previous * (value / 100), 4));
+                break;
+            case 5:
+                costs.push(value > 0 ? roundTo(previous / value, 4) : 0);
+                break;
+            case 6:
+                costs.push(value > 0 ? roundTo(previous / (value / 100), 4) : 0);
+                break;
+            default:
+                costs.push(roundTo(previous * (value / 100), 4));
+                break;
+        }
+    });
+    return costs;
 }
 
 /** 明细合计（材料 + 工资 + 制造），经营费用第 1 行「生产成本合计」用它 */

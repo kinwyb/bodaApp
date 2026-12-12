@@ -80,6 +80,7 @@ export const OtherCostTable = forwardRef<OtherCostTableApi, Props>(function Othe
             onChange={handleChange}
             onDelete={async () => true}
             createRow={createRow}
+            identityFields={['CostValueID']}
             blankFields={BLANK_FIELDS.OtherCost}
             editable={editable}
             autoAppendBlank

@@ -115,6 +115,7 @@ export const QuotationListPage: React.FC<Props> = ({mode, view, trail, columns, 
                 />
             </div>
             <CreateQuotationModal
+                view={view}
                 variant={createVariant}
                 open={createOpen}
                 source={createVariant === 'copy' ? activeRow : null}

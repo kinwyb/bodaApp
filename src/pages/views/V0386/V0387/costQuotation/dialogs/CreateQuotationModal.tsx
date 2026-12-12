@@ -5,9 +5,16 @@ import type {SaleCost} from '@/api';
 import {quotationApi, resourceUrl, styleBriefApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
 import {usePageI18n} from '@/i18n/context';
+import {
+    createDialogFormBridge,
+    type DialogFormBridgeContext,
+    useUIBridgeDialog,
+} from '@/pages/agent/ui-bridge';
 import {DESIGN_TYPES, PRODUCT_TYPES, WORK_PLACES} from '../constants';
 
 type Props = {
+    /** 页面 View：弹窗桥按它注册，打开期间覆盖页面层 */
+    view: string;
     /** custom=自制报价（空单）；copy=复制报价（从来源单带出明细） */
     variant: 'custom' | 'copy';
     open: boolean;
@@ -49,13 +56,27 @@ type FormValues = {
 };
 
 /**
+ * 复制报价时剥掉明细行主键，由后端重新分配。
+ *
+ * 物料关联键是 `MaterialVID`，不是主键，必须保留；只清 `CostMaterialID / CostValueID`。
+ */
+const stripDetailKeys = <T extends {CostMaterialID?: unknown; CostValueID?: unknown}>(
+    rows: T[] | null | undefined,
+): T[] => (rows ?? []).map((row) => {
+    const next = {...row} as Record<string, unknown>;
+    delete next.CostMaterialID;
+    delete next.CostValueID;
+    return next as unknown as T;
+});
+
+/**
  * 自制报价 / 复制报价弹窗。
  *
  * 两张入口只有标题与提交接口不同，字段一样：款号查一次把名称 / 颜色 / 尺码 / 客户 / 图片带出来，
  * 其余手填。复制报价会先把来源单整单读出来（含明细），保存时把主键清掉再提交，
  * 由后端重新分配单号 —— 与旧站 `createFormCopy` 的行为一致。
  */
-export const CreateQuotationModal: React.FC<Props> = ({variant, open, source, onClose, onSaved}) => {
+export const CreateQuotationModal: React.FC<Props> = ({view, variant, open, source, onClose, onSaved}) => {
     const {message} = App.useApp();
     const {t} = usePageI18n();
     const [form] = Form.useForm<FormValues>();
@@ -99,30 +120,45 @@ export const CreateQuotationModal: React.FC<Props> = ({variant, open, source, on
             .finally(() => setLoading(false));
     }, [form, message, open, source?.CostID, t, variant]);
 
-    /** 款号查一次：颜色 / 尺码候选 + 名称、产品类别、客户、图片 */
-    const queryStyle = useCallback(async () => {
-        const styleCode = String(form.getFieldValue('StyleCode') ?? '').trim();
-        if (!styleCode) {
-            void message.warning(t('请先输入款号'));
-            return;
-        }
-        try {
-            const style = await styleBriefApi.info(styleCode);
-            setColors((style.Colors ?? []).map((item) => String(item.Name ?? '')).filter(Boolean));
-            setSizes((style.Sizes ?? []).map((item) => String(item.Name ?? '')).filter(Boolean));
-            form.setFieldsValue({
-                ProductName: style.StyleName ?? '',
-                ProductType: style.StyleType ?? '',
-                Image: style.Image ?? '',
-                Customer: style.Customer ?? '',
-            });
-        } catch (error) {
-            void message.error(ErrorMessage(error, t('款号查询失败')));
-        }
-    }, [form, message, t]);
+    /** 款号查一次：颜色 / 尺码候选 + 名称、产品类别、客户、图片（失败抛错，供桥回因） */
+    const lookupStyle = useCallback(async (raw?: unknown) => {
+        const styleCode = String(raw ?? form.getFieldValue('StyleCode') ?? '').trim();
+        if (!styleCode) throw new Error(t('请先输入款号'));
+        form.setFieldsValue({StyleCode: styleCode});
+        const style = await styleBriefApi.info(styleCode);
+        setColors((style.Colors ?? []).map((item) => String(item.Name ?? '')).filter(Boolean));
+        setSizes((style.Sizes ?? []).map((item) => String(item.Name ?? '')).filter(Boolean));
+        form.setFieldsValue({
+            ProductName: style.StyleName ?? '',
+            ProductType: style.StyleType ?? '',
+            Image: style.Image ?? '',
+            Customer: style.Customer ?? '',
+        });
+    }, [form, t]);
 
-    const submit = useCallback(async () => {
-        const values = await form.validateFields();
+    /** 真人点搜索图标：失败只提示，不往控制台抛未处理异常 */
+    const queryStyle = useCallback(async () => {
+        try {
+            await lookupStyle();
+        } catch (error) {
+            void message.error(
+                error instanceof Error && error.message
+                    ? error.message
+                    : ErrorMessage(error, t('款号查询失败')),
+            );
+        }
+    }, [lookupStyle, message, t]);
+
+    const submit = useCallback(async (): Promise<{ok: boolean; message: string}> => {
+        let values: FormValues;
+        try {
+            values = await form.validateFields();
+        } catch {
+            return {ok: false, message: t('请先补全必填项')};
+        }
+        if (variant === 'copy' && !base) {
+            return {ok: false, message: t('来源报价还没读取完成')};
+        }
         setSaving(true);
         try {
             if (variant === 'custom') {
@@ -136,6 +172,12 @@ export const CreateQuotationModal: React.FC<Props> = ({variant, open, source, on
                 await quotationApi.createCopy({
                     ...(base ?? {}),
                     ...values,
+                    KnitCost: stripDetailKeys(base?.KnitCost),
+                    SewCost: stripDetailKeys(base?.SewCost),
+                    PackCost: stripDetailKeys(base?.PackCost),
+                    DyeCost: stripDetailKeys(base?.DyeCost),
+                    OtherCost: stripDetailKeys(base?.OtherCost),
+                    ManagerCost: stripDetailKeys(base?.ManagerCost),
                     CostID: '',
                     CostNo: '',
                     DesignStyleID: '',
@@ -151,10 +193,13 @@ export const CreateQuotationModal: React.FC<Props> = ({variant, open, source, on
                     IsAudit: false,
                 } as SaleCost);
             }
-            void message.success(t('保存成功'));
             onSaved();
+            void message.success(t('保存成功'));
+            return {ok: true, message: t('保存成功')};
         } catch (error) {
-            void message.error(ErrorMessage(error, t('保存失败')));
+            const text = ErrorMessage(error, t('保存失败'));
+            void message.error(text);
+            return {ok: false, message: text};
         } finally {
             setSaving(false);
         }
@@ -162,6 +207,104 @@ export const CreateQuotationModal: React.FC<Props> = ({variant, open, source, on
 
     const colorOptions = useMemo(() => colors.map((value) => ({value, label: value})), [colors]);
     const sizeOptions = useMemo(() => sizes.map((value) => ({value, label: value})), [sizes]);
+
+    const bridgeContext = useMemo<DialogFormBridgeContext>(() => ({
+        id: 'quotationCreate',
+        title,
+        mode: variant === 'copy' ? 'copy' : 'add',
+        recordId: null,
+        fields: () => [
+            {
+                id: 'StyleCode',
+                label: t('款号'),
+                type: 'text',
+                required: true,
+                hint: '填完先执行 style.lookup 带出名称 / 颜色 / 尺码 / 客户 / 图片',
+            },
+            {id: 'ProductName', label: t('款名称'), type: 'text', required: true},
+            {id: 'OrderCode', label: t('订单号'), type: 'text'},
+            {
+                id: 'Color',
+                label: t('颜色'),
+                type: colorOptions.length > 0 ? 'select' : 'text',
+                required: true,
+                options: colorOptions.length > 0 ? colorOptions.map((item) => item.value) : undefined,
+                hint: colorOptions.length > 0 ? '候选来自款号查询' : '先查款号，或直接输入',
+            },
+            {
+                id: 'Size',
+                label: t('尺码'),
+                type: sizeOptions.length > 0 ? 'select' : 'text',
+                required: true,
+                options: sizeOptions.length > 0 ? sizeOptions.map((item) => item.value) : undefined,
+                hint: sizeOptions.length > 0 ? '候选来自款号查询' : '先查款号，或直接输入',
+            },
+            {id: 'Customer', label: t('客户'), type: 'text', required: true},
+            {
+                id: 'DesignTypeName',
+                label: t('样品类别'),
+                type: 'select',
+                required: true,
+                options: [...DESIGN_TYPES],
+            },
+            {
+                id: 'ProductType',
+                label: t('产品类别'),
+                type: 'select',
+                required: true,
+                options: [...PRODUCT_TYPES],
+            },
+            {
+                id: 'WorkPlace',
+                label: t('生产基地'),
+                type: 'select',
+                required: true,
+                options: [...WORK_PLACES],
+            },
+            {
+                id: 'Image',
+                label: t('图片'),
+                type: 'readonly',
+                readOnly: true,
+                readOnlyReason: '由款号查询带出',
+            },
+            {id: 'IsJPOrder', label: t('精品款'), type: 'switch'},
+        ],
+        values: () => form.getFieldsValue(true) as Record<string, unknown>,
+        write: (patch) => form.setFieldsValue(patch as FormValues),
+        lockReason: () => loading ? '正在读取来源报价' : saving ? '保存中，暂时不能改' : null,
+        submit,
+        close: onClose,
+        ready: () => !loading,
+        extraActions: () => [{
+            id: 'style.lookup',
+            label: '按款号带出资料',
+            group: 'form',
+            effect: 'action',
+            disabled: loading,
+            disabledReason: loading ? '正在读取来源报价' : undefined,
+            params: [{name: 'StyleCode', type: 'text', hint: '款号；不传就用表单里已填的'}],
+        }],
+        extraHandlers: {
+            'style.lookup': async (params) => {
+                const code = String(params.StyleCode ?? form.getFieldValue('StyleCode') ?? '').trim();
+                if (!code) throw new Error(t('请先输入款号'));
+                await lookupStyle(code);
+                return `已按款号 ${code} 带出资料`;
+            },
+        },
+        guide: {
+            summary: variant === 'copy' ? '复制一张销售报价（明细一起带出）' : '新建一张自制销售报价',
+            steps: [
+                '先 form.setMany 填款号，再执行 style.lookup 带出名称 / 颜色 / 尺码 / 客户 / 图片',
+                '补齐必填项（款名称 / 颜色 / 尺码 / 客户 / 样品类别 / 产品类别 / 生产基地）后 form.submit',
+                '复制报价的明细由后端按来源单带出，不需要在弹窗里改',
+            ],
+            cautions: ['只读分身不能写弹窗字段，也不能提交'],
+        },
+    }), [colorOptions, form, loading, lookupStyle, onClose, saving, sizeOptions, submit, t, title, variant]);
+    const bridge = useMemo(() => createDialogFormBridge(() => bridgeContext), [bridgeContext]);
+    useUIBridgeDialog(view, bridge, open);
 
     return (
         <Modal

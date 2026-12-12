@@ -92,6 +92,8 @@ export type QuotationTables = {
 export type QuotationFormApi = {
     /** 保存整单；失败时抛错（命令会弹原因） */
     save: () => Promise<void>;
+    /** 改基本信息（界面桥用）：只写传入的字段，并触发重量 / 工时 / 订单量的联动 */
+    setOrder: (patch: Record<string, unknown>) => boolean;
     /** 当前明细（带 __key，保存时剥掉） */
     rows: () => QuotationRows;
     tables: () => QuotationTables;
@@ -102,8 +104,6 @@ export type QuotationFormApi = {
 export type QuotationListDeps = {
     mode: QuotationMode;
     activeRow: DesignCostList | null;
-    getSelectedRows: () => DesignCostList[];
-    rows: DesignCostList[];
     tableRef: RefObject<FilterTableApi | null>;
     reload: () => Promise<void>;
     /** 打开详情页签（等价双击行） */

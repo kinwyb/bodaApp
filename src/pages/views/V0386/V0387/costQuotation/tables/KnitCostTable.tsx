@@ -102,7 +102,6 @@ export const KnitCostTable = forwardRef<KnitCostTableApi, Props>(function KnitCo
             MaterialVID: material.pk_material,
             MaterialName: material.name,
             Unit: material.measdoc,
-            CostMaterialID: material.pk_material,
         });
         row.endEdit();
     }, []);
@@ -251,6 +250,7 @@ export const KnitCostTable = forwardRef<KnitCostTableApi, Props>(function KnitCo
                 onChange={onChange}
                 onDelete={async () => true}
                 createRow={createRow}
+                identityFields={['CostMaterialID']}
                 blankFields={BLANK_FIELDS.KnitCost}
                 editable={editable}
                 autoAppendBlank

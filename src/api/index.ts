@@ -105,7 +105,7 @@ export type {
     KnitProcessMaterial,
     KnitProcessSizeSpec,
 } from './modules/plm/knitProcess';
-export {quotationApi, QUOTATION_CAPS, styleBriefApi} from './modules/plm/costQuotation';
+export {quotationApi, styleBriefApi} from './modules/plm/costQuotation';
 export type {
     QuotationMode,
     QuotationQuery,

@@ -108,6 +108,7 @@ export const DyeCostTable = forwardRef<DyeCostTableApi, Props>(function DyeCostT
             onChange={handleChange}
             onDelete={async () => true}
             createRow={createRow}
+            identityFields={['CostValueID']}
             blankFields={BLANK_FIELDS.DyeCost}
             editable={editable}
             autoAppendBlank

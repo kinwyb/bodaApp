@@ -3,7 +3,7 @@ import {EditableTable, type EditableTableApi} from '@/components/editable-table'
 import type {AppColumnDef, GridTableEditableCellInfo} from '@/components/grid-table';
 import {toStringOrEmpty} from '@/utils';
 import {formatCost} from '../constants';
-import {managerCostOf} from '../costMath';
+import {managerCostChainOf} from '../costMath';
 import {createManagerRow} from '../rows';
 import {ANTD_NUMBER_EDITOR, ensureQuotationEditors} from '../tableSupport';
 import type {ManagerRow} from '../types';
@@ -28,7 +28,7 @@ const FIELDS = ['Value', 'Memo'] as const satisfies ReadonlyArray<keyof ManagerR
  * 经营费用表。
  *
  * 行由后端给出（费用类型固定），界面只放开「比例」与备注：
- * 第 2~4 行取上一行合计的百分比，第 5、6 行取除数 —— 规则见 `costMath.managerCostOf`。
+ * 第 2~4 行取上一行**计算后**合计的百分比，第 5、6 行取除数 —— 规则见 `costMath.managerCostChainOf`。
  * 第一行「生产成本合计」是明细汇总，没有比例。
  */
 export const ManagerCostTable = forwardRef<ManagerCostTableApi, Props>(function ManagerCostTable(
@@ -57,6 +57,9 @@ export const ManagerCostTable = forwardRef<ManagerCostTableApi, Props>(function 
         return true;
     }, []);
 
+    /** 整条链一次算完：展示与保存都用它，避免中途读回旧的 Cost 字段 */
+    const costs = useMemo(() => managerCostChainOf(value, totalCost), [totalCost, value]);
+
     const columns = useMemo<AppColumnDef[]>(() => [
         {field: 'ManagerName', title: '费用类型', width: 240},
         {field: 'Value', title: '比例(%)', width: 140, style: {textAlign: 'right'}},
@@ -72,12 +75,12 @@ export const ManagerCostTable = forwardRef<ManagerCostTableApi, Props>(function 
                 if (toStringOrEmpty(row.ManagerName) === TOTAL_ROW_NAME) return formatCost(totalCost);
                 const index = value.findIndex((item) => item.__key === row.__key);
                 if (index < 0) return '';
-                return formatCost(managerCostOf(value, index, totalCost));
+                return formatCost(costs[index]);
             },
         },
         // 备注不给 `fillRemaining`：这张表按精确列宽排（配合 autoFillWidth=false），右侧留白
         {field: 'Memo', title: '备注', width: 260},
-    ], [totalCost, value]);
+    ], [costs, totalCost, value]);
 
     const editors = useMemo<Record<string, string | true>>(() => ({
         Value: ANTD_NUMBER_EDITOR,

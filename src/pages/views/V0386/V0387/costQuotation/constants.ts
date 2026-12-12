@@ -84,9 +84,6 @@ export const DYE_OPTIONS = Array.from(
 /** 其他费用项目 */
 export const OTHER_ITEMS = ['预蒸定型', '经费/运费', '测试费', '验货费', '其他'];
 
-/** 汇率（旧站写死 6.85，用在「费用合计」的美元换算展示） */
-export const EXCHANGE_RATE = 6.85;
-
 /**
  * 表格里数字列的显示格式：固定 4 位小数（旧站所有成本都是 `toFixed(4)`）。
  *
