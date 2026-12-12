@@ -38,7 +38,9 @@
 - [ ] 未迁移的 waitConfirm 命令仍只触发确认框，回执不说“已完成”。
 - [ ] 纯读命令按需标 `returns: 'result'`，其它命令没有乱写档位。
 - [ ] handler 执行时从 getter 取最新 command/state。
-- [ ] `query.set` 等异步命令等请求真正落地，失败也放行。
+- [ ] `query.set` 等新条件的数据提交到表格后再 resolve；失败/超时/被新查询取代也放行。
+- [ ] 刷新期间表格标为 `readable:false` 或 `readTable` 返回 null，`data.page` 不会读到上一批旧行。
+- [ ] `query.set` 回执带落地后的真实行数（如「已重新查询，当前共 0 条」），不是「请求已发出」。
 
 ## 弹窗
 

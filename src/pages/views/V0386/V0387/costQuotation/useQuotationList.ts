@@ -8,12 +8,14 @@ import type {AppColumnDef, FilterTableApi, GridTableSelectedRowChangeInfo} from 
 import {usePageI18n} from '@/i18n/context';
 import {useReloadOnTabActivate} from '@/store/tab-active-context';
 import {useTabs} from '@/store/tabs';
-import {now, toStringOrEmpty} from '@/utils';
+import {now, stableStringify, toStringOrEmpty} from '@/utils';
 import {useQuotationListCommands} from './listCommands';
 import type {QuotationListBridgeContext} from './listBridge';
 import {toQuery, type QuotationListContext, type QuotationSearchValues, type QuotationViewParams} from './types';
 
 const PAGE_SIZES = [100, 200, 300, 400, 500];
+/** 桥的 query.set 最多等多久：超时先回执，避免 agent 一直挂住 */
+const QUERY_TIMEOUT_MS = 12000;
 
 /**
  * 报价列表的状态与动作（销售 / 财务共用）。
@@ -38,18 +40,57 @@ export function useQuotationList(mode: QuotationMode, view: string, columns: App
     const [createOpen, setCreateOpen] = useState(false);
     const [createVariant, setCreateVariant] = useState<'custom' | 'copy'>('custom');
 
+    /** 请求序号：连点查询 / 翻页时只认最后一次响应 */
+    const seqRef = useRef(0);
+    /**
+     * 桥的 query.set 在等这次查询真正落到表格再回执。
+     *
+     * `key` 是发起查询时的条件指纹：只有对应条件的请求落地才算数，
+     * 否则旧请求一回来就会把新查询的 Promise 提前兑现，补丁里又成了旧数据。
+     */
+    const pendingQueryRef = useRef<{key: string; resolve: (landed: boolean) => void} | null>(null);
+    /** 最近一次加载结果；等 React 把新 records 提交到表格后，effect 里再兑现 query.set */
+    const [loadOutcome, setLoadOutcome] = useState<{key: string; ok: boolean} | null>(null);
+
+    useEffect(() => {
+        if (!loadOutcome) return;
+        const pending = pendingQueryRef.current;
+        if (!pending || pending.key !== loadOutcome.key) return;
+        pendingQueryRef.current = null;
+        pending.resolve(loadOutcome.ok);
+    }, [loadOutcome]);
+
+    /** 新查询压掉旧的等待者：旧调用立即拿到「未落地」回执，不会一直悬着 */
+    const supersedeQuery = useCallback(() => {
+        const pending = pendingQueryRef.current;
+        if (!pending) return;
+        pendingQueryRef.current = null;
+        pending.resolve(false);
+    }, []);
+
     const loadData = useCallback(async () => {
+        const seq = ++seqRef.current;
+        const queryKey = stableStringify(query);
         setLoading(true);
         try {
             const res = await quotationApi.list(mode, query, {page, pageSize});
+            if (seq !== seqRef.current) return;
             setRows(res.data);
             setTotal(res.page.total);
             tableRef.current?.clearSelection();
             setActiveRow(null);
+            if (pendingQueryRef.current) setLoadOutcome({key: queryKey, ok: true});
         } catch (error) {
+            if (seq !== seqRef.current) return;
+            // 当前条件没查出来就不能继续展示上一批行，否则界面和桥都会把旧数据当成新结果
+            setRows([]);
+            setTotal(0);
+            tableRef.current?.clearSelection();
+            setActiveRow(null);
+            if (pendingQueryRef.current) setLoadOutcome({key: queryKey, ok: false});
             void message.error(ErrorMessage(error, t('加载报价列表失败')));
         } finally {
-            setLoading(false);
+            if (seq === seqRef.current) setLoading(false);
         }
     }, [message, mode, page, pageSize, query, t]);
 
@@ -59,25 +100,47 @@ export function useQuotationList(mode: QuotationMode, view: string, columns: App
 
     useReloadOnTabActivate(loadData);
 
-    /** 桥改的是 state，Form 的 store 不会跟着变；逐字段回写，避免界面停在旧条件 */
-    const applyQuery = useCallback(async (next: QuotationQuery) => {
-        const end = now();
-        const start = end.subtract(1, 'month');
-        const normalized: QuotationQuery = {
-            ...next,
-            CreateStartDate: next.CreateStartDate || start.format('YYYY-MM-DD'),
-            CreateEndDate: next.CreateEndDate || end.format('YYYY-MM-DD'),
-        };
-        form.setFieldsValue({
-            range: [dayjs(normalized.CreateStartDate), dayjs(normalized.CreateEndDate)],
-            StyleCode: normalized.StyleCode ?? '',
-            OrderCode: normalized.OrderCode ?? '',
-            IsCheck: normalized.IsCheck || undefined,
-            IsAudit: normalized.IsAudit || undefined,
-        });
-        setQuery(normalized);
-        setPage(1);
-    }, [form]);
+    /**
+     * 桥改的是 state，Form 的 store 不会跟着变；逐字段回写，避免界面停在旧条件。
+     *
+     * 返回的 Promise 要等**这次条件的新数据真正画进表格**才兑现：
+     * query.set 的回执补丁是从表格读行数的，提前返回就会把上一次查询的 100 条
+     * 当成新条件的查询结果。
+     */
+    const applyQuery = useCallback((next: QuotationQuery): Promise<boolean> =>
+        new Promise<boolean>((resolve) => {
+            const end = now();
+            const start = end.subtract(1, 'month');
+            const normalized: QuotationQuery = {
+                ...next,
+                CreateStartDate: next.CreateStartDate || start.format('YYYY-MM-DD'),
+                CreateEndDate: next.CreateEndDate || end.format('YYYY-MM-DD'),
+            };
+            form.setFieldsValue({
+                range: [dayjs(normalized.CreateStartDate), dayjs(normalized.CreateEndDate)],
+                StyleCode: normalized.StyleCode ?? '',
+                OrderCode: normalized.OrderCode ?? '',
+                IsCheck: normalized.IsCheck || undefined,
+                IsAudit: normalized.IsAudit || undefined,
+            });
+            const queryKey = stableStringify(normalized);
+            supersedeQuery();
+            // 作废还在飞的旧请求：它的响应不能落到新条件上，也不能兑现新的等待者
+            seqRef.current += 1;
+            pendingQueryRef.current = {key: queryKey, resolve};
+            if (stableStringify(query) === queryKey && page === 1) {
+                // state 不变时 effect 不会重跑，直接按当前条件再查一次
+                void loadData();
+            } else {
+                setQuery(normalized);
+                setPage(1);
+            }
+            window.setTimeout(() => {
+                if (pendingQueryRef.current?.resolve !== resolve) return;
+                pendingQueryRef.current = null;
+                resolve(false);
+            }, QUERY_TIMEOUT_MS);
+        }), [form, loadData, page, query, supersedeQuery]);
 
     const openDetail = useCallback((row: DesignCostList) => {
         const costID = String(row.CostID ?? '');
@@ -120,6 +183,7 @@ export function useQuotationList(mode: QuotationMode, view: string, columns: App
         view,
         mode,
         query,
+        loading,
         commands,
         activeRow,
         columns,
@@ -127,7 +191,7 @@ export function useQuotationList(mode: QuotationMode, view: string, columns: App
         applyQuery,
         openDetail,
         openCreate,
-    }), [activeRow, applyQuery, columns, commands, mode, openCreate, openDetail, query, view]);
+    }), [activeRow, applyQuery, columns, commands, loading, mode, openCreate, openDetail, query, view]);
 
     return {
         form,

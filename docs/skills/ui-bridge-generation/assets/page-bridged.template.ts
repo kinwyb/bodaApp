@@ -16,6 +16,10 @@ export type XxxBridgeContext = {
     view: string;
     query: XxxQuery;
     commands: CommandItem[];
+    /**
+     * 必须等**新条件的数据提交到表格后**再 resolve；只 setState 就返回会让
+     * query.set 的回执补丁带着上一次查询的行数。刷新期间 readTable 应返回 null。
+     */
     applyQuery: (next: XxxQuery) => Promise<void>;
     readTable: () => FilterTableApi | null;
 };
@@ -88,6 +92,7 @@ export function createXxxBridge(read: () => XxxBridgeContext): UIBridgeHost {
             if (Object.keys(patch).length === 0) {
                 return '没有可设置的查询条件';
             }
+            // applyQuery 要等请求落地，否则下面的回执和补丁里还是旧行数
             await ctx.applyQuery({...ctx.query, ...patch});
             return '已按新条件重新查询';
         },

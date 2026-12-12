@@ -34,6 +34,7 @@ description: 为 bodaWay 页面生成、补全或审查 bridged.ts 界面桥。�
 - **确认动作拆成“弹窗入口 + execute”**。`waitConfirm` 命令若要支持分身审批，`CommandItem` 必须同时提供 `execute()`（纯执行，不含弹窗）和 `describeApproval()`（从当前真实选中行/表单合成标题、摘要、target）；页面桥用 `approval(actionId, params)` 暴露它。分身模式下桥回 `pendingApproval`，用户允许后直接走 `execute`，不再弹页面框。需要输入内容（删除原因、订单号）的确认框不迁移。
 - **弹窗优先套通用桥**。普通单表单弹窗用 `createDialogFormBridge`，表格 / 明细弹窗用 `createDialogRowsBridge`；只有上传、穿梭框、逐行按钮等交互确实不匹配时，才在页面私有目录手写 `UIDialogHost`。
 - **页面不处理协议细节**。rev、结构指纹、full/patch/result、事件抑制、弹窗覆盖都由公共桥处理。页面只描述当前视野和命令语义。
+- **异步查询等新数据落地再回执**。`query.set` 的回执补丁从**表格**读行数，不是从接口返回值读；只 `setState` 就返回，会把上一次查询的行数当成新条件的结果。刷新期间表格必须 `readable:false`，不能让 `data.page` 读到旧行。
 - **`guide.summary` 是菜单描述唯一来源**。`description.md` 由 `scripts/sync-menu-descriptions.mjs` 自动生成，不要手改。
 
 ## 工作流
@@ -107,7 +108,7 @@ npx oxlint <本次修改文件>
 - 页面注册了桥，但没有 `bridged.ts`，所以导航不可见。
 - 快照塞了数据行，或拿页面 `dataSource` 当显示行，导致“第 N 条”与用户屏幕不一致。
 - 页面复制了一份 `columns` 或 `CommandItem`，界面改了而桥没改。
-- `query.set` 只 setState 就返回，不等待请求落地，补丁里的行数仍是旧值。
+- **`query.set` 只 setState 就返回，不等待请求落地**。回执补丁读的是表格当前行，不是这次请求的返回值：典型现象是回执写 `total=100`，用户界面按新条件已经是空表，模型随后 `data.page` 只取到 0 行。正确做法是让 `applyQuery` 的 Promise 在**新条件的数据提交到表格后**再 resolve；刷新期间把表格标成 `readable:false`，`data.page` 宁可说「正在查询」也不要读上一批行。
 - `ready()` 等首屏接口，导航被慢接口拖到超时。列表快照不需要等数据行。
 - 删除/发布只弹确认框，却把回执写成“已完成”。
 - 分身审批通过后仍调 `onClick`，用户被要求确认两次。

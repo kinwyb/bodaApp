@@ -94,8 +94,49 @@ export function createXxxBridge(read: () => XxxBridgeContext): UIBridgeHost {
 
 - 快照里的 `UIField[]` 与 action 参数从同一份描述派生。
 - handler 只接受已知字段，对枚举、日期、区间做收敛和兜底。
-- 必须等请求真正落地再 resolve；失败也要 resolve，不能让 `ui_act` 永久挂起。
+- **必须等新条件的数据真正提交到表格再 resolve**。回执补丁读的是表格当前行，不是 `applyQuery` 的返回值；只 `setState` 就返回，补丁里的 `total` 仍是上一次查询的行数。典型现象：回执写 `total=100`，用户界面按新条件已经是空表，模型随后 `data.page` 只取到 0 行。
+- 失败、超时、被下一次查询取代也要 resolve；不能让 `ui_act` 永久挂起，也不能让旧请求兑现新查询的等待者。
 - 后端分页页面要把查询条件重置到第 1 页，并把匹配总数写进回执。
+
+正确的最小结构：
+
+```ts
+// 页面：applyQuery 返回的 Promise 等这次查询的新数据提交到表格后再兑现
+const [loadOutcome, setLoadOutcome] = useState<{key: string; ok: boolean} | null>(null);
+const pendingQueryRef = useRef<{key: string; resolve: (ok: boolean) => void} | null>(null);
+
+useEffect(() => {
+    if (!loadOutcome) return;
+    const pending = pendingQueryRef.current;
+    if (!pending || pending.key !== loadOutcome.key) return;
+    pendingQueryRef.current = null;
+    pending.resolve(loadOutcome.ok);
+}, [loadOutcome]);
+
+const applyQuery = (next: XxxQuery) => new Promise<boolean>((resolve) => {
+    const key = stableStringify(next);
+    pendingQueryRef.current = {key, resolve};
+    setQuery(next);
+    setPage(1);
+});
+
+// loadData：新数据已 setRows / setTotal 的那次 render 提交后，才能兑现
+setLoadOutcome({key: stableStringify(query), ok: true});
+```
+
+刷新期间表格还是上一批行，桥必须把它标成读不到：
+
+```ts
+const tableBridge = createTableBridge({
+    columns: COLUMNS,
+    rowKey: 'ID',
+    readTable: () => (read().loading ? null : read().readTable()),
+    unreadableReason: () => (read().loading ? '列表正在重新查询，稍等片刻再取数' : '列表还没有挂载'),
+});
+```
+
+这样 `query.set` 的回执会写「已重新查询，当前共 N 条」，`data.page` 拿到的是同一批新数据；
+刷新中调用 `data.page` 会明确回「正在重新查询」，而不是拿旧行冒充新结果。
 
 表内 `filterType` 不是 query。前者只隐藏当前数据，后者重新请求。
 

@@ -15,16 +15,21 @@ import {flattenCommands, flattenCommandsHandler} from "@/components/commands/fla
 export type KnitProcessBridgeContext = {
     view: string;
     query: KnitProcessQuery;
+    /** 正在重新查询：表格里还是上一批行，此时不能把行数当成新条件的结果 */
+    loading: boolean;
     commands: CommandItem[];
     activeRow: KnitProcess | null;
     columns: AppColumnDef[];
     readTable: () => FilterTableApi | null;
-    applyQuery: (next: KnitProcessQuery) => Promise<void>;
+    /** true = 新数据已落到表格；false = 超时、失败或被新查询取代 */
+    applyQuery: (next: KnitProcessQuery) => Promise<boolean>;
     /** 打样师候选（界面下拉的 label 与 value 都是姓名） */
     dyUsers: string[];
     openDetail: (row: KnitProcess) => void;
     waitSelected: (rowId: string) => Promise<boolean>;
 };
+
+const LOADING_REASON = '织造工艺列表正在重新查询，稍等片刻再取数';
 
 const GUIDE: UIGuide = {
     summary: 'PLM织造工艺：按款号、程序名、物料名称、打样师查询工艺，并同步、启停、删除或打开详情',
@@ -54,7 +59,9 @@ export function createKnitProcessBridge(getContext: () => KnitProcessBridgeConte
     const tableBridge = createTableBridge({
         columns: read().columns,
         rowKey: 'KnitProcessID',
-        readTable: () => read().readTable(),
+        // 刷新期间旧的行还留在表格里，但已经不是当前条件的结果：读数和取行都先判为不可读
+        readTable: () => (read().loading ? null : read().readTable()),
+        unreadableReason: () => (read().loading ? LOADING_REASON : '织造工艺列表还没有挂载'),
         keyFields: ['StyleCode', 'ProductName', 'ProgramName', 'KnitProcessName', 'Enable'],
     });
 
@@ -105,10 +112,15 @@ export function createKnitProcessBridge(getContext: () => KnitProcessBridgeConte
         if (stableStringify(next) === stableStringify(ctx.query)) {
             return failures.length > 0 ? `查询条件没有生效：${failures.join('；')}` : '查询条件没有变化';
         }
-        await ctx.applyQuery(next);
+        const landed = await ctx.applyQuery(next);
+        // 等查询落地后再从表格读行数：这时才是新条件的真实结果，而不是上一批缓存行
+        const rowCount = ctx.readTable()?.getDisplayInfo().rowCount ?? 0;
+        const receipt = landed
+            ? `已重新查询，当前共 ${rowCount} 条`
+            : '已发起重新查询，但数据还没落到表格（超时、请求失败或被下一次查询取代），稍后再取数';
         return failures.length > 0
-            ? `已重新查询；未应用 ${failures.length} 项：${failures.join('；')}`
-            : '已重新查询';
+            ? `${receipt}；未应用 ${failures.length} 项：${failures.join('；')}`
+            : receipt;
     };
 
     const handlers: Record<string, UIBridgeHandler> = {
@@ -116,6 +128,7 @@ export function createKnitProcessBridge(getContext: () => KnitProcessBridgeConte
         'query.set': setQuery,
         'detail.open': (params) => {
             const ctx = read();
+            if (ctx.loading) throw new Error(LOADING_REASON);
             const rowId = toStringOrEmpty(params.rowId).trim();
             let row: KnitProcess | undefined;
             if (rowId) {
@@ -136,18 +149,48 @@ export function createKnitProcessBridge(getContext: () => KnitProcessBridgeConte
     return {
         snapshot: (): UISnapshotData => {
             const ctx = read();
+            const query = queryFields();
             return {
                 view: ctx.view,
                 title: '织造工艺',
                 mode: 'list',
                 guide: GUIDE,
-                actions: flattenCommands(ctx.commands).map((item) => ({
-                    id: item.key,
-                    label: item.label,
-                    disabled: item.disabled ?? false,
-                })),
-                query: queryFields(),
-                tables: [tableBridge.data({active: ctx.activeRow})],
+                actions: [
+                    ...flattenCommands(ctx.commands).map((item) => ({
+                        id: item.key,
+                        label: item.label,
+                        group: 'toolbar' as const,
+                        danger: item.danger,
+                        waitConfirm: item.waitConfirm,
+                        disabled: item.disabled ?? false,
+                    })),
+                    ...tableBridge.actions(),
+                    {
+                        id: 'query.set',
+                        label: '设置查询条件并重新查询',
+                        group: 'filter' as const,
+                        params: query.map((field) => ({
+                            name: field.id,
+                            type: field.type,
+                            hint: field.hint ?? field.label,
+                        })),
+                    },
+                    {
+                        id: 'detail.open',
+                        label: '打开织造工艺详情（新页签）',
+                        group: 'row' as const,
+                        params: [{
+                            name: 'rowId',
+                            type: 'text' as const,
+                            hint: '工艺 KnitProcessID；不传则打开当前选中行',
+                        }],
+                    },
+                ],
+                query,
+                tables: [tableBridge.data({
+                    active: ctx.activeRow,
+                    unreadableReason: ctx.loading ? LOADING_REASON : null,
+                })],
             };
         },
         handlers,

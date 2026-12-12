@@ -13,7 +13,7 @@ import type {ViewPageProps} from '@/pages/types';
 import {fetchEmployeesByRole} from '@/services/employee';
 import {useReloadOnTabActivate} from '@/store/tab-active-context';
 import {useTabs} from '@/store/tabs';
-import {toStringOrEmpty} from '@/utils';
+import {stableStringify, toStringOrEmpty} from '@/utils';
 import type {KnitProcessViewParams, SearchValues} from './types';
 import {toQuery} from './types';
 import {buildKnitProcessColumns} from './columns';
@@ -21,6 +21,9 @@ import {useKnitProcessCommands} from './command/list';
 import type {KnitProcessListContext} from './command/types';
 import {createKnitProcessBridge, type KnitProcessBridgeContext} from './bridged';
 import {KnitProcessDetailPage} from './models/detail/KnitProcessDetailPage';
+
+/** 桥的 query.set 最多等多久：超时先回执，避免 agent 一直挂住 */
+const QUERY_TIMEOUT_MS = 12000;
 
 /**
  * V0386_V0389_V0390 生产管理 > 织造工艺。
@@ -46,21 +49,56 @@ const KnitProcessListPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const activeRowRef = useRef<KnitProcess | null>(null);
     const [dyUsers, setDyUsers] = useState<string[]>([]);
 
+    /** 请求序号：连点查询 / 翻页时只认最后一次响应 */
+    const seqRef = useRef(0);
+    /** 桥的 query.set 等这次条件的新数据真正落到表格再回执 */
+    const pendingQueryRef = useRef<{key: string; resolve: (landed: boolean) => void} | null>(null);
+    /** 最近一次加载结果；等 React 把新 records 提交到表格后，effect 里再兑现 query.set */
+    const [loadOutcome, setLoadOutcome] = useState<{key: string; ok: boolean} | null>(null);
+
+    useEffect(() => {
+        if (!loadOutcome) return;
+        const pending = pendingQueryRef.current;
+        if (!pending || pending.key !== loadOutcome.key) return;
+        pendingQueryRef.current = null;
+        pending.resolve(loadOutcome.ok);
+    }, [loadOutcome]);
+
+    /** 新查询压掉旧的等待者：旧调用立即拿到「未落地」回执，不会一直悬着 */
+    const supersedeQuery = useCallback(() => {
+        const pending = pendingQueryRef.current;
+        if (!pending) return;
+        pendingQueryRef.current = null;
+        pending.resolve(false);
+    }, []);
+
     const columns = useMemo(() => buildKnitProcessColumns(), []);
 
     const loadData = useCallback(async () => {
+        const seq = ++seqRef.current;
+        const queryKey = stableStringify(query);
         setLoading(true);
         try {
             const res = await knitProcessApi.list(query, {page, pageSize});
+            if (seq !== seqRef.current) return;
             setRows(res.data ?? []);
             setTotal(res.page?.total ?? res.data?.length ?? 0);
             tableRef.current?.clearSelection();
             activeRowRef.current = null;
             setActiveRow(null);
+            if (pendingQueryRef.current) setLoadOutcome({key: queryKey, ok: true});
         } catch (error) {
+            if (seq !== seqRef.current) return;
+            // 当前条件没查出来就不能继续展示上一批行，否则界面和桥都会把旧数据当成新结果
+            setRows([]);
+            setTotal(0);
+            tableRef.current?.clearSelection();
+            activeRowRef.current = null;
+            setActiveRow(null);
+            if (pendingQueryRef.current) setLoadOutcome({key: queryKey, ok: false});
             void message.error(ErrorMessage(error, t('加载织造工艺失败')));
         } finally {
-            setLoading(false);
+            if (seq === seqRef.current) setLoading(false);
         }
     }, [message, query, page, pageSize, t]);
 
@@ -86,18 +124,40 @@ const KnitProcessListPage: React.FC<ViewPageProps> = ({view, trail}) => {
             .catch(() => setDyUsers([]));
     }, []);
 
-    const applyQuery = useCallback(async (next: KnitProcessQuery) => {
-        // 桥改的是 state，Form 的 store 不会跟着变；逐字段回写，避免界面停在旧条件
-        form.setFieldsValue({
-            StyleCode: next.StyleCode ?? '',
-            ProgramName: next.ProgramName ?? '',
-            ProductName: next.ProductName ?? '',
-            CreateUser: next.CreateUser ?? '',
-            disabled: next.Enable === -1,
-        });
-        setQuery(next);
-        setPage(1);
-    }, [form]);
+    /**
+     * 桥改的是 state，Form 的 store 不会跟着变；逐字段回写，避免界面停在旧条件。
+     *
+     * 返回的 Promise 要等**这次条件的新数据真正画进表格**才兑现：
+     * query.set 的回执补丁是从表格读行数的，提前返回就会把上一次查询的行
+     * 当成新条件的查询结果。
+     */
+    const applyQuery = useCallback((next: KnitProcessQuery): Promise<boolean> =>
+        new Promise<boolean>((resolve) => {
+            form.setFieldsValue({
+                StyleCode: next.StyleCode ?? '',
+                ProgramName: next.ProgramName ?? '',
+                ProductName: next.ProductName ?? '',
+                CreateUser: next.CreateUser ?? '',
+                disabled: next.Enable === -1,
+            });
+            const queryKey = stableStringify(next);
+            supersedeQuery();
+            // 作废还在飞的旧请求：它的响应不能落到新条件上，也不能兑现新的等待者
+            seqRef.current += 1;
+            pendingQueryRef.current = {key: queryKey, resolve};
+            if (stableStringify(query) === queryKey && page === 1) {
+                // state 不变时 effect 不会重跑，直接按当前条件再查一次
+                void loadData();
+            } else {
+                setQuery(next);
+                setPage(1);
+            }
+            window.setTimeout(() => {
+                if (pendingQueryRef.current?.resolve !== resolve) return;
+                pendingQueryRef.current = null;
+                resolve(false);
+            }, QUERY_TIMEOUT_MS);
+        }), [form, loadData, page, query, supersedeQuery]);
 
     const openDetail = useCallback((row: KnitProcess) => {
         const processID = String(row.KnitProcessID ?? '');
@@ -174,6 +234,7 @@ const KnitProcessListPage: React.FC<ViewPageProps> = ({view, trail}) => {
         () => ({
             view,
             query,
+            loading,
             commands,
             activeRow,
             columns,
@@ -183,7 +244,7 @@ const KnitProcessListPage: React.FC<ViewPageProps> = ({view, trail}) => {
             openDetail,
             waitSelected,
         }),
-        [view, query, commands, activeRow, columns, applyQuery, dyUsers, openDetail, waitSelected],
+        [view, query, loading, commands, activeRow, columns, applyQuery, dyUsers, openDetail, waitSelected],
     );
     const bridge = useMemo(() => createKnitProcessBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);

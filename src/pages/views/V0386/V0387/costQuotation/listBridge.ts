@@ -16,14 +16,19 @@ export type QuotationListBridgeContext = {
     view: string;
     mode: QuotationMode;
     query: QuotationQuery;
+    /** 正在重新查询：表格里还是上一批行，此时不能把行数当成新条件的结果 */
+    loading: boolean;
     commands: CommandItem[];
     activeRow: DesignCostList | null;
     columns: AppColumnDef[];
     readTable: () => FilterTableApi | null;
-    applyQuery: (next: QuotationQuery) => Promise<void>;
+    /** true = 新数据已落到表格；false = 超时或被新查询取代 */
+    applyQuery: (next: QuotationQuery) => Promise<boolean>;
     openDetail: (row: DesignCostList) => void;
     openCreate: (kind: 'custom' | 'copy') => void;
 };
+
+const LOADING_REASON = '报价列表正在重新查询，稍等片刻再取数';
 
 function toBooleanFlag(value: unknown): boolean | null {
     if (typeof value === 'boolean') return value;
@@ -56,7 +61,9 @@ export function createQuotationListBridge(
     const tableBridge = createTableBridge({
         columns: read().columns,
         rowKey: 'CostID',
-        readTable: () => read().readTable(),
+        // 刷新期间旧的行还留在表格里，但已经不是当前条件的结果：读数和取行都先判为不可读
+        readTable: () => (read().loading ? null : read().readTable()),
+        unreadableReason: () => (read().loading ? LOADING_REASON : '报价列表还没有挂载'),
         keyFields: ['StyleCode', 'ProductName', 'OrderCode', 'CheckUser', 'DesignStyleID'],
         waitSelected: (rowId) => waitSelected(read, rowId),
     });
@@ -98,10 +105,15 @@ export function createQuotationListBridge(
         if (stableStringify(next) === stableStringify(ctx.query)) {
             return failures.length > 0 ? `查询条件没有生效：${failures.join('；')}` : '查询条件没有变化';
         }
-        await ctx.applyQuery(next);
+        const landed = await ctx.applyQuery(next);
+        // 等查询落地后再从表格读行数：这时才是新条件的真实结果，而不是上一批缓存行
+        const rowCount = ctx.readTable()?.getDisplayInfo().rowCount ?? 0;
+        const receipt = landed
+            ? `已重新查询，当前共 ${rowCount} 条`
+            : '已发起重新查询，但数据还没落到表格（超时、请求失败或被下一次查询取代），稍后再取数';
         return failures.length > 0
-            ? `已重新查询；未应用 ${failures.length} 项：${failures.join('；')}`
-            : '已重新查询';
+            ? `${receipt}；未应用 ${failures.length} 项：${failures.join('；')}`
+            : receipt;
     };
 
     const handlers: Record<string, UIBridgeHandler> = {
@@ -109,6 +121,7 @@ export function createQuotationListBridge(
         'query.set': setQuery,
         'detail.open': (params) => {
             const ctx = read();
+            if (ctx.loading) throw new Error(LOADING_REASON);
             const rowId = toStringOrEmpty(params.rowId).trim();
             let row: DesignCostList | undefined;
             if (rowId) {
@@ -197,7 +210,10 @@ export function createQuotationListBridge(
                 guide,
                 actions,
                 query: queryFields(),
-                tables: [tableBridge.data({active: ctx.activeRow})],
+                tables: [tableBridge.data({
+                    active: ctx.activeRow,
+                    unreadableReason: ctx.loading ? LOADING_REASON : null,
+                })],
             };
         },
         handlers,
