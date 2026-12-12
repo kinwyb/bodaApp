@@ -13,6 +13,7 @@ import {scopedEditorKey, useEditorScope} from '@/components/nc/bomMatrix/editorS
 import NCMaterialModal, {MATERIAL_EDITOR} from '@/components/nc/materialModal';
 import NCMaterialVFreeModal, {MATERIAL_VFREE_EDITOR} from '@/components/nc/materialVFreeModal';
 import NCProductorModal, {PRODUCTOR_EDITOR} from '@/components/nc/productorModal';
+import {usePageI18n} from '@/i18n/context';
 import {toStringOrEmpty} from '@/utils';
 import {formatCost} from '../constants';
 import {knitCostOf, knitQtyOf} from '../costMath';
@@ -71,6 +72,7 @@ export const KnitCostTable = forwardRef<KnitCostTableApi, Props>(function KnitCo
     ref,
 ) {
     const tableRef = useRef<KnitCostTableApi | null>(null);
+    const {t} = usePageI18n();
     const editorScope = useEditorScope();
     const materialEditorKey = useMemo(() => scopedEditorKey(MATERIAL_EDITOR, editorScope), [editorScope]);
     const productorEditorKey = useMemo(() => scopedEditorKey(PRODUCTOR_EDITOR, editorScope), [editorScope]);
@@ -234,8 +236,8 @@ export const KnitCostTable = forwardRef<KnitCostTableApi, Props>(function KnitCo
             ...row,
             Qty: fromStyle ? knitQtyOf(row, weight) : row.Qty,
             Cost: knitCostOf(fromStyle ? {...row, Qty: knitQtyOf(row, weight)} : row),
-        })) as unknown as Array<Record<string, unknown>>, SUM_FIELDS),
-        [fromStyle, value, weight],
+        })) as unknown as Array<Record<string, unknown>>, SUM_FIELDS, 'SortNo', t('小计')),
+        [fromStyle, t, value, weight],
     );
 
     return (

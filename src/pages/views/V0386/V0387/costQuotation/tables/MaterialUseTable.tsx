@@ -12,6 +12,7 @@ import NCMaterialModal, {MATERIAL_EDITOR} from '@/components/nc/materialModal';
 import NCMaterialConvertModal, {MATERIAL_CONVERT_EDITOR} from '@/components/nc/materialConvertModal';
 import NCMaterialVFreeModal, {MATERIAL_VFREE_EDITOR} from '@/components/nc/materialVFreeModal';
 import {ensureConverts, readConverts} from '@/components/nc/convertCache';
+import {usePageI18n} from '@/i18n/context';
 import {toStringOrEmpty} from '@/utils';
 import {formatCost} from '../constants';
 import {materialCostOf} from '../costMath';
@@ -60,6 +61,7 @@ export const MaterialUseTable = forwardRef<MaterialUseTableApi, Props>(function 
     ref,
 ) {
     const tableRef = useRef<MaterialUseTableApi | null>(null);
+    const {t} = usePageI18n();
     const editorScope = useEditorScope();
     const materialEditorKey = useMemo(() => scopedEditorKey(MATERIAL_EDITOR, editorScope), [editorScope]);
     const vfreeEditorKey = useMemo(() => scopedEditorKey(MATERIAL_VFREE_EDITOR, editorScope), [editorScope]);
@@ -224,8 +226,10 @@ export const MaterialUseTable = forwardRef<MaterialUseTableApi, Props>(function 
         () => summaryOf(
             value.map((row) => ({...row, Cost: materialCostOf(row)})) as unknown as Array<Record<string, unknown>>,
             SUM_FIELDS,
+            'SortNo',
+            t('小计'),
         ),
-        [value],
+        [t, value],
     );
 
     return (

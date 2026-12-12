@@ -1,6 +1,7 @@
 import {forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef} from 'react';
 import {EditableTable, type EditableTableApi} from '@/components/editable-table';
 import type {AppColumnDef} from '@/components/grid-table';
+import {usePageI18n} from '@/i18n/context';
 import {toStringOrEmpty} from '@/utils';
 import {formatCost} from '../constants';
 import {dyeCostOf} from '../costMath';
@@ -40,6 +41,7 @@ export const DyeCostTable = forwardRef<DyeCostTableApi, Props>(function DyeCostT
     ref,
 ) {
     const tableRef = useRef<DyeCostTableApi | null>(null);
+    const {t} = usePageI18n();
 
     useEffect(() => {
         ensureQuotationEditors();
@@ -94,8 +96,10 @@ export const DyeCostTable = forwardRef<DyeCostTableApi, Props>(function DyeCostT
         () => summaryOf(
             value.map((row) => ({...row, Cost: dyeCostOf(row)})) as unknown as Array<Record<string, unknown>>,
             SUM_FIELDS,
+            'SortNo',
+            t('小计'),
         ),
-        [value],
+        [t, value],
     );
 
     return (

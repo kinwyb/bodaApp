@@ -29,6 +29,7 @@ const createCommand: QuotationListFactory = ({mode, openCreate}) => (
             key: 'create',
             label: t('自制报价'),
             icon: <PlusOutlined/>,
+            dividerBefore: true,
             onClick: () => openCreate('custom'),
         }
         : []

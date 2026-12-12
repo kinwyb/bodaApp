@@ -1,6 +1,7 @@
 import {forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef} from 'react';
 import {EditableTable, type EditableTableApi} from '@/components/editable-table';
 import type {AppColumnDef} from '@/components/grid-table';
+import {usePageI18n} from '@/i18n/context';
 import {toStringOrEmpty} from '@/utils';
 import {createOtherRow} from '../rows';
 import {ANTD_NUMBER_EDITOR, BLANK_FIELDS, ensureQuotationEditors, OTHER_EDITOR, summaryOf} from '../tableSupport';
@@ -28,6 +29,7 @@ export const OtherCostTable = forwardRef<OtherCostTableApi, Props>(function Othe
     ref,
 ) {
     const tableRef = useRef<OtherCostTableApi | null>(null);
+    const {t} = usePageI18n();
 
     useEffect(() => {
         ensureQuotationEditors();
@@ -66,8 +68,8 @@ export const OtherCostTable = forwardRef<OtherCostTableApi, Props>(function Othe
     }, [onChange]);
 
     const summary = useMemo(
-        () => summaryOf(value as unknown as Array<Record<string, unknown>>, SUM_FIELDS),
-        [value],
+        () => summaryOf(value as unknown as Array<Record<string, unknown>>, SUM_FIELDS, 'SortNo', t('小计')),
+        [t, value],
     );
 
     return (

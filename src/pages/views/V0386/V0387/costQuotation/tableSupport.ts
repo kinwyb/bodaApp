@@ -83,8 +83,9 @@ export function summaryOf(
     rows: ReadonlyArray<Record<string, unknown>>,
     fields: readonly string[],
     labelField = 'SortNo',
+    label = '小计',
 ): Record<string, unknown> {
-    const summary: Record<string, unknown> = {[labelField]: '小计'};
+    const summary: Record<string, unknown> = {[labelField]: label};
     fields.forEach((field) => {
         summary[field] = roundTo(
             rows.reduce((sum, row) => sum + toNumberOrZero(row[field]), 0),

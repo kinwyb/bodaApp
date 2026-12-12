@@ -1,5 +1,8 @@
 import type {AppColumnDef} from '@/components/grid-table';
+import {createPageTranslator} from '@/i18n';
 import {toStringOrEmpty} from '@/utils';
+
+const t = createPageTranslator('V0386_V0387_V0427');
 
 /**
  * 销售报价列表列。
@@ -26,7 +29,7 @@ export function buildSaleColumns(): AppColumnDef[] {
             style: {textAlign: 'center'},
             filterType: 'text',
             // 旧站：没有来源单的打样单号就显示「自制报价」
-            fieldFormat: (record) => toStringOrEmpty((record as Record<string, unknown>).DesignStyleID) || '自制报价',
+            fieldFormat: (record) => toStringOrEmpty((record as Record<string, unknown>).DesignStyleID) || t('自制报价'),
         },
         {field: 'ProductName', title: '款名称', width: 150, filterType: 'text'},
         {field: 'DesignTypeName', title: '样品类别', width: 80, filterType: 'enum'},
