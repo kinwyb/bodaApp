@@ -35,6 +35,7 @@ export function toAppColumnDataType(dataType: SimpleDataTable['columns'][number]
 function toFilterType(dataType: ColumnDataType): AppColumnLeafDef['filterType'] | undefined {
     if (dataType === 'int' || dataType === 'double') return 'number';
     if (dataType === 'date' || dataType === 'datetime') return 'date';
+    if (dataType === 'boolean') return 'boolean';
     return 'text';
 }
 

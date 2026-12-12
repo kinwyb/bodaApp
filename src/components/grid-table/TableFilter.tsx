@@ -6,14 +6,15 @@ import dayjs from 'dayjs';
 import type { DateRangeMatcher, FilterType } from './columnBuilder';
 // 空条件判定与「过滤时跳过该字段」共用同一份实现（见 filtering.ts）：
 // 各写一套会出现「标签上写着筛了、数据却没变」这类对不上的情况
-import { isEmptyFilterCondition as isEmpty } from './filtering';
+import { isEmptyFilterCondition as isEmpty, normalizeBooleanFilterValue } from './filtering';
 import { usePageI18n } from '@/i18n/context';
+import type { Translate } from '@/i18n';
 
 /** 可筛选的列：类型决定用哪种筛选控件。通常不用手写 —— FilterTable 从列定义的 `filterType` 自动收集 */
 export interface FilterField {
   field: string;
   title: string;
-  /** enum 多选（候选项按当前页数据去重）、date / number 区间、text 包含 */
+  /** enum 多选（候选项按当前页数据去重）、boolean 单选是 / 否、date / number 区间、text 包含 */
   type: FilterType;
   /**
    * 配了它 = 这条筛选覆盖 `[field, rangeEnd]` 两列（如开始日期 ~ 结束日期），
@@ -51,11 +52,25 @@ export interface TableFilterProps {
   extra?: React.ReactNode;
 }
 
+/** true / false 是机器值，界面上统一说「是 / 否」 */
+function describeBooleanValue(value: string, t: Translate): string {
+  const normalized = normalizeBooleanFilterValue(value);
+  if (normalized === 'true') return t('是');
+  if (normalized === 'false') return t('否');
+  return value;
+}
+
 /** 条件摘要，用于展示成标签 */
-function describe(condition: FilterCondition, type: FilterField['type']): string {
-  if (type === 'enum') return (condition.values ?? []).join('、');
-  if (type === 'text') return `包含「${condition.text}」`;
-  if (type === 'date') {
+function describe(condition: FilterCondition, field: FilterField, t: Translate): string {
+  if (field.type === 'enum') {
+    return (condition.values ?? []).join('、');
+  }
+  if (field.type === 'boolean') {
+    const values = condition.values ?? [];
+    return values.map((value) => describeBooleanValue(value, t)).join('、');
+  }
+  if (field.type === 'text') return `包含「${condition.text}」`;
+  if (field.type === 'date') {
     if (condition.min && condition.max) return `${condition.min} ~ ${condition.max}`;
     return condition.min ? `≥ ${condition.min}` : `≤ ${condition.max}`;
   }
@@ -83,6 +98,7 @@ function fillNumberBounds(condition: FilterCondition): FilterCondition {
 /**
  * 通用筛选条：按列的筛选类型自动生成对应控件。
  * - enum：多选，候选项从后端返回的去重值里取
+ * - boolean：单选「是 / 否」，值仍是 true / false / 1 / 0
  * - date / number：区间
  * - text：包含
  *
@@ -115,10 +131,27 @@ export const TableFilter: React.FC<TableFilterProps> = ({ fields, options, value
           allowClear
           maxTagCount="responsive"
           style={{ width: '100%' }}
-          placeholder="全部"
+          placeholder={t('全部')}
           value={condition.values}
           options={(options?.[item.field] ?? []).map((v) => ({ value: String(v), label: String(v) }))}
           onChange={(values: string[]) => patch(item.field, { values })}
+        />
+      );
+    }
+    if (item.type === 'boolean') {
+      return (
+        <Select
+          allowClear
+          style={{ width: '100%' }}
+          placeholder={t('全部')}
+          value={condition.values?.[0]}
+          options={[
+            { value: 'true', label: t('是') },
+            { value: 'false', label: t('否') },
+          ]}
+          onChange={(value: string | undefined) =>
+            patch(item.field, { values: value ? [value] : [] })
+          }
         />
       );
     }
@@ -241,7 +274,7 @@ export const TableFilter: React.FC<TableFilterProps> = ({ fields, options, value
             onChange(next);
           }}
         >
-          {item.title}：{describe(value[item.field], item.type)}
+          {item.title}：{describe(value[item.field], item, t)}
         </Tag>
       ))}
 

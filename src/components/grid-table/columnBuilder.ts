@@ -24,12 +24,13 @@ export type ColumnDataType =
  * 不用再单独配 FilterField —— 筛选字段直接从列定义上收集（见 collectFilterFields）。
  *
  * - `enum`：多选（候选项从当前页数据去重）
+ * - `boolean`：单选「是 / 否」，值仍是 true / false / 1 / 0
  * - `date` / `number`：区间
  * - `text`：包含
  *
  * `date` 列再配 `filterRangeEnd` 就能和「结束日期」那列合成**一个**区间筛选（见该属性的说明）。
  */
-export type FilterType = 'enum' | 'date' | 'number' | 'text';
+export type FilterType = 'enum' | 'boolean' | 'date' | 'number' | 'text';
 
 /**
  * 两列合成一个区间筛选时的**命中口径**（`filterRangeEnd` 配了才有意义）。

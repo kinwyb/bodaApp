@@ -177,7 +177,7 @@ export type UISelection = {
  * 筛选控件类型（对应列定义上的 `filterType`）。
  * 与 `UIColumn.type`（值类型）是两件事：`enum` 是「从若干值里挑」，跟值本身是不是文本无关。
  */
-export type UITableFilterType = 'enum' | 'text' | 'date' | 'number';
+export type UITableFilterType = 'enum' | 'boolean' | 'text' | 'date' | 'number';
 
 /**
  * 表的筛选条件 —— **只给「哪个字段、筛成了什么」，不给候选项**。
@@ -194,6 +194,7 @@ export type UITableFilter = {
   /**
    * 当前值：
    * - `enum`：值的数组（多选）；
+   * - `boolean`：`true` / `false`（也认 `是` / `否`、`1` / `0`）；
    * - `text`：关键字；
    * - `date` / `number`：`起~止`，只有一头就是单值。
    */

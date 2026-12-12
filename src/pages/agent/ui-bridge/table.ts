@@ -27,7 +27,7 @@
 
 import type { ColumnSource, GridTableApi } from '@/components/grid-table';
 import type { FilterCondition, FilterModel } from '@/components/grid-table/TableFilter';
-import { isEmptyFilterCondition } from '@/components/grid-table/filtering';
+import { isEmptyFilterCondition, normalizeBooleanFilterValue } from '@/components/grid-table/filtering';
 import { describeRangeHit, normalizeColumns } from '@/components/grid-table/columnBuilder';
 import { isBlank, toNumberOrZero, toStringOrEmpty } from '@/utils';
 import type {
@@ -107,7 +107,7 @@ type ColumnLike = {
 };
 
 /** 列的 `filterType` → 筛选控件类型（决定 `<name>.filter` 怎么解释 value） */
-const FILTER_TYPES = ['enum', 'text', 'date', 'number'] as const;
+const FILTER_TYPES = ['enum', 'boolean', 'text', 'date', 'number'] as const;
 
 function toFilterType(value: unknown): UITableFilterType | undefined {
   return typeof value === 'string' && (FILTER_TYPES as readonly string[]).includes(value)
@@ -304,12 +304,18 @@ function toRowIdList(value: unknown): string[] {
  *
  * 空条件不出现：`isEmptyFilterCondition` 与筛选面板、过滤用的是同一份判定。
  */
-function toTableFilters(model: FilterModel): UITableFilter[] {
+function toTableFilters(
+  model: FilterModel,
+  filterTypes: Map<string, UITableFilterType>,
+): UITableFilter[] {
   const out: UITableFilter[] = [];
   Object.entries(model).forEach(([field, condition]) => {
     if (isEmptyFilterCondition(condition)) return;
     if (condition.values && condition.values.length > 0) {
-      out.push({ field, value: condition.values });
+      out.push({
+        field,
+        value: filterTypes.get(field) === 'boolean' ? condition.values[0] : condition.values,
+      });
       return;
     }
     if (condition.text) {
@@ -328,6 +334,7 @@ function toTableFilters(model: FilterModel): UITableFilter[] {
  * 命令里的 `value` → 单个字段的筛选条件，怎么解释看列的 `filterType`：
  * - `text`：包含；
  * - `date` / `number`：`起~止` 是区间，只给一个值就是等值；
+ * - `boolean`：单个值，`true / false`（也认 `是 / 否`、`1 / 0`）；
  * - `enum`（或不认识类型）：逗号分隔多值，按等值匹配。
  */
 function parseFilterCondition(value: string, type: UITableFilterType | undefined): FilterCondition {
@@ -336,6 +343,7 @@ function parseFilterCondition(value: string, type: UITableFilterType | undefined
     const [min, max] = value.split('~').map((part) => part.trim());
     return max && max !== min ? { min, max } : { min, max: min };
   }
+  if (type === 'boolean') return { values: [value] };
   const values = value
     .split(/[,，、;；]+/)
     .map((part) => part.trim())
@@ -344,7 +352,11 @@ function parseFilterCondition(value: string, type: UITableFilterType | undefined
 }
 
 /** 条件 → 一句人话（回执用），说法与筛选面板上的条件标签保持一致 */
-function describeValue(condition: FilterCondition): string {
+function describeValue(condition: FilterCondition, type?: UITableFilterType): string {
+  if (type === 'boolean') {
+    const value = normalizeBooleanFilterValue(condition.values?.[0]);
+    if (value) return value === 'true' ? '是' : '否';
+  }
   if (condition.values && condition.values.length > 0) return condition.values.join('、');
   if (condition.text) return `包含「${condition.text}」`;
   const min = isBlank(condition.min) ? '' : String(condition.min);
@@ -659,7 +671,7 @@ export function createTableBridge(options: TableBridgeOptions): TableBridge {
    */
   const readFilters = (): UITableFilter[] => {
     const table = readTable();
-    return table?.getFilters ? toTableFilters(table.getFilters()) : [];
+    return table?.getFilters ? toTableFilters(table.getFilters(), filterTypes) : [];
   };
 
   /**
@@ -1108,7 +1120,7 @@ export function createTableBridge(options: TableBridgeOptions): TableBridge {
             }
             const condition = parseFilterCondition(value, filterTypes.get(field));
             await setFilterField(field, condition);
-            return `已把「${filterTitleOf(field)}」筛成 ${describeValue(condition)}`;
+            return `已把「${filterTitleOf(field)}」筛成 ${describeValue(condition, filterTypes.get(field))}`;
           },
           [clearFilterCmd]: async (params) => {
             const field = toStringOrEmpty(params.field).trim();

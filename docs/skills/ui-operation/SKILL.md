@@ -165,9 +165,9 @@ en={cmd1},{cmd2},...
 | 修改 | 页面命令，常见为 `query.set` | `<表名>.filter` / `<表名>.filter.clear` |
 | 来源 | 页面查询表单 | 列上配置了 `filterType` 的字段 |
 
-- 能筛哪些字段看列目录 TSV 的 `fi` 列（`enum` / `text` / `date` / `number`）；没有 `fi` 的列不能筛。
+- 能筛哪些字段看列目录 TSV 的 `fi` 列（`enum` / `boolean` / `text` / `date` / `number`）；没有 `fi` 的列不能筛。
 - 候选值不随快照下发。枚举列需要取值时用 `<表名>.filter.options {field, match?}`，一次最多返回 100 个；不要猜枚举值。
-- `<表名>.filter` 一次只改一个字段，其他筛选保留。枚举多值用逗号分隔；`date` / `number` 的区间写 `起~止`；`text` 给关键字；空 `value` 清除该字段条件。
+- `<表名>.filter` 一次只改一个字段，其他筛选保留。枚举多值用逗号分隔，`boolean` 给 `true / false`（也认 `是 / 否`）；`date` / `number` 的区间写 `起~止`；`text` 给关键字；空 `value` 清除该字段条件。
 - `<表名>.filter.clear` 不带 `field` 清全部，带 `field` 只清一个字段。
 - 页面查询参数各页自定义，按 `## actions` 的 `pm=` 和 `## query` 的 `h=` 填。日期/数值区间若拆成起止两个参数，不要套用表筛选的 `起~止` 写法。
 - `flt` 不出现通常表示没筛；行数偏少时同时检查页面 query 和表筛选。

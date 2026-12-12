@@ -38,7 +38,7 @@ export function isEmptyFilterCondition(condition?: FilterCondition): boolean {
 /**
  * 按筛选条件过滤 records，返回「用户看到的那批行」。
  *
- * - `fields` 决定每个字段怎么比：`enum` 精确匹配、`text` 包含、`date` / `number` 区间；
+ * - `fields` 决定每个字段怎么比：`enum` 精确匹配、`boolean` 按是 / 否匹配、`text` 包含、`date` / `number` 区间；
  *   不在 `fields` 里的字段（列上没配 `filterType`）条件被忽略。
  * - 字段之间是「且」，同字段内的条件按上面的类型各自判定。
  * - 配了 `rangeEnd` 的日期字段是**两列合成的一个区间**：判的是「这一行在开始~结束
@@ -65,6 +65,10 @@ export function filterRecords(
             if (type === 'enum') {
                 if (!condition.values?.length) return true;
                 return condition.values.includes(String(value));
+            }
+            if (type === 'boolean') {
+                if (!condition.values?.length) return true;
+                return condition.values.some((selected) => booleanFilterValueMatches(value, selected));
             }
             if (type === 'text') {
                 if (!condition.text) return true;
@@ -96,6 +100,22 @@ export function filterRecords(
             return true;
         }),
     );
+}
+
+/**
+ * 布尔筛选同时认界面词与机器值：界面上是「是 / 否」，桥和内部条件里是 true / false。
+ * 后端偶尔给 1 / 0，也按同一口径匹配。
+ */
+export function normalizeBooleanFilterValue(value: unknown): 'true' | 'false' | null {
+    const text = String(value).trim().toLowerCase();
+    if (['true', '1', '是', 'yes'].includes(text)) return 'true';
+    if (['false', '0', '否', 'no'].includes(text)) return 'false';
+    return null;
+}
+
+function booleanFilterValueMatches(value: unknown, selected: string): boolean {
+    const target = normalizeBooleanFilterValue(selected);
+    return target !== null && normalizeBooleanFilterValue(value) === target;
 }
 
 /**
