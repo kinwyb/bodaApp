@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {App, Button, DatePicker, Form, Select, Space} from 'antd';
+import {App, Button, Form, Select, Space} from 'antd';
+import {DateRangePicker} from '@/components/DateRangePicker';
 import {SearchOutlined} from '@ant-design/icons';
 import type {Dayjs} from 'dayjs';
 import type {YupaiOrder, YupaiOrderCompleteDateType} from '@/api';
@@ -158,7 +159,7 @@ const YupaiCompletedPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
                     <Select style={{width: 110}} options={DATE_TYPE_OPTIONS}/>
                 </Form.Item>
                 <Form.Item name="dateRange" label={t("日期")}>
-                    <DatePicker.RangePicker allowClear={false}/>
+                    <DateRangePicker allowClear={false}/>
                 </Form.Item>
                 <Form.Item>
                     <Space>

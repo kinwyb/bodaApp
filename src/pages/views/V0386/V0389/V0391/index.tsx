@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {App, Button, DatePicker, Form, Input} from 'antd';
+import {App, Button, Form, Input} from 'antd';
+import {DateRangePicker} from '@/components/DateRangePicker';
 import {SearchOutlined} from '@ant-design/icons';
 import dayjs from 'dayjs';
 import type {SewProcess, SewProcessQuery} from '@/api';
@@ -135,7 +136,7 @@ const SewProcessListPage: React.FC<ViewPageProps> = ({view, trail}) => {
                 style={{marginTop: 10, marginBottom: 8}}
             >
                 <Form.Item name="range" label={t('创建日期')}>
-                    <DatePicker.RangePicker
+                    <DateRangePicker
                         allowEmpty={[true, true]}
                         format="YYYY-MM-DD"
                         placeholder={[t('开始日期'), t('结束日期')]}

@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {App, Button, DatePicker, Form, Select, Space} from "antd";
+import {App, Button, Form, Select, Space} from "antd";
+import {DateRangePicker} from "@/components/DateRangePicker";
 import {SearchOutlined} from "@ant-design/icons";
 import {type Dayjs} from "dayjs";
 import type {ViewPageProps} from "@/pages/types.ts";
@@ -194,7 +195,7 @@ const PrescheduleSummaryPage: React.FC<ViewPageProps> = ({view, trail}) => {
                 </Form.Item>
                 <Form.Item name="dateRange" label={t("日期")}>
                     {/* 与旧客户端同义：选「全部」时日期不参与筛选，控件禁用但值照传 */}
-                    <DatePicker.RangePicker allowClear={false} disabled={dateType === 0}/>
+                    <DateRangePicker allowClear={false} disabled={dateType === 0}/>
                 </Form.Item>
                 <Form.Item>
                     <Space>

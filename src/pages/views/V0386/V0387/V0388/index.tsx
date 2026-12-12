@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {App, Button, Checkbox, DatePicker, Form, Input, Select} from 'antd';
+import {App, Button, Checkbox, Form, Input, Select} from 'antd';
+import {DateRangePicker} from '@/components/DateRangePicker';
 import {SearchOutlined} from '@ant-design/icons';
 import type {Dayjs} from 'dayjs';
 import type {DyOrderQuery} from '@/api';
@@ -352,7 +353,7 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
                     }}
                 >
                     <Form.Item name="dateRange" label={t("日期")}>
-                        <DatePicker.RangePicker allowClear={true}/>
+                        <DateRangePicker allowClear={true}/>
                     </Form.Item>
                     <Form.Item name="styleCode" label={t("打样单号")}>
                         <Input allowClear style={{width: 120}} placeholder={t("打样单号")}/>

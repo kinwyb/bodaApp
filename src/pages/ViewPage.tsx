@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
-import {App, Button, DatePicker, Form, Input, Pagination, Select, Space} from 'antd';
+import {App, Button, Form, Input, Pagination, Select, Space} from 'antd';
+import {DateRangePicker} from '@/components/DateRangePicker';
 import {ReloadOutlined, SearchOutlined} from '@ant-design/icons';
 import type {ColumnsDefine} from '@visactor/vtable';
 import type {Dayjs} from 'dayjs';
@@ -172,7 +173,7 @@ const ViewPage: React.FC<ViewPageProps> = ({view, trail}) => {
                     <Select placeholder={t('状态')} allowClear style={{width: 120}} options={statusOptions}/>
                 </Form.Item>
                 <Form.Item name="dateRange">
-                    <DatePicker.RangePicker/>
+                    <DateRangePicker/>
                 </Form.Item>
                 <Form.Item>
                     <Space>

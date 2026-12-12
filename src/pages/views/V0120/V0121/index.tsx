@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {App, Button, DatePicker, Form, Input} from 'antd';
+import {App, Button, Form, Input} from 'antd';
+import {DateRangePicker} from '@/components/DateRangePicker';
 import {SearchOutlined} from '@ant-design/icons';
 import type {Dayjs} from 'dayjs';
 import {misProductionMonitorApi} from '@/api';
@@ -407,7 +408,7 @@ const OrderInfoPage: React.FC<ViewPageProps> = ({view, trail}) => {
                 }}
             >
                 <Form.Item name="dateRange" label={t("日期")} rules={[{required: true}]}>
-                    <DatePicker.RangePicker allowClear={false}/>
+                    <DateRangePicker allowClear={false}/>
                 </Form.Item>
                 <Form.Item name="orderCode" label={t("订单号")}>
                     <OrderCodeSelect style={{width: 130}}/>

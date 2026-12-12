@@ -1,5 +1,6 @@
 import React from 'react';
-import {Button, DatePicker, Form, Input, Select} from 'antd';
+import {Button, Form, Input, Select} from 'antd';
+import {DateRangePicker} from '@/components/DateRangePicker';
 import {SearchOutlined} from '@ant-design/icons';
 import {CommandBar} from '@/components/CommandBar';
 import {type AppColumnDef, FilterTable} from '@/components/grid-table';
@@ -60,7 +61,7 @@ export const QuotationListPage: React.FC<Props> = ({view, trail, columns, showSt
                     label={t('创建日期')}
                     rules={[{required: true, message: t('请选择创建日期范围')}]}
                 >
-                    <DatePicker.RangePicker allowClear={false} format="YYYY-MM-DD" style={{width: 240}}/>
+                    <DateRangePicker allowClear={false} format="YYYY-MM-DD" style={{width: 240}}/>
                 </Form.Item>
                 <Form.Item name="StyleCode" label={t('款号')}>
                     <Input placeholder={t('款号')} allowClear onPressEnter={() => form.submit()} style={{width: 140}}/>

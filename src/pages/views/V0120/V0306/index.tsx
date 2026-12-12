@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {App, Button, DatePicker, Form, Splitter} from 'antd';
+import {App, Button, Form, Splitter} from 'antd';
+import {DateRangePicker} from '@/components/DateRangePicker';
 import {SearchOutlined} from '@ant-design/icons';
 import type {Dayjs} from 'dayjs';
 import {
@@ -124,7 +125,7 @@ const OutStoreBillPage: React.FC<ViewPageProps> = ({view, trail}) => {
                 }}
             >
                 <Form.Item name="dateRange" label={t("日期")} rules={[{required: true}]}>
-                    <DatePicker.RangePicker allowClear={false}/>
+                    <DateRangePicker allowClear={false}/>
                 </Form.Item>
                 <Form.Item>
                     <Button type="primary" htmlType="submit" icon={<SearchOutlined/>}>{t("查询")}</Button>

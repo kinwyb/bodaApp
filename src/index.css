@@ -161,6 +161,7 @@ body textarea.ant-input[disabled],
 body .ant-input-affix-wrapper-disabled,
 body .ant-input-number-disabled,
 body .ant-input-number-disabled .ant-input-number-input,
+body .ant-select-disabled,
 body .ant-select-disabled .ant-select-selector,
 body .ant-picker-disabled {
   background-color: var(--disabled-input-bg) !important;
@@ -168,10 +169,17 @@ body .ant-picker-disabled {
   -webkit-text-fill-color: var(--disabled-input-color) !important;
 }
 
+/*
+ * antd 6 的 Select 不再有 `.ant-select-selector` / `.ant-select-selection-item`：
+ * 根节点直接是 `.ant-select`，选中值放在 `.ant-select-content` 里。
+ * 新旧两套类名都留着，避免 antd 升级/回退时这里悄悄失效（禁用值又变回灰色）。
+ */
 /* 带前后缀的输入框（Input.Search / 带 clear 的）：背景铺在 wrapper 上，内部 input 不能再叠一层 */
 body .ant-input-affix-wrapper-disabled > input,
 body .ant-input-affix-wrapper-disabled .ant-input,
-body .ant-select-disabled .ant-select-selection-item {
+body .ant-select-disabled .ant-select-selection-item,
+body .ant-select-disabled .ant-select-content,
+body .ant-select-disabled .ant-select-content-value {
   background-color: transparent !important;
   color: var(--disabled-input-color) !important;
   -webkit-text-fill-color: var(--disabled-input-color) !important;
@@ -663,6 +671,14 @@ body .ant-input-affix-wrapper-disabled input::placeholder {
 
 .preorder-view-readonly .ant-select-disabled:hover {
   border-color: #d9d9d9 !important;
+}
+
+/*
+ * RangePicker 双面板时，antd 用 space-between 把底部「今天」顶到最左侧。
+ * 这里统一居中，和单面板日期选择器的观感一致。
+ */
+body .app-date-range-picker-popup .ant-picker-panels + .ant-picker-footer .ant-picker-ranges {
+  justify-content: center;
 }
 
 /* 新增模式检测前：详情分组灰色提示 */

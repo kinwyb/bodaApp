@@ -1,6 +1,7 @@
 import React, {useCallback, useEffect, useRef, useState} from "react";
 import type {ViewPageProps} from "@/pages/types.ts";
-import {App, Button, DatePicker, Form, Input, Select, Space} from "antd";
+import {App, Button, Form, Input, Select, Space} from "antd";
+import {DateRangePicker} from "@/components/DateRangePicker";
 import {PageBreadcrumb} from "@/components/PageBreadcrumb.tsx";
 import {ReloadOutlined, SearchOutlined} from "@ant-design/icons";
 import {
@@ -136,7 +137,7 @@ const YupaiOrderChangePage: React.FC<ViewPageProps> = ({trail, params}) => {
                     <Select placeholder={t("状态")} allowClear style={{width: 120}} options={actionOptions}/>
                 </Form.Item>
                 <Form.Item name="dateRange" label={t("变更日期")}>
-                    <DatePicker.RangePicker/>
+                    <DateRangePicker/>
                 </Form.Item>
                 <Form.Item name="orderCode" label={t('订单号')}>
                     <Input placeholder={t("订单号")} allowClear/>

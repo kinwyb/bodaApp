@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Badge, Button, DatePicker, Divider, Input, InputNumber, Popover, Select, Space, Tag, Tooltip } from 'antd';
+import { Badge, Button, Divider, Input, InputNumber, Popover, Select, Space, Tag, Tooltip } from 'antd';
+import {DateRangePicker} from '@/components/DateRangePicker';
 import { FilterOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import type { DateRangeMatcher, FilterType } from './columnBuilder';
@@ -123,7 +124,7 @@ export const TableFilter: React.FC<TableFilterProps> = ({ fields, options, value
     }
     if (item.type === 'date') {
       return (
-        <DatePicker.RangePicker
+        <DateRangePicker
           style={{ width: '100%' }}
           value={[
             condition.min ? dayjs(String(condition.min)) : null,
