@@ -64,6 +64,9 @@ export const QuotationDetailPage: React.FC<Props> = ({mode, view, trail, params}
     /** 提交 / 收回（销售报价）：成功后回读整单，界面上的状态位跟着变 */
     const check = useCallback(async (isCheck: boolean) => {
         if (!costID) throw new Error(t('缺少报价单 ID'));
+        if (data.detail?.IsAudit) {
+            throw new Error(isCheck ? t('已审核，不允许提交') : t('已审核，不允许收回提交'));
+        }
         if (isCheck && data.detail?.IsCheck) throw new Error(t('已提交过了'));
         if (!isCheck && !data.detail?.IsCheck) throw new Error(t('未提交过，无法收回'));
         try {
@@ -75,13 +78,14 @@ export const QuotationDetailPage: React.FC<Props> = ({mode, view, trail, params}
             void message.error(text);
             throw new Error(text);
         }
-    }, [costID, data.detail?.IsCheck, message, reload, t]);
+    }, [costID, data.detail?.IsAudit, data.detail?.IsCheck, message, reload, t]);
 
     /** 审核 / 取消审核 */
     const audit = useCallback(async (isAudit: boolean) => {
         if (!costID) throw new Error(t('缺少报价单 ID'));
         if (isAudit && data.detail?.IsAudit) throw new Error(t('已审核过了'));
         if (!isAudit && !data.detail?.IsAudit) throw new Error(t('未审核，无法取消'));
+        if (isAudit && !data.detail?.IsCheck) throw new Error(t('未提交，不允许审核'));
         try {
             await quotationApi.audit(mode, costID, isAudit);
             void message.success(t('操作成功'));
@@ -91,7 +95,7 @@ export const QuotationDetailPage: React.FC<Props> = ({mode, view, trail, params}
             void message.error(text);
             throw new Error(text);
         }
-    }, [costID, data.detail?.IsAudit, message, mode, reload, t]);
+    }, [costID, data.detail?.IsAudit, data.detail?.IsCheck, message, mode, reload, t]);
 
     const commandContext = useMemo<QuotationDetailContext>(() => ({
         message,
@@ -130,28 +134,44 @@ export const QuotationDetailPage: React.FC<Props> = ({mode, view, trail, params}
         [costID, mode, t, trail, view],
     );
 
+    let content: React.ReactNode = null;
+    if (data.error) {
+        content = <Alert type="error" showIcon message={data.error}/>;
+    } else if (data.detail) {
+        content = (
+            <Spin spinning={data.loading}>
+                <QuotationForm
+                    key={`${costID}:${formVersion}`}
+                    mode={mode}
+                    view={view}
+                    detail={data.detail}
+                    editing={editing}
+                />
+            </Spin>
+        );
+    } else if (data.loading) {
+        content = (
+            <div style={{
+                flex: 1,
+                minHeight: 240,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 12,
+            }}>
+                <Spin size="large"/>
+                <span style={{color: '#8c8c8c'}}>{t('加载中…')}</span>
+            </div>
+        );
+    }
+
     return (
         <div className="page-container page-fill">
             <PageBreadcrumb trail={breadcrumb}/>
             <CommandBar view={view} items={commands}/>
-            <div style={{flex: 1, minHeight: 0, overflow: 'auto', marginTop: 10}}>
-                {data.error
-                    ? <Alert type="error" showIcon message={data.error}/>
-                    : (
-                        <Spin spinning={data.loading}>
-                            {data.detail
-                                ? (
-                                    <QuotationForm
-                                        key={`${costID}:${formVersion}`}
-                                        mode={mode}
-                                        view={view}
-                                        detail={data.detail}
-                                        editing={editing}
-                                    />
-                                )
-                                : null}
-                        </Spin>
-                    )}
+            <div style={{flex: 1, minHeight: 0, overflow: 'auto', marginTop: 10, display: 'flex', flexDirection: 'column'}}>
+                {content}
             </div>
         </div>
     );

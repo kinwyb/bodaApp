@@ -37,6 +37,7 @@ const editCommand: QuotationDetailFactory = ({editing, setEditing, save, message
     dividerBefore: true,
     // 销售报价提交后不允许改（旧站 saveYFData 的校验）
     disabled: !editing && mode === 'sale' && Boolean(detail?.IsCheck),
+    menuCode: mode === 'sale' ? 'CD067691-9169-4BEE-861F-4C85FF002AC5' : 'B815EE0A-2940-4690-9536-480F92361DF2',
     onClick: () => {
         if (!editing) {
             setEditing(true);
@@ -51,12 +52,13 @@ const editCommand: QuotationDetailFactory = ({editing, setEditing, save, message
 });
 
 /** 取消编辑：只在编辑态出现；丢弃本地改动，不调保存接口 */
-const cancelEditCommand: QuotationDetailFactory = ({editing, cancelEdit}) => (
+const cancelEditCommand: QuotationDetailFactory = ({editing, cancelEdit, mode}) => (
     editing
         ? {
             key: 'cancelEdit',
             label: t('取消编辑'),
             icon: <CloseOutlined/>,
+            menuCode: mode === 'sale' ? 'CD067691-9169-4BEE-861F-4C85FF002AC5' : 'B815EE0A-2940-4690-9536-480F92361DF2',
             onClick: cancelEdit,
         }
         : []
@@ -100,21 +102,24 @@ const exportExcelCommand: QuotationDetailFactory = ({mode, detail, message}) => 
     };
 };
 
-/** 审核 / 取消审核：两个平级按钮，按 IsAudit 互斥禁用 */
-const auditCommand: QuotationDetailFactory = ({detail, audit, message}) => {
+/** 审核 / 取消审核：两个平级按钮，按 IsAudit 互斥禁用；审核还要求已提交 */
+const auditCommand: QuotationDetailFactory = ({detail, audit, message, mode}) => {
     const audited = Boolean(detail?.IsAudit);
+    const checked = Boolean(detail?.IsCheck);
     const run = (next: boolean) => {
         void audit(next).catch((error: unknown) => {
             void message.error(error instanceof Error ? error.message : String(error));
         });
     };
+    const menuCode = mode === 'sale' ? 'C0943E54-FD00-498E-B013-821C3E319B28' : '3B55DF20-777B-4C9F-A039-5BE43D0B2954';
     return [
         {
             key: 'audit',
             label: t('审核'),
             icon: <SafetyCertificateOutlined/>,
             dividerBefore: true,
-            disabled: audited,
+            disabled: audited || !checked,
+            menuCode: menuCode,
             onClick: () => run(true),
         },
         {
@@ -122,34 +127,39 @@ const auditCommand: QuotationDetailFactory = ({detail, audit, message}) => {
             label: t('取消审核'),
             icon: <RollbackOutlined/>,
             disabled: !audited,
+            menuCode: menuCode,
             onClick: () => run(false),
         },
     ];
 };
 
-/** 提交 / 收回：只有销售报价有，按 IsCheck 互斥禁用 */
+/** 提交 / 收回：只有销售报价有；审核后不能再提交或收回 */
 const checkCommand: QuotationDetailFactory = ({mode, detail, check, message}) => {
     if (mode !== 'sale') return [];
     const checked = Boolean(detail?.IsCheck);
+    const audited = Boolean(detail?.IsAudit);
     const run = (next: boolean) => {
         void check(next).catch((error: unknown) => {
             void message.error(error instanceof Error ? error.message : String(error));
         });
     };
+    const menuCode = 'A448D973-606A-4C1D-A57A-5DF6D6C0BB52'
     return [
         {
             key: 'check',
             label: t('提交'),
             icon: <SendOutlined/>,
             dividerBefore: true,
-            disabled: checked,
+            disabled: checked || audited,
+            menuCode: menuCode,
             onClick: () => run(true),
         },
         {
             key: 'checkCancel',
             label: t('收回提交'),
             icon: <UndoOutlined/>,
-            disabled: !checked,
+            disabled: !checked || audited,
+            menuCode: menuCode,
             onClick: () => run(false),
         },
     ];

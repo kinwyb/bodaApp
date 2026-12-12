@@ -31,6 +31,7 @@ const createCommand: QuotationListFactory = ({mode, openCreate}) => (
             label: t('自制报价'),
             icon: <PlusOutlined/>,
             dividerBefore: true,
+            menuCode: '0363B644-77F8-4705-AE5A-23FE0BFC2AEA',
             onClick: () => openCreate('custom'),
         }
         : []
@@ -44,6 +45,7 @@ const copyCommand: QuotationListFactory = ({mode, activeRow, openCreate, message
             label: t('复制报价'),
             icon: <CopyOutlined/>,
             disabled: !activeRow,
+            menuCode: '614821D7-1740-40A5-B8ED-F27EC964CD9A',
             onClick: () => {
                 if (!activeRow) {
                     void message.warning(t('请先选中一条'));
@@ -108,6 +110,7 @@ const deleteCommand: QuotationListFactory = ({mode, activeRow, message, modal, r
         disabled: !activeRow,
         dividerBefore: true,
         waitConfirm: true,
+        menuCode: mode === 'sale' ? '3E625A3B-A64D-4C7F-8254-370500F75F96' : '847CF6E7-3811-419C-AB34-C59F1D2D0B2B',
         onClick: () => {
             if (!activeRow) {
                 void message.warning(t('请先选中一条'));
