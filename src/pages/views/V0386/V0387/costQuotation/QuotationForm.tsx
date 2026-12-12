@@ -1,5 +1,5 @@
 import React, {useCallback, useImperativeHandle, useMemo, useRef, useState} from 'react';
-import {App, Button, Card, Col, Empty, Form, Image, Input, InputNumber, Row, Select, Tag} from 'antd';
+import {App, Button, Card, Empty, Form, Image, Input, InputNumber, Select, Tag} from 'antd';
 import type {QuotationMode, SaleCost} from '@/api';
 import {quotationApi, resourceUrl} from '@/api';
 import {ErrorMessage} from '@/api/request';
@@ -74,8 +74,17 @@ const CARD_STYLES = {
     title: {fontSize: 14, fontWeight: 600, color: '#1d3b63'},
 };
 
+/**
+ * 基本信息是浮动排版：每个字段的宽度由 label + 内容自身决定，不设固定基准。
+ * 固定基准会把「创建日期」这类长值挤成两行，短字段又会留出大片空白。
+ */
+const fieldStyle: React.CSSProperties = {
+    flex: '0 0 auto',
+    marginBottom: 0,
+};
+
 /** 卡片标题：左边标题、右边操作（包装表的「复制 / 粘贴」挂在这里） */
-const CardTitle: React.FC<{title: string; extra?: React.ReactNode}> = ({title, extra}) => (
+const CardTitle: React.FC<{ title: string; extra?: React.ReactNode }> = ({title, extra}) => (
     <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
         <span>{title}</span>
         {extra ? <span style={{display: 'flex', gap: 8}}>{extra}</span> : null}
@@ -83,13 +92,15 @@ const CardTitle: React.FC<{title: string; extra?: React.ReactNode}> = ({title, e
 );
 
 /** 明细行的本表主键（保存时剥掉；后端自己分配） */
-const stripKey = <TRow extends {__key: string}>(row: TRow): Omit<TRow, '__key'> => {
+const stripKey = <TRow extends { __key: string }>(row: TRow): Omit<TRow, '__key'> => {
     const {__key: _key, ...rest} = row;
     return rest;
 };
 
-const withKey = <TRow,>(rows: TRow[] | null | undefined, make: (key: string) => TRow): Array<TRow & {__key: string}> =>
-    (rows ?? []).map((row, index) => ({...make(`i${index}`), ...row} as TRow & {__key: string}));
+const withKey = <TRow, >(rows: TRow[] | null | undefined, make: (key: string) => TRow): Array<TRow & {
+    __key: string
+}> =>
+    (rows ?? []).map((row, index) => ({...make(`i${index}`), ...row} as TRow & { __key: string }));
 
 /**
  * 详情 → 表单行。
@@ -122,7 +133,7 @@ const toRows = (detail: SaleCost): QuotationRows => {
 };
 
 /** 去掉空白尾行：编辑态末尾补的那一行只该活在界面上 */
-const dropBlank = <TRow extends {__key: string}>(rows: TRow[], fields: readonly string[]): TRow[] =>
+const dropBlank = <TRow extends { __key: string }>(rows: TRow[], fields: readonly string[]): TRow[] =>
     rows.filter((row) => fields.some((field) => !isBlank((row as unknown as Record<string, unknown>)[field])));
 
 /**
@@ -360,16 +371,23 @@ export const QuotationForm = React.forwardRef<QuotationFormApi, Props>(function 
         <Form
             form={form}
             layout="horizontal"
-            labelCol={{flex: '96px'}}
+            labelCol={{flex: '0 0 auto'}}
+            styles={{label: {color: '#8c8c8c', fontSize: 13}}}
             labelWrap
-            colon={false}
             initialValues={detail as Record<string, unknown>}
             disabled={!editing}
             requiredMark={false}
         >
             <Card size="small" title={t('基本信息')} styles={CARD_STYLES} style={{marginBottom: 12}}>
                 <div style={{display: 'flex', gap: 16, alignItems: 'flex-start'}}>
-                    <div style={{width: 180, flexShrink: 0, minHeight: 150, display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
+                    <div style={{
+                        width: 180,
+                        flexShrink: 0,
+                        minHeight: 150,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center'
+                    }}>
                         {detail.Image
                             ? (
                                 <Image
@@ -390,93 +408,76 @@ export const QuotationForm = React.forwardRef<QuotationFormApi, Props>(function 
                     </div>
                     <div style={{flex: 1, minWidth: 0}}>
                         <div style={{marginBottom: 8, display: 'flex', gap: 8}}>
-                            {detail.DesignTypeName ? <Tag color="success">{detail.DesignTypeName}</Tag> : null}
-                            {detail.ProductType ? <Tag color="error">{detail.ProductType}</Tag> : null}
+                            {/*
+                             * 显式关闭 disabled：antd 6 的 Form disabled 会传染给 Tag，
+                             * 禁用态样式会把预设底色压成灰色，标签不是表单控件，不该跟着变灰。
+                             */}
+                            {detail.DesignTypeName
+                                ? <Tag color="blue" disabled={false}>{detail.DesignTypeName}</Tag>
+                                : null}
+                            {detail.ProductType
+                                ? <Tag color="purple" disabled={false}>{detail.ProductType}</Tag>
+                                : null}
                         </div>
-                        <Row gutter={[12, 0]}>
-                            <Col span={6}>
-                                <Form.Item label={t('单据编码')}>
-                                    <span>{toStringOrEmpty(detail.DesignStyleID) || t('自制报价')}</span>
-                                </Form.Item>
-                            </Col>
-                            <Col span={6}>
-                                <Form.Item label={t('客户')}>
-                                    <span>{toStringOrEmpty(detail.Customer)}</span>
-                                </Form.Item>
-                            </Col>
-                            <Col span={6}>
-                                <Form.Item name="OrderCode" label={t('订单号')}>
-                                    {/* 显式 disabled 会盖掉 Form 上的 disabled，两个条件必须合起来写 */}
-                                    <Input disabled={!editing || Boolean(detail.IsCheck)}/>
-                                </Form.Item>
-                            </Col>
-                            <Col span={6}>
-                                <Form.Item label={t('款号')}>
-                                    <span>{toStringOrEmpty(detail.StyleCode)}</span>
-                                </Form.Item>
-                            </Col>
-                            <Col span={6}>
-                                <Form.Item label={t('款式名称')}>
-                                    <span>{toStringOrEmpty(detail.ProductName)}</span>
-                                </Form.Item>
-                            </Col>
-                            <Col span={6}>
-                                <Form.Item label={t('生产基地')}>
-                                    <span>{toStringOrEmpty(detail.WorkPlace)}</span>
-                                </Form.Item>
-                            </Col>
-                            <Col span={6}>
-                                <Form.Item name="Weight" label={t('下机克重')}>
-                                    <InputNumber style={{width: '100%'}} onChange={applyWeight}/>
-                                </Form.Item>
-                            </Col>
-                            <Col span={6}>
-                                <Form.Item name="Gs" label={t('下机时间')}>
-                                    <InputNumber
-                                        style={{width: '100%'}}
-                                        onChange={(value) => applyWorkTime(value, knitND)}
-                                    />
-                                </Form.Item>
-                            </Col>
-                            <Col span={6}>
-                                <Form.Item name="KnitND" label={t('难度系数')}>
-                                    <Select
-                                        allowClear
-                                        options={ND_LIST.map((value) => ({value, label: value}))}
-                                        onChange={(value) => applyWorkTime(gsValue, value)}
-                                    />
-                                </Form.Item>
-                            </Col>
-                            <Col span={6}>
-                                <Form.Item name="OrderQty" label={t('订单总数')}>
-                                    <InputNumber
-                                        style={{width: '100%'}}
-                                        disabled={!editing || Boolean(detail.IsCheck)}
-                                        onChange={applyOrderQty}
-                                    />
-                                </Form.Item>
-                            </Col>
-                            <Col span={6}>
-                                <Form.Item label={t('颜色')}>
-                                    <span>{toStringOrEmpty(detail.Color)}</span>
-                                </Form.Item>
-                            </Col>
-                            <Col span={6}>
-                                <Form.Item label={t('报价尺码')}>
-                                    <span>{toStringOrEmpty(detail.Size)}</span>
-                                </Form.Item>
-                            </Col>
-                            <Col span={6}>
-                                <Form.Item label={t('创建人')}>
-                                    <span>{toStringOrEmpty(detail.CreateUser)}</span>
-                                </Form.Item>
-                            </Col>
-                            <Col span={6}>
-                                <Form.Item label={t('创建日期')}>
-                                    <span>{toStringOrEmpty(detail.CreateTime)}</span>
-                                </Form.Item>
-                            </Col>
-                        </Row>
+                        <div style={{display: 'flex', flexWrap: 'wrap', gap: '12px 24px', whiteSpace: 'nowrap'}}>
+                            <Form.Item
+                                style={fieldStyle}
+                                label={toStringOrEmpty(detail.DesignStyleID) ? t('打样单号') : t('单据类型')}>
+                                <span>{toStringOrEmpty(detail.DesignStyleID) || t('自制报价')}</span>
+                            </Form.Item>
+                            <Form.Item style={fieldStyle} label={t('客户')}>
+                                <span>{toStringOrEmpty(detail.Customer)}</span>
+                            </Form.Item>
+                            <Form.Item style={fieldStyle} name="OrderCode" label={t('订单号')}>
+                                {/* 显式 disabled 会盖掉 Form 上的 disabled，两个条件必须合起来写 */}
+                                <Input style={{width: 180}} disabled={!editing || Boolean(detail.IsCheck)}/>
+                            </Form.Item>
+                            <Form.Item style={fieldStyle} label={t('款号')}>
+                                <span>{toStringOrEmpty(detail.StyleCode)}</span>
+                            </Form.Item>
+                            <Form.Item style={fieldStyle} label={t('款式名称')}>
+                                <span>{toStringOrEmpty(detail.ProductName)}</span>
+                            </Form.Item>
+                            <Form.Item style={fieldStyle} label={t('颜色')}>
+                                <span>{toStringOrEmpty(detail.Color)}</span>
+                            </Form.Item>
+                            <Form.Item style={fieldStyle} label={t('报价尺码')}>
+                                <span>{toStringOrEmpty(detail.Size)}</span>
+                            </Form.Item>
+                            <Form.Item style={fieldStyle} label={t('生产基地')}>
+                                <span>{toStringOrEmpty(detail.WorkPlace)}</span>
+                            </Form.Item>
+                            <Form.Item style={fieldStyle} name="KnitND" label={t('难度系数')}>
+                                <Select
+                                    allowClear
+                                    style={{width: 100}}
+                                    options={ND_LIST.map((value) => ({value, label: value}))}
+                                    onChange={(value) => applyWorkTime(gsValue, value)}
+                                />
+                            </Form.Item>
+                            <Form.Item style={fieldStyle} name="OrderQty" label={t('订单总数')}>
+                                <InputNumber
+                                    style={{width: 100}}
+                                    disabled={!editing || Boolean(detail.IsCheck)}
+                                    onChange={applyOrderQty}
+                                />
+                            </Form.Item>
+                            <Form.Item style={fieldStyle} name="Weight" label={t('下机克重')}>
+                                <InputNumber style={{width: 100}} onChange={applyWeight}/>
+                            </Form.Item>
+                            <Form.Item style={fieldStyle} name="Gs" label={t('下机时间')}>
+                                <InputNumber
+                                    style={{width: 100}}
+                                    onChange={(value) => applyWorkTime(value, knitND)}
+                                />
+                            </Form.Item>
+                            <Form.Item style={fieldStyle} label={t('创建人')}>
+                                <span>{toStringOrEmpty(detail.CreateUser)}</span>
+                            </Form.Item>
+                            <Form.Item style={fieldStyle} label={t('创建日期')}>
+                                <span>{toStringOrEmpty(detail.CreateTime)}</span>
+                            </Form.Item>
+                        </div>
                     </div>
                 </div>
             </Card>
@@ -492,7 +493,10 @@ export const QuotationForm = React.forwardRef<QuotationFormApi, Props>(function 
                     value={rows.KnitCost}
                     weight={weight}
                     fromStyle={fromStyle}
-                    onChange={(next) => setRows((prev) => ({...prev, KnitCost: dropBlank(next, BLANK_FIELDS.KnitCost)}))}
+                    onChange={(next) => setRows((prev) => ({
+                        ...prev,
+                        KnitCost: dropBlank(next, BLANK_FIELDS.KnitCost)
+                    }))}
                     editable={editing}
                 />
             </Card>
@@ -532,7 +536,10 @@ export const QuotationForm = React.forwardRef<QuotationFormApi, Props>(function 
                     ref={packRef}
                     variant="pack"
                     value={rows.PackCost}
-                    onChange={(next) => setRows((prev) => ({...prev, PackCost: dropBlank(next, BLANK_FIELDS.PackCost)}))}
+                    onChange={(next) => setRows((prev) => ({
+                        ...prev,
+                        PackCost: dropBlank(next, BLANK_FIELDS.PackCost)
+                    }))}
                     editable={editing}
                 />
             </Card>
@@ -561,7 +568,10 @@ export const QuotationForm = React.forwardRef<QuotationFormApi, Props>(function 
                 <OtherCostTable
                     ref={otherRef}
                     value={rows.OtherCost}
-                    onChange={(next) => setRows((prev) => ({...prev, OtherCost: dropBlank(next, BLANK_FIELDS.OtherCost)}))}
+                    onChange={(next) => setRows((prev) => ({
+                        ...prev,
+                        OtherCost: dropBlank(next, BLANK_FIELDS.OtherCost)
+                    }))}
                     editable={editing}
                 />
             </Card>

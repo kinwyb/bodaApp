@@ -37,15 +37,14 @@ export function buildDyOrderColumns(t: Translate): AppColumnDef[] {
                 '1': {label: '已发布', color: '#389e0d'},
             },
         },
-        {field: 'StyleCode', title: '打样单号', width: 100, sortable: true},
+        {field: 'StyleCode', title: '打样单号', width: 100, sortable: true, filterType: 'text'},
         {field: 'ProductName', title: '款式名称', width: 180},
         {field: 'WorkPlace', title: '生产基地', width: 80, filterType: 'enum'},
-        {field: 'ScanProcess', title: '打样进度', width: 100, filterType: 'enum'},
+        {field: 'ScanProcess', title: '打样进度', width: 100},
         {
             field: 'YPLevel',
             title: '样品等级',
             width: 70,
-            filterType: 'enum',
             fieldFormat: (record: DyOrderList) => t(
                 YP_LEVEL_LABELS[String(record.YPLevel)] ?? String(record.YPLevel ?? ''),
             ),

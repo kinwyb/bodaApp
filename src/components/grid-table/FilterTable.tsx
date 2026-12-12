@@ -486,7 +486,8 @@ export const FilterTable = React.forwardRef<FilterTableApi, FilterTableProps>(
             if (searchRef.current) return searchRef.current;
             const table = tableRef.current?.getTable();
             if (!table) return null;
-            searchRef.current = new SearchComponent({table});
+            // autoJump：首次搜索直接滚到第一个匹配单元格，否则只高亮、视口不动
+            searchRef.current = new SearchComponent({table, autoJump: true});
             return searchRef.current;
         }, []);
 
