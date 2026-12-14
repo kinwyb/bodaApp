@@ -39,6 +39,7 @@ import {useUIBridgeHost} from '@/pages/agent/ui-bridge';
 import {resolveViewPath} from '@/pages/registry';
 import type {ViewPageProps} from '@/pages/types';
 import {useAuth} from '@/store/auth-context';
+import {usePermission} from '@/store/permission-context';
 import {usePageTitle} from '@/store/tab-title-context';
 import {useTabs} from '@/store/tabs';
 import {toNumberOrNull, toStringOrEmpty} from '@/utils';
@@ -47,6 +48,7 @@ import {createStyleDetailBridge, type StyleDetailBridgeContext} from '../detailB
 import type {StyleDetailCommandContext} from '../command';
 import {
     nextRowKey,
+    PLMStyleEditPowerID,
     SIZE_DICT_EDITOR,
     STYLE_SEASONS,
     STYLE_TYPES,
@@ -92,16 +94,25 @@ export const StyleDetailPage: React.FC<StyleDetailPageProps> = ({view, trail, pa
     const {t} = usePageI18n(view);
     const {openView} = useTabs();
     const {userInfo} = useAuth();
+    const {hasButton} = usePermission();
 
     const styleID = toStringOrEmpty(params.styleID);
     const baseView = useMemo(() => resolveViewPath(view) ?? view, [view]);
+    /** 创建 / 编辑 / 复制 / 保存都归「款式编辑」这一个按钮权限管 */
+    const canEdit = hasButton(PLMStyleEditPowerID);
 
     const [form] = Form.useForm<StyleFormValues>();
     const [detail, setDetail] = useState<Style | null>(null);
     /** 带 styleID 的详情页首屏就在加载；ready() 用它挡住「字段还没铺开」时的观察 */
     const [loading, setLoading] = useState(Boolean(styleID));
     const [saving, setSaving] = useState(false);
-    const [editing, setEditing] = useState(params.type !== 'look');
+    const [editingState, setEditingState] = useState(params.type !== 'look');
+    /**
+     * 权限没加载完 `hasButton` 一律 false，详情页先按只读渲染，权限到位后有权用户自动放开。
+     * 点卡片「编辑」时权限早已加载完，不会闪只读；从 sessionStorage 恢复的编辑页签
+     * 则先只读，避免无编辑权的人先改本地字段 / 触发上传。
+     */
+    const editing = editingState && canEdit;
     /** 复制中：StyleID 已被清空，但页签标题与「取消」按钮仍按已有记录处理 */
     const [copied, setCopied] = useState(false);
 
@@ -193,7 +204,7 @@ export const StyleDetailPage: React.FC<StyleDetailPageProps> = ({view, trail, pa
 
     const back = useCallback(() => openView(baseView), [baseView, openView]);
 
-    const startEdit = useCallback(() => setEditing(true), []);
+    const startEdit = useCallback(() => setEditingState(true), []);
 
     const cancelEdit = useCallback(() => {
         if (styleID) {
@@ -205,7 +216,7 @@ export const StyleDetailPage: React.FC<StyleDetailPageProps> = ({view, trail, pa
             setImage('');
             setFiles([]);
         }
-        setEditing(false);
+        setEditingState(false);
     }, [form, load, styleID]);
 
     /** 复制：清 StyleID 与明细身份字段，保存即生成新款式 */
@@ -214,7 +225,7 @@ export const StyleDetailPage: React.FC<StyleDetailPageProps> = ({view, trail, pa
         setColors((prev) => prev.map((row) => ({...row, StyleID: '', StyleInfoID: ''})));
         setSizes((prev) => prev.map((row) => ({...row, StyleID: '', StyleInfoID: ''})));
         setCopied(true);
-        setEditing(true);
+        setEditingState(true);
     }, []);
 
     const save = useCallback(async () => {
@@ -247,7 +258,7 @@ export const StyleDetailPage: React.FC<StyleDetailPageProps> = ({view, trail, pa
             const res = await styleApi.save(payload);
             const newID = toStringOrEmpty(res.data);
             void message.success(t('保存成功'));
-            setEditing(false);
+            setEditingState(false);
             setCopied(false);
             if (!payload.StyleID && newID) {
                 // 新建 / 复制：切到新记录的详情页签（当前页签留作用户回看）
@@ -350,6 +361,14 @@ export const StyleDetailPage: React.FC<StyleDetailPageProps> = ({view, trail, pa
     }), [back, cancelEdit, copy, copied, editing, message, modal, save, saving, startEdit, styleID]);
 
     const commands = useStyleDetailCommands(commandContext);
+    /**
+     * 屏幕上真正渲染出来的命令：CommandBar 会按 `menuCode` 判权限，
+     * 桥的动作表（含 editSave 的审批与回执）必须同口径，否则无权用户能被 agent 绕过按钮保存。
+     */
+    const visibleCommands = useMemo(
+        () => commands.filter((item) => !item.menuCode || hasButton(item.menuCode)),
+        [commands, hasButton],
+    );
     const readTables = useCallback(() => ({
         colors: colorTableRef.current,
         sizes: sizeTableRef.current,
@@ -361,7 +380,7 @@ export const StyleDetailPage: React.FC<StyleDetailPageProps> = ({view, trail, pa
         loading,
         editing,
         saving,
-        commands,
+        commands: visibleCommands,
         colors,
         sizes,
         colorDict,
@@ -374,8 +393,8 @@ export const StyleDetailPage: React.FC<StyleDetailPageProps> = ({view, trail, pa
         startEdit,
         save,
         back,
-    }), [activeTab, back, colorDict, colors, commands, detail, editing, form, loading, readTables, save, saving,
-        sizeDict, sizes, startEdit, view]);
+    }), [activeTab, back, colorDict, colors, detail, editing, form, loading, readTables, save, saving,
+        sizeDict, sizes, startEdit, view, visibleCommands]);
     const bridge = useMemo(() => createStyleDetailBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);
 
@@ -740,7 +759,7 @@ export const StyleDetailPage: React.FC<StyleDetailPageProps> = ({view, trail, pa
     return (
         <div className="page-container page-fill">
             <PageBreadcrumb trail={breadcrumb}/>
-            <CommandBar view={view} items={commands}/>
+            <CommandBar view={view} items={visibleCommands}/>
             {body}
             <StyleClassPickerModal
                 open={classOpen}

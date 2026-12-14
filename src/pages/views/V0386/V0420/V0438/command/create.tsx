@@ -1,5 +1,6 @@
 import {PlusOutlined} from '@ant-design/icons';
 import {createPageTranslator} from '@/i18n';
+import {PLMStyleEditPowerID} from '../types';
 import type {StyleListCommandFactory} from './types';
 
 const t = createPageTranslator('V0386_V0420_V0438');
@@ -15,5 +16,6 @@ export const createCommand: StyleListCommandFactory = ({openCreate}) => ({
     label: t('创建款式'),
     icon: <PlusOutlined/>,
     type: 'primary',
+    menuCode: PLMStyleEditPowerID,
     onClick: openCreate,
 });

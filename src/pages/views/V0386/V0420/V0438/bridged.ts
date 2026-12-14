@@ -31,6 +31,10 @@ export type StyleListBridgeContext = {
     pageSize: number;
     total: number;
     commands: CommandItem[];
+    /** 款式编辑权限：没有时 detail.open 不允许 type=edit */
+    canEdit: boolean;
+    /** 款式删除权限：没有时 delete 动作既不出现在快照里，也不执行 */
+    canDelete: boolean;
     /** landed = true 时 count/total 是这次查询落地后的真实结果 */
     applyQuery: (next: StyleQuery) => Promise<StyleListLoadResult>;
     /** 翻页并等新一页落地 */
@@ -186,6 +190,9 @@ export function createStyleListBridge(getContext: () => StyleListBridgeContext):
                 throw new Error('type 只能是 look（查看）/ edit（编辑）');
             }
             const type = params.type === 'edit' ? 'edit' : 'look';
+            if (type === 'edit' && !ctx.canEdit) {
+                throw new Error('没有款式编辑权限：只能用 type=look 查看详情');
+            }
             const row = findRow(ctx.rows, params);
             if (!row) {
                 return `当前页没有这个款式（当前页 ${ctx.rows.length} 条）：先用 query.set 收窄或 page.set 翻页`;
@@ -262,10 +269,12 @@ export function createStyleListBridge(getContext: () => StyleListBridgeContext):
                     params: [
                         {name: 'styleID', type: 'text', hint: '款式主键（与 styleCode 二选一）'},
                         {name: 'styleCode', type: 'text', hint: '款号'},
-                        {name: 'type', type: 'text', hint: 'look=查看（默认）/ edit=直接编辑'},
+                        {name: 'type', type: 'text', hint: 'look=查看（默认）/ edit=直接编辑（需编辑权限）'},
                     ],
                 },
-                {
+            ];
+            if (ctx.canDelete) {
+                actions.push({
                     id: 'delete',
                     label: '删除款式（不可恢复，需确认）',
                     group: 'row',
@@ -275,8 +284,8 @@ export function createStyleListBridge(getContext: () => StyleListBridgeContext):
                         {name: 'styleID', type: 'text', required: true, hint: '款式主键，来自 list.rows'},
                         {name: 'styleCode', type: 'text', hint: '款号，仅当 styleID 拿不到时用它定位'},
                     ],
-                },
-            ];
+                });
+            }
             return {
                 view: ctx.view,
                 title: '款式库',

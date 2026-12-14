@@ -28,6 +28,9 @@ export type StyleListViewProps = {
     /** 查询条表单（桥的 query.set 会回填它，所以由上层持有） */
     form: FormInstance<StyleSearchValues>;
     defaultDateRange: [Dayjs, Dayjs];
+    /** 卡片「编辑 / 删除」的按钮权限 */
+    canEdit: boolean;
+    canDelete: boolean;
     onOpen: (record: Style, type: 'look' | 'edit') => void;
     onRemove: (record: Style) => void;
     /** 查询条的「客户」放大镜：打开客户弹窗 */
@@ -41,6 +44,8 @@ export const StyleListView: React.FC<StyleListViewProps> = ({
     commands,
     form,
     defaultDateRange,
+    canEdit,
+    canDelete,
     onOpen,
     onRemove,
     onPickCustomer,
@@ -137,6 +142,8 @@ export const StyleListView: React.FC<StyleListViewProps> = ({
                                     <StyleCard
                                         key={String(record.StyleID ?? record.StyleCode ?? '')}
                                         record={record}
+                                        canEdit={canEdit}
+                                        canDelete={canDelete}
                                         onOpen={(row) => onOpen(row, 'look')}
                                         onEdit={(row) => onOpen(row, 'edit')}
                                         onRemove={onRemove}

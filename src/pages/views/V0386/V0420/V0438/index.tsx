@@ -20,6 +20,8 @@ import {CustomerPickerModal} from './models/CustomerPickerModal';
 import {StyleDetailPage} from './models/StyleDetailPage';
 import {
     defaultDateRange,
+    PLMStyleDeletePowerID,
+    PLMStyleEditPowerID,
     toStyleSearchValues,
     type StyleSearchValues,
     type StyleViewParams,
@@ -44,7 +46,7 @@ const StyleLibraryList: React.FC<ViewPageProps> = ({view, trail}) => {
     const {message, modal} = App.useApp();
     const {t} = usePageI18n(view);
     const {openView} = useTabs();
-    const {actions} = usePermission();
+    const {hasButton} = usePermission();
 
     const state = useStyleList();
     const [form] = Form.useForm<StyleSearchValues>();
@@ -111,13 +113,17 @@ const StyleLibraryList: React.FC<ViewPageProps> = ({view, trail}) => {
     const commands = useStyleListCommands(commandContext);
 
     /**
-     * 按钮权限的降级：菜单里给本页配了按钮节点 → 保留 permission；没配 → 去掉，
-     * 命令条照常显示（否则 `permission` 找不到对应 action 会把整条命令条清空）。
+     * 屏幕上真正渲染出来的命令：CommandBar 会按 `menuCode` 判权限，桥的动作表必须同口径，
+     * 否则无权的「创建款式」仍会出现在 agent 的 actions 里。
      */
-    const visibleCommands = useMemo(() => {
-        const configured = (actions.get(view) ?? []).length > 0;
-        return configured ? commands : commands.map((item) => ({...item, permission: undefined}));
-    }, [actions, commands, view]);
+    const visibleCommands = useMemo(
+        () => commands.filter((item) => !item.menuCode || hasButton(item.menuCode)),
+        [commands, hasButton],
+    );
+
+    /** 卡片上的「编辑 / 删除」：与命令条同一套按钮权限 */
+    const canEdit = hasButton(PLMStyleEditPowerID);
+    const canDelete = hasButton(PLMStyleDeletePowerID);
 
     const bridgeContext = useMemo<StyleListBridgeContext>(() => ({
         view,
@@ -128,13 +134,15 @@ const StyleLibraryList: React.FC<ViewPageProps> = ({view, trail}) => {
         pageSize: state.pageSize,
         total: state.total,
         commands: visibleCommands,
+        canEdit,
+        canDelete,
         applyQuery: state.applyQuery,
         goPage: state.goPage,
         openDetail,
         removeStyle: remove,
         deleteStyle: performDelete,
     }), [view, state.query, state.loading, state.rows, state.page, state.pageSize, state.total,
-        visibleCommands, state.applyQuery, state.goPage, openDetail, remove, performDelete]);
+        visibleCommands, canEdit, canDelete, state.applyQuery, state.goPage, openDetail, remove, performDelete]);
     const bridge = useMemo(() => createStyleListBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);
 
@@ -147,6 +155,8 @@ const StyleLibraryList: React.FC<ViewPageProps> = ({view, trail}) => {
                 commands={visibleCommands}
                 form={form}
                 defaultDateRange={range}
+                canEdit={canEdit}
+                canDelete={canDelete}
                 onOpen={openDetail}
                 onRemove={remove}
                 onPickCustomer={() => setCustomerOpen(true)}

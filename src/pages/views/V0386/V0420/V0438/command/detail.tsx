@@ -3,6 +3,7 @@ import {createPageTranslator} from '@/i18n';
 import type {CommandItem} from '@/components/CommandBar';
 import {useCommands} from '@/components/commands';
 import type {StyleDetailCommandContext, StyleDetailCommandFactory} from './types';
+import {PLMStyleEditPowerID} from '../types';
 
 const t = createPageTranslator('V0386_V0420_V0438');
 
@@ -27,6 +28,7 @@ const editSaveCommand: StyleDetailCommandFactory = ({editing, saving, startEdit,
     type: 'primary',
     dividerBefore: true,
     disabled: saving,
+    menuCode: PLMStyleEditPowerID,
     onClick: () => {
         if (!editing) {
             startEdit();
@@ -46,6 +48,7 @@ const cancelEditCommand: StyleDetailCommandFactory = ({editing, cancelEdit}) => 
             label: t('取消'),
             icon: <CloseOutlined/>,
             onClick: cancelEdit,
+            menuCode: PLMStyleEditPowerID,
         }
         : []
 );
@@ -61,6 +64,7 @@ const copyCommand: StyleDetailCommandFactory = ({editing, hasStyleID, copy}) => 
             label: t('复制'),
             icon: <CopyOutlined/>,
             onClick: copy,
+            menuCode: PLMStyleEditPowerID,
         }
         : []
 );

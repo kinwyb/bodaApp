@@ -29,6 +29,14 @@ export const DEFAULT_PAGE_SIZE = 100;
 export const PAGE_SIZE_OPTIONS = [100, 200, 300, 400, 500];
 
 /**
+ * 系统菜单里「款式编辑」按钮的 MenuCode（后端菜单动作 GUID）。
+ * 创建 / 编辑 / 复制 / 保存都归它管：列表的创建命令、卡片的编辑按钮、详情页的命令条都按它显隐。
+ */
+export const PLMStyleEditPowerID = '5F2BFC49-8E82-426D-9C84-DA01BF320083';
+/** 系统菜单里「款式删除」按钮的 MenuCode：卡片上的删除按钮按它显隐 */
+export const PLMStyleDeletePowerID = 'A6F51BA2-01E3-45D8-9BA3-2737B5BCF809';
+
+/**
  * 列表默认日期区间：旧站是「半个月前 ~ 明天」。
  *
  * 结束给到「明天」是为了把今天新建的款式都带出来（创建时间是当天，

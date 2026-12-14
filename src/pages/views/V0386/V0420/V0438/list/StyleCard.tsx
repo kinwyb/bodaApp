@@ -14,12 +14,16 @@ import {formatDateTime, toStringOrEmpty} from '@/utils';
 
 export type StyleCardProps = {
     record: Style;
+    /** 有款式编辑权限才渲染「编辑」 */
+    canEdit: boolean;
+    /** 有款式删除权限才渲染「删除」 */
+    canDelete: boolean;
     onOpen: (record: Style) => void;
     onEdit: (record: Style) => void;
     onRemove: (record: Style) => void;
 };
 
-export const StyleCard: React.FC<StyleCardProps> = ({record, onOpen, onEdit, onRemove}) => {
+export const StyleCard: React.FC<StyleCardProps> = ({record, canEdit, canDelete, onOpen, onEdit, onRemove}) => {
     const {t} = usePageI18n();
 
     const handleOpen = useCallback(() => onOpen(record), [onOpen, record]);
@@ -67,10 +71,17 @@ export const StyleCard: React.FC<StyleCardProps> = ({record, onOpen, onEdit, onR
                     {t('客户简称')}：{toStringOrEmpty(record.Customer) || '-'}
                 </div>
             </div>
-            <div className="v0438-card-actions">
-                <Button size="small" type="primary" onClick={handleEdit}>{t('编辑')}</Button>
-                <Button size="small" danger onClick={handleRemove}>{t('删除')}</Button>
-            </div>
+            {/* 两个按钮都没权限时连分隔线一起收掉，卡片只保留「点开看详情」 */}
+            {(canEdit || canDelete) && (
+                <div className="v0438-card-actions">
+                    {canEdit
+                        ? <Button size="small" type="primary" onClick={handleEdit}>{t('编辑')}</Button>
+                        : null}
+                    {canDelete
+                        ? <Button size="small" danger onClick={handleRemove}>{t('删除')}</Button>
+                        : null}
+                </div>
+            )}
         </div>
     );
 };
