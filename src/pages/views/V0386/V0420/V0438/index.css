@@ -1,0 +1,200 @@
+/*
+ * V0438 款式库：卡片列表 + 详情页布局。
+ *
+ * 旧站列表是「图片卡片」而不是表格，这里照它的形做：一屏多列、每张卡
+ * 上面是款号 / 名称 / 时间 / NC 编码 + 右侧小图，中间四个字段，底部操作。
+ * 卡片是 DOM（不是 VTable），所以行内「编辑 / 删除」按钮可以保留。
+ */
+
+.v0438-list-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 4px 2px 12px;
+}
+
+/* 空态占满列表区并水平 / 垂直居中（Spin 只在有数据时包住卡片网格） */
+.v0438-list-empty {
+    min-height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.v0438-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 12px;
+}
+
+.v0438-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    background: #fff;
+    border: 1px solid #f0f0f0;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.v0438-card:hover {
+    border-color: #91caff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.v0438-card-top {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+}
+
+.v0438-card-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.v0438-card-code {
+    font-size: 14px;
+    font-weight: 600;
+    color: rgba(0, 0, 0, 0.88);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.v0438-card-name {
+    margin-top: 2px;
+    color: rgba(0, 0, 0, 0.65);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.v0438-card-meta {
+    margin-top: 4px;
+    font-size: 12px;
+    color: rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.v0438-card-image {
+    flex: none;
+    width: 100px;
+    height: 80px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #fafafa;
+    border-radius: 4px;
+    overflow: hidden;
+    color: rgba(0, 0, 0, 0.25);
+    font-size: 12px;
+}
+
+.v0438-card-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.v0438-card-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 8px;
+    font-size: 12px;
+    color: rgba(0, 0, 0, 0.65);
+}
+
+.v0438-card-field {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.v0438-card-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #f5f5f5;
+}
+
+.v0438-list-footer {
+    flex: none;
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 8px;
+}
+
+/* 详情：整页滚动（多张表叠加时不要内层滚动条），与命令条分隔线留 10px 间距 */
+.v0438-detail-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    margin-top: 10px;
+    padding-right: 4px;
+}
+
+.v0438-detail-head {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+}
+
+.v0438-detail-image {
+    flex: none;
+    width: 180px;
+    height: 140px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #fafafa;
+    border: 1px dashed #d9d9d9;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.v0438-detail-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.v0438-detail-image .ant-upload {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.v0438-detail-fields {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 20px;
+}
+
+.v0438-detail-field {
+    width: calc(50% - 10px);
+    min-width: 260px;
+    margin-bottom: 4px;
+}
+
+/* 基本信息：字段宽度由 label + 内容自身决定，自然换行（V0427 报价详情同款浮动排布） */
+.v0438-field-flow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    white-space: nowrap;
+}
+
+.v0438-detail-form .ant-form-item {
+    flex: 0 0 auto;
+    margin-bottom: 0;
+}

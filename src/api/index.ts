@@ -124,6 +124,10 @@ export type {
     SaleCostRun,
     StyleBrief,
 } from './modules/plm/costQuotation';
+export {styleApi} from './modules/plm/style';
+export type {Style, StyleExtendFile, StyleInfo, StyleInfoParams, StyleListQuery} from './modules/plm/style';
+export {ncCustomerApi} from './modules/nc/customer';
+export type {CustomerQuery, NCCustClassTree, NCCustomer} from './modules/nc/customer';
 export {defdocApi, DEFDOC_COLOR, DEFDOC_SIZE} from './modules/nc/defdoc';
 export type {DefdocPageQuery, NCDefdoc} from './modules/nc/defdoc';
 export {materialClassApi, partApi, PART_TYPE_COMPONENT, PART_TYPE_PART} from './modules/plm/part';
