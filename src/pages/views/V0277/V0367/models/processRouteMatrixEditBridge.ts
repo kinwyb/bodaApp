@@ -48,6 +48,7 @@ import {
     type FieldOutcome,
     type FormFieldSpec,
     toAgentValue,
+    toObjectParam,
     type UIDialogHost,
 } from '@/pages/agent/ui-bridge';
 import {formatDate, toNumberOrNull, toStringOrEmpty} from '@/utils';
@@ -521,19 +522,6 @@ function clampInt(value: unknown, fallback: number, min: number, max: number): n
 }
 
 /** 解析 `{字段: 新值}`：对象，或它的 JSON 字符串（模型常把结构化数据序列化后再传） */
-function parseValues(input: unknown): Record<string, unknown> | null {
-    let source = input;
-    if (typeof source === 'string') {
-        try {
-            source = JSON.parse(source) as unknown;
-        } catch {
-            return null;
-        }
-    }
-    if (!source || typeof source !== 'object' || Array.isArray(source)) return null;
-    return source as Record<string, unknown>;
-}
-
 /** 字典 / 候选的可选值提示：列全了反而淹没重点，截断前 20 个 */
 function describeOptions(names: string[]): string {
     if (names.length === 0) return '（当前没有可选值）';
@@ -1124,7 +1112,7 @@ export function createProcessRouteEditBridge(read: () => ProcessRouteEditBridgeC
                 const ctx = read();
                 const grid = writableGrid(ctx);
                 const {rowKey, row} = requireRow(grid, params.rowId);
-                const values = parseValues(params.values);
+                const values = toObjectParam(params.values);
                 if (!values) {
                     throw new Error('需要 values：{字段: 新值}（对象或它的 JSON 字符串），字段见 items.get 返回的 fields');
                 }
@@ -1167,7 +1155,7 @@ export function createProcessRouteEditBridge(read: () => ProcessRouteEditBridgeC
                 }
 
                 const row = createItemRow(rowNo) as Record<string, unknown>;
-                const values = parseValues(params.values) ?? {};
+                const values = toObjectParam(params.values) ?? {};
                 // 先在临时行上算好（字段不认识 / 工序匹配不到会在这儿就抛，不会留下半行数据）
                 Object.assign(row, (await buildItemPatch(values)).fields);
                 grid.addRow(row, anchorKey || undefined);

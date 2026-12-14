@@ -5,7 +5,7 @@ import {flattenCommands} from '@/components/commands/flatten';
 import type {AppColumnDef, FilterTableApi} from '@/components/grid-table';
 import type {UIField, UIGuide, UISnapshotData} from '@/pages/agent/protocol';
 import type {UIBridgeExecContext, UIBridgeHandler, UIBridgeHost} from '@/pages/agent/ui-bridge';
-import {createTableBridge} from '@/pages/agent/ui-bridge';
+import {createTableBridge, toObjectParam} from '@/pages/agent/ui-bridge';
 import {formatDate, stableStringify, toStringOrEmpty} from '@/utils';
 
 export type SewProcessWorkBridgeContext = {
@@ -83,19 +83,6 @@ function disabledReasonOf(ctx: SewProcessWorkBridgeContext, item: CommandItem): 
     if (item.key === 'copyCode') return '需要先选中一行：用 data.select 传 rowId';
     if (item.key === 'delete') return '需要先选中一行：用 data.select 传 rowId';
     return '需要先满足界面上的前置条件';
-}
-
-function parseValues(input: unknown): Record<string, unknown> | null {
-    let source = input;
-    if (typeof source === 'string') {
-        try {
-            source = JSON.parse(source) as unknown;
-        } catch {
-            return null;
-        }
-    }
-    if (!source || typeof source !== 'object' || Array.isArray(source)) return null;
-    return source as Record<string, unknown>;
 }
 
 async function runLeaf(
@@ -204,7 +191,7 @@ export function createSewProcessWorkBridge(
             if (rowId !== ctx.editRowID) {
                 throw new Error(`当前正在编辑 rowId=${ctx.editRowID}；先 data.select 该行再 edit，或改传这一行的 rowId`);
             }
-            const values = parseValues(params.values);
+            const values = toObjectParam(params.values);
             if (!values) throw new Error('需要 values：{"TotalGs":1.2,"TotalGj":3.4}');
             const patch: Partial<SewProcessWork> = {};
             const unknown: string[] = [];

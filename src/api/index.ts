@@ -124,6 +124,8 @@ export type {
     SaleCostRun,
     StyleBrief,
 } from './modules/plm/costQuotation';
+export {defdocApi, DEFDOC_COLOR, DEFDOC_SIZE} from './modules/nc/defdoc';
+export type {DefdocPageQuery, NCDefdoc} from './modules/nc/defdoc';
 export {materialClassApi, partApi, PART_TYPE_COMPONENT, PART_TYPE_PART} from './modules/plm/part';
 export type {PartListReq} from './modules/plm/part';
 export type {Part} from './schemas/plm/part';

@@ -7,6 +7,7 @@ import {approvalForCommand, runCommandItem} from '@/components/commandItem';
 import {flattenCommands} from '@/components/commands/flatten';
 import type {UIColumn, UIGuide, UISnapshotData} from '@/pages/agent/protocol';
 import type {UIBridgeExecContext, UIBridgeHandler, UIBridgeHost} from '@/pages/agent/ui-bridge';
+import {toObjectParam} from '@/pages/agent/ui-bridge';
 import {toStringOrEmpty} from '@/utils';
 import type {BomRow, SewProcessDetail, SewProcessFormApi, StepRow} from '../../types';
 import type {BomTableApi} from './BomTable';
@@ -139,19 +140,6 @@ const MATERIAL_VFREE_CLEAR: Partial<BomRow> = {
 };
 
 const READONLY_REASON = '详情当前只读：先执行 edit 进入编辑态，改完再执行 edit 保存';
-
-function parseValues(input: unknown): Record<string, unknown> | null {
-    let source = input;
-    if (typeof source === 'string') {
-        try {
-            source = JSON.parse(source) as unknown;
-        } catch {
-            return null;
-        }
-    }
-    if (!source || typeof source !== 'object' || Array.isArray(source)) return null;
-    return source as Record<string, unknown>;
-}
 
 function table<T extends object>(
     name: string,
@@ -491,7 +479,7 @@ export function createSewProcessDetailBridge(
     handlers['form.setMany'] = (params) => {
         const ctx = read();
         const form = requireEditing(ctx);
-        const values = parseValues(params.values);
+        const values = toObjectParam(params.values);
         if (!values) throw new Error('需要 values：{"SewProcessWorkID":"工艺路线ID"}（对象或 JSON）');
         const unknown = Object.keys(values).filter((key) => key !== 'SewProcessWorkID');
         if (unknown.length > 0) {
@@ -517,7 +505,7 @@ export function createSewProcessDetailBridge(
         const ctx = read();
         const bom = requireBomTable(ctx);
         const row = requireRow(bom, params.rowId);
-        const values = parseValues(params.values);
+        const values = toObjectParam(params.values);
         if (!values) throw new Error('需要 values：{字段: 新值}（对象或 JSON）');
         if (Object.keys(values).length === 0) throw new Error('values 是空的，没有要改的格子');
         const {fields, notes} = await buildMaterialPatch(values, row);
@@ -532,7 +520,7 @@ export function createSewProcessDetailBridge(
     handlers['materials.add'] = async (params) => {
         const ctx = read();
         const bom = requireBomTable(ctx);
-        const values = parseValues(params.values) ?? {};
+        const values = toObjectParam(params.values) ?? {};
         if (Object.keys(values).length === 0) throw new Error('values 是空的：至少给一个字段');
         const afterRowId = toStringOrEmpty(params.afterRowId).trim();
         if (afterRowId && !bom.getRows().some((row) => row.__key === afterRowId)) {

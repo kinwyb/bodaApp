@@ -6,6 +6,7 @@ import type {CommandItem} from '@/components/CommandBar';
 import {flattenCommands, flattenCommandsHandler} from '@/components/commands/flatten';
 import type {UIAction, UIActionParam, UIColumn, UIGuide, UISnapshotData} from '@/pages/agent/protocol';
 import type {UIBridgeHandler, UIBridgeHost} from '@/pages/agent/ui-bridge';
+import {toObjectParam} from '@/pages/agent/ui-bridge';
 import {toStringOrEmpty} from '@/utils';
 import {DYE_ITEMS, ND_LIST, OTHER_ITEMS} from '../constants';
 import type {QuotationRows, QuotationTables} from '../types';
@@ -213,17 +214,6 @@ function unreadableTable(name: string, rowKey: string, columns: UIColumn[], reas
         rows: [],
         window: {offset: 0, limit: 0},
     };
-}
-
-function parseValues(raw: unknown): Record<string, unknown> | null {
-    if (raw === null || raw === undefined || raw === '') return null;
-    if (typeof raw === 'object') return raw as Record<string, unknown>;
-    try {
-        const parsed = JSON.parse(String(raw));
-        return parsed && typeof parsed === 'object' ? parsed as Record<string, unknown> : null;
-    } catch {
-        return null;
-    }
 }
 
 function pickPatch(name: EditableTableName, values: Record<string, unknown>): Record<string, unknown> {
@@ -519,7 +509,7 @@ export function createQuotationDetailBridge(getContext: () => QuotationDetailBri
         const table = requireTable(name);
         const rowId = toStringOrEmpty(params.rowId).trim();
         if (!rowId) throw new Error('需要 rowId：行里的 __key');
-        const values = parseValues(params.values);
+        const values = toObjectParam(params.values);
         if (!values) throw new Error('需要 values：{字段: 新值}（对象或 JSON 字符串）');
         const patch = pickPatch(name, values);
         if (name === 'ManagerCost' && patch.Value !== undefined) {
@@ -543,7 +533,7 @@ export function createQuotationDetailBridge(getContext: () => QuotationDetailBri
         if (!ADDABLE_TABLES.includes(name as never)) {
             throw new Error(`${name} 不支持新增行（单行表 / 经营费用由后端固定）`);
         }
-        const values = parseValues(params.values) ?? {};
+        const values = toObjectParam(params.values) ?? {};
         if (Object.keys(values).length === 0) throw new Error('values 是空的：至少要给一个字段');
         const patch = pickPatch(name, values);
         const resolved = await resolveDerived(name, patch);

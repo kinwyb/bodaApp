@@ -49,6 +49,7 @@ export {
   summarizeLabels,
   toAgentValue,
   toArrayParam,
+  toObjectParam,
 } from './form';
 export type {
   FieldEntry,

@@ -30,6 +30,7 @@ import {
     type FieldOutcome,
     type FormFieldSpec,
     toAgentValue,
+    toObjectParam,
     type UIDialogHost,
 } from '@/pages/agent/ui-bridge';
 import {toNumberOrNull, toStringOrEmpty} from '@/utils';
@@ -263,19 +264,6 @@ function clampInt(value: unknown, fallback: number, min: number, max: number): n
 }
 
 /** 解析 `{字段: 新值}`：对象，或它的 JSON 字符串（模型常把结构化数据序列化后再传） */
-function parseValues(input: unknown): Record<string, unknown> | null {
-    let source = input;
-    if (typeof source === 'string') {
-        try {
-            source = JSON.parse(source) as unknown;
-        } catch {
-            return null;
-        }
-    }
-    if (!source || typeof source !== 'object' || Array.isArray(source)) return null;
-    return source as Record<string, unknown>;
-}
-
 /** `table` 参数：省略时按颜色矩阵处理（模型最常改的是数量），但值必须能认出来 */
 function parseTable(raw: unknown): DetailTable {
     const text = toStringOrEmpty(raw).trim();
@@ -738,7 +726,7 @@ export function createDyOrderEditBridge(read: () => DyOrderEditBridgeContext): U
                 const table = parseTable(params.table);
                 const rowId = toStringOrEmpty(params.rowId).trim();
                 if (!rowId) throw new Error('需要 rowId：先 items.get 取一下，别用行号或颜色名代替');
-                const values = parseValues(params.values);
+                const values = toObjectParam(params.values);
                 if (!values) {
                     throw new Error('需要 values：{字段: 新值}（对象或它的 JSON 字符串），字段见 items.get 返回的 columns');
                 }
@@ -818,7 +806,7 @@ export function createDyOrderEditBridge(read: () => DyOrderEditBridgeContext): U
                 const ctx = read();
                 writableDeps(ctx);
                 const table = parseTable(params.table);
-                const values = parseValues(params.values);
+                const values = toObjectParam(params.values);
                 if (!values) {
                     throw new Error('需要 values：{字段: 新值}（对象或它的 JSON 字符串）');
                 }

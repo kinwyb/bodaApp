@@ -3,6 +3,7 @@ import {approvalForCommand, runCommandItem} from '@/components/commandItem';
 import {flattenCommands} from '@/components/commands/flatten';
 import type {UIColumn, UIGuide, UISnapshotData} from '@/pages/agent/protocol';
 import type {UIBridgeExecContext, UIBridgeHandler, UIBridgeHost} from '@/pages/agent/ui-bridge';
+import {toObjectParam} from '@/pages/agent/ui-bridge';
 import {toStringOrEmpty} from '@/utils';
 import {ND_LIST, STEP_GROUPS} from '../../constants';
 import type {SewProcessWorkFormApi, StepGroup, StepRow} from '../../types';
@@ -86,19 +87,6 @@ const STEP_WRITABLE_FIELDS = [
 ] as const;
 
 const READONLY_REASON = '详情当前只读：先执行 edit 进入编辑态，改完再执行 edit 保存';
-
-function parseValues(input: unknown): Record<string, unknown> | null {
-    let source = input;
-    if (typeof source === 'string') {
-        try {
-            source = JSON.parse(source) as unknown;
-        } catch {
-            return null;
-        }
-    }
-    if (!source || typeof source !== 'object' || Array.isArray(source)) return null;
-    return source as Record<string, unknown>;
-}
 
 function table<T extends object>(
     name: string,
@@ -318,7 +306,7 @@ export function createSewProcessWorkDetailBridge(
 
     handlers['form.setMany'] = (params) => {
         const form = requireEditing(read());
-        const values = parseValues(params.values);
+        const values = toObjectParam(params.values);
         if (!values) throw new Error('需要 values：{"SewProcessWorkName":"工艺名称"}');
         const unknown = Object.keys(values).filter((key) => key !== 'SewProcessWorkName');
         if (unknown.length > 0) {
@@ -337,7 +325,7 @@ export function createSewProcessWorkDetailBridge(
         const form = requireEditing(read());
         const rowId = toStringOrEmpty(params.rowId).trim();
         if (!rowId) throw new Error('需要 rowId：取 steps.rows[].__key');
-        const values = parseValues(params.values);
+        const values = toObjectParam(params.values);
         if (!values) throw new Error('需要 values：{字段: 新值}（对象或 JSON）');
         if (Object.keys(values).length === 0) throw new Error('values 是空的，没有要改的格子');
         const patch = pickStepPatch(values);

@@ -6,6 +6,7 @@ import type {NCMaterial, NCMaterialVFree} from '@/api/schemas/nc/NCMaterial';
 import {type CommandItem} from '@/components/CommandBar';
 import type {UIAction, UIColumn, UIGuide, UISnapshotData} from '@/pages/agent/protocol';
 import type {UIBridgeHandler, UIBridgeHost} from '@/pages/agent/ui-bridge';
+import {toObjectParam} from '@/pages/agent/ui-bridge';
 import {toStringOrEmpty} from '@/utils';
 import {flattenCommands, flattenCommandsHandler} from "@/components/commands/flatten.ts";
 import type {MaterialRow, SizeSpecRow} from '../../types';
@@ -175,19 +176,6 @@ const MATERIAL_VFREE_CLEAR: Partial<MaterialRow> = {
 const MATERIAL_NUMERIC_FIELDS = new Set(['Tension', 'ComponentVal']);
 
 const READONLY_REASON = '详情当前只读：先执行 edit 进入编辑态，改完再执行 edit 保存';
-
-function parseValues(input: unknown): Record<string, unknown> | null {
-    let source = input;
-    if (typeof source === 'string') {
-        try {
-            source = JSON.parse(source) as unknown;
-        } catch {
-            return null;
-        }
-    }
-    if (!source || typeof source !== 'object' || Array.isArray(source)) return null;
-    return source as Record<string, unknown>;
-}
 
 function describeOptions(names: string[]): string {
     if (names.length === 0) return '（当前没有候选）';
@@ -564,7 +552,7 @@ export function createKnitProcessDetailBridge(getContext: () => KnitProcessDetai
         const ctx = read();
         const table = requireSizeTable(ctx);
         const row = requireRow(table, params.rowId);
-        const values = parseValues(params.values);
+        const values = toObjectParam(params.values);
         if (!values) throw new Error('需要 values：{字段: 新值}（对象或 JSON 字符串）');
         const patch = pickSizePatch(values);
         if (Object.keys(patch).length === 0) throw new Error('values 是空的，没有要改的格子');
@@ -583,7 +571,7 @@ export function createKnitProcessDetailBridge(getContext: () => KnitProcessDetai
     handlers['sizeSpecs.add'] = async (params) => {
         const ctx = read();
         const table = requireSizeTable(ctx);
-        const values = parseValues(params.values) ?? {};
+        const values = toObjectParam(params.values) ?? {};
         if (Object.keys(values).length === 0) throw new Error('values 是空的：至少要给一个字段');
         const afterRowId = toStringOrEmpty(params.afterRowId).trim();
         if (afterRowId && !table.getRows().some((row) => row.__key === afterRowId)) {
@@ -611,7 +599,7 @@ export function createKnitProcessDetailBridge(getContext: () => KnitProcessDetai
         const ctx = read();
         const table = requireMaterialTable(ctx);
         const row = requireRow(table, params.rowId);
-        const values = parseValues(params.values);
+        const values = toObjectParam(params.values);
         if (!values) throw new Error('需要 values：{字段: 新值}（对象或 JSON 字符串）');
         if (Object.keys(values).length === 0) throw new Error('values 是空的，没有要改的格子');
         const {fields, notes} = await buildMaterialPatch(values, row);
@@ -627,7 +615,7 @@ export function createKnitProcessDetailBridge(getContext: () => KnitProcessDetai
     handlers['materials.add'] = async (params) => {
         const ctx = read();
         const table = requireMaterialTable(ctx);
-        const values = parseValues(params.values) ?? {};
+        const values = toObjectParam(params.values) ?? {};
         if (Object.keys(values).length === 0) throw new Error('values 是空的：至少要给一个字段');
         const afterRowId = toStringOrEmpty(params.afterRowId).trim();
         if (afterRowId && !table.getRows().some((row) => row.__key === afterRowId)) {

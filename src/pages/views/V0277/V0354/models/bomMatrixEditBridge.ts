@@ -46,6 +46,7 @@ import {
     type FieldOutcome,
     type FormFieldSpec,
     toAgentValue,
+    toObjectParam,
     type UIDialogHost,
 } from '@/pages/agent/ui-bridge';
 import {toDayjs, toNumberOrZero, toStringOrEmpty} from '@/utils';
@@ -943,19 +944,6 @@ function coerceItemValue(
 }
 
 /** 解析 `{字段: 新值}`：对象，或它的 JSON 字符串（模型常把结构化数据序列化后再传） */
-function parseValues(input: unknown): Record<string, unknown> | null {
-    let source = input;
-    if (typeof source === 'string') {
-        try {
-            source = JSON.parse(source) as unknown;
-        } catch {
-            return null;
-        }
-    }
-    if (!source || typeof source !== 'object' || Array.isArray(source)) return null;
-    return source as Record<string, unknown>;
-}
-
 /** 字典的可选值提示：列全了反而淹没重点，截断前 20 个 */
 function describeOptions(names: string[]): string {
     if (names.length === 0) return '（字典为空：产成品物料的辅助属性没维护，或还没按它取过）';
@@ -1368,7 +1356,7 @@ export function createBomMatrixEditBridge(read: () => BomMatrixEditBridgeContext
                 const section = resolveSection(ctx, params.section);
                 const grid = writableGrid(ctx, section);
                 const {rowKey, row} = requireRow(grid, params.rowId);
-                const values = parseValues(params.values);
+                const values = toObjectParam(params.values);
                 if (!values) {
                     throw new Error(
                         '需要 values：{字段: 新值}（对象或它的 JSON 字符串），字段见 matrix.get 返回的 fields',
@@ -1434,7 +1422,7 @@ export function createBomMatrixEditBridge(read: () => BomMatrixEditBridgeContext
                 }
 
                 const row = createItemRow(rowNo) as Record<string, unknown>;
-                const values = parseValues(params.values) ?? {};
+                const values = toObjectParam(params.values) ?? {};
                 // 先在临时行上算好（字段不认识 / 物料查不到会在这儿就抛，不会留下半行数据）
                 Object.assign(row, (await buildItemPatch(values, row)).fields);
                 grid.addRow(row, anchorKey || undefined);

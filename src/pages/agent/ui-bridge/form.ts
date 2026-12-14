@@ -124,24 +124,15 @@ export function resolveFieldEntries(
   input: unknown,
   fields: FormFieldSpec[],
 ): {entries: FieldEntry[]; unknownKeys: string[]} | null {
-  let source = input;
-  if (typeof source === 'string') {
-    try {
-      source = JSON.parse(source) as unknown;
-    } catch {
-      return null;
-    }
-  }
-  // 数组是明细行的形状（detail.set 那类），不是批量字段表 —— 按形状不对处理，别猜
-  if (!source || typeof source !== 'object' || Array.isArray(source)) {
-    return null;
-  }
+  // 数组是明细行的形状（detail.set 那类），不是批量字段表 —— toObjectParam 会按形状拒绝
+  const source = toObjectParam(input);
+  if (!source) return null;
 
   const byId = new Map(fields.map((field) => [field.id, field]));
   const byLabel = new Map(fields.map((field) => [field.label, field]));
   const merged = new Map<string, FieldEntry>();
   const unknownKeys: string[] = [];
-  Object.entries(source as Record<string, unknown>).forEach(([key, value]) => {
+  Object.entries(source).forEach(([key, value]) => {
     const field = byId.get(key) ?? byLabel.get(key);
     if (!field) {
       unknownKeys.push(key);
@@ -172,6 +163,29 @@ export function toArrayParam(input: unknown): unknown[] | null {
     try {
       const parsed: unknown = JSON.parse(input);
       return Array.isArray(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/**
+ * 对象类入参：对象，或对象的 JSON 字符串。
+ *
+ * 与 `toArrayParam` 配套：明细行 / 批量字段写在协议里是 `object`，
+ * 模型常把结构化数据序列化成字符串再传，两种都认。
+ */
+export function toObjectParam(input: unknown): Record<string, unknown> | null {
+  if (input && typeof input === 'object' && !Array.isArray(input)) {
+    return input as Record<string, unknown>;
+  }
+  if (typeof input === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(input);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? parsed as Record<string, unknown>
+        : null;
     } catch {
       return null;
     }
