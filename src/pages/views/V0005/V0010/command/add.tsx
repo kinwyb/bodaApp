@@ -1,7 +1,7 @@
 import {PlusOutlined} from '@ant-design/icons';
 import type {DepartmentCommandFactory} from './types';
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
 
 const t = createPageTranslator("V0005_V0010");
 
@@ -22,4 +22,5 @@ export const addCommand: DepartmentCommandFactory = ({canAdd, startAdd}) => ({
     permission: '新增',
     disabled: !canAdd,
     onClick: startAdd,
+    menuCode: 'AA8141B0-3D76-4ED3-8F4B-8C229D7012FF'
 });

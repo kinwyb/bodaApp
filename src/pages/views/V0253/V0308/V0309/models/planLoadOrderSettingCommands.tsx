@@ -1,18 +1,9 @@
-import {
-    CheckOutlined,
-    DeleteOutlined,
-    ExportOutlined,
-    ReloadOutlined,
-} from '@ant-design/icons';
+import {CheckOutlined, DeleteOutlined, ExportOutlined, ReloadOutlined,} from '@ant-design/icons';
 import type {CommandItem} from '@/components/CommandBar';
 import type {CommandContext} from '@/components/commands';
 import {ErrorMessage} from '@/api/request';
 import {toNumberOrZero} from '@/utils';
-import {
-    batchEndPlanLoad,
-    deletePlanLoadProject,
-    setPlanLoadProjectWW,
-} from '@/services/planLoad';
+import {batchEndPlanLoad, deletePlanLoadProject, setPlanLoadProjectWW,} from '@/services/planLoad';
 
 export type PlanLoadOrderSettingCommandDeps = {
     canEdit: boolean;
@@ -41,6 +32,7 @@ function projectCodeOf(record: Record<string, unknown> | undefined): string {
 }
 
 export function buildPlanLoadOrderSettingCommands(
+    settingType: 'knit' | 'sew',
     ctx: PlanLoadOrderSettingCommandContext,
 ): CommandItem[] {
     const complete = async (): Promise<string> => {
@@ -196,6 +188,7 @@ export function buildPlanLoadOrderSettingCommands(
             permission: '产量抵扣',
             disabled: !ctx.canEdit || !ctx.activeRow,
             dividerBefore: true,
+            menuCode: settingType === 'sew' ? 'C7A9F8EB-618C-4A2B-8D91-EEB1B0F16660' : '804E6DFC-4DC2-4D30-9C36-713035719F54',
             onClick: () => {
                 if (!ctx.canEdit) {
                     void ctx.message.warning('只有当前组织与查询组织一致时才允许修改');

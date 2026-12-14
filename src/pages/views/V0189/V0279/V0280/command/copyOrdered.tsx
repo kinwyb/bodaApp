@@ -5,7 +5,7 @@ import {emitActiveUIEvent, registerConfirmDialog} from '@/pages/agent/ui-bridge'
 import {yupaiService} from '@/services/yupai';
 import type {YupaiOrderCommandFactory} from './types';
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
 
 const t = createPageTranslator("V0189_V0279_V0280");
 
@@ -123,6 +123,7 @@ export const copyCommand: YupaiOrderCommandFactory = ({message, getSelectedRows,
     icon: <CopyOutlined/>,
     disabled: !hasSelection,
     dividerBefore: true,
+    menuCode: 'A1449617-681E-4D06-9F0F-BADC138B6BFE',
     onClick: () => {
         const targets = getSelectedRows();
         if (targets.length < 1) {

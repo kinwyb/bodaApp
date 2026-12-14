@@ -3,18 +3,18 @@ import {misProductionApi} from '@/api';
 import {ErrorMessage} from '@/api/request';
 import type {ProduceDataCommandFactory} from './types';
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
 
 const t = createPageTranslator("V0120_V0126");
 
 
 export const deleteProduceDataCommand: ProduceDataCommandFactory = ({
-    activeRow,
-    isVietnam,
-    clearDeletedRow,
-    message,
-    modal,
-}) => {
+                                                                        activeRow,
+                                                                        isVietnam,
+                                                                        clearDeletedRow,
+                                                                        message,
+                                                                        modal,
+                                                                    }) => {
     const targetOf = () => {
         const target = activeRow;
         if (!target || !target.Barcode || !target.ID) return null;
@@ -48,6 +48,7 @@ export const deleteProduceDataCommand: ProduceDataCommandFactory = ({
         danger: true,
         disabled: !isVietnam || !activeRow || activeRow.Flag !== 0 || !activeRow.Barcode,
         waitConfirm: true,
+        menuCode: 'A81DA853-FFA9-4FE7-B30F-8387E20C4F86',
         onClick: () => {
             const target = targetOf();
             if (!target) {

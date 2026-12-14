@@ -5,10 +5,7 @@ import {ErrorMessage} from '@/api/request';
 import {CommandBar, type CommandItem} from '@/components/CommandBar';
 import {FilterTable, type FilterTableApi} from '@/components/grid-table';
 import {useUIBridgeDialog} from '@/pages/agent/ui-bridge';
-import {
-    loadPlanLoadSewOrderSettingRows,
-    type PlanLoadOrderSettingRow,
-} from '@/services/planLoad';
+import {loadPlanLoadSewOrderSettingRows, type PlanLoadOrderSettingRow,} from '@/services/planLoad';
 import {usePermission} from '@/store/permission-context';
 import {useAuth} from '@/store/auth-context';
 import {PLAN_LOAD_ORDER_SETTING_COLUMNS} from '../columns';
@@ -33,12 +30,12 @@ type Props = {
 };
 
 export function PlanLoadSewOrderSettingModal({
-    open,
-    view,
-    planOrgId,
-    currentOrgId,
-    onClose,
-}: Props): React.ReactElement {
+                                                 open,
+                                                 view,
+                                                 planOrgId,
+                                                 currentOrgId,
+                                                 onClose,
+                                             }: Props): React.ReactElement {
     const {message, modal} = App.useApp();
     const {actions, hasButton} = usePermission();
     const {userInfo} = useAuth();
@@ -119,13 +116,14 @@ export function PlanLoadSewOrderSettingModal({
     }, [canOrderOut]);
 
     const commands = useMemo(() => {
-        const base = buildPlanLoadOrderSettingCommands(commandContext);
+        const base = buildPlanLoadOrderSettingCommands('sew', commandContext);
         const markFactory: CommandItem = {
             key: 'markFactory',
             label: '标记子厂',
             icon: <ApartmentOutlined/>,
             permission: '订单状态设置',
             disabled: !canOrderOut,
+            menuCode: 'A6E1D04B-C76F-4B98-8E7B-605066054AE6',
             onClick: () => {
                 try {
                     void openFactory();
@@ -212,7 +210,9 @@ export function PlanLoadSewOrderSettingModal({
                 view={view}
                 planOrderLoadIds={factoryIds}
                 currentOrgId={currentOrgId}
-                onSaved={() => { void reload(); }}
+                onSaved={() => {
+                    void reload();
+                }}
                 onClose={() => setFactoryOpen(false)}
             />
         </>

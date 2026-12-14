@@ -6,21 +6,13 @@ import {FilterTable, type FilterTableApi} from '@/components/grid-table';
 import {useUIBridgeDialog} from '@/pages/agent/ui-bridge';
 import {useAuth} from '@/store/auth-context';
 import {usePermission} from '@/store/permission-context';
-import {
-    loadPlanLoadOrderSettingRows,
-    type PlanLoadOrderSettingRow,
-} from '@/services/planLoad';
-import {
-    PLAN_LOAD_ORDER_SETTING_COLUMNS,
-} from '../columns';
+import {loadPlanLoadOrderSettingRows, type PlanLoadOrderSettingRow,} from '@/services/planLoad';
+import {PLAN_LOAD_ORDER_SETTING_COLUMNS,} from '../columns';
 import {
     buildPlanLoadOrderSettingCommands,
     type PlanLoadOrderSettingCommandContext,
 } from './planLoadOrderSettingCommands';
-import {
-    createPlanLoadOrderSettingBridge,
-    type PlanLoadOrderSettingBridgeContext,
-} from './planLoadOrderSettingBridge';
+import {createPlanLoadOrderSettingBridge, type PlanLoadOrderSettingBridgeContext,} from './planLoadOrderSettingBridge';
 import {PlanLoadExtraCompleteModal} from './PlanLoadExtraCompleteModal';
 import {PlanLoadOrderDetailModal} from './PlanLoadOrderDetailModal';
 
@@ -33,12 +25,12 @@ export type PlanLoadOrderSettingModalProps = {
 };
 
 export function PlanLoadOrderSettingModal({
-    open,
-    view,
-    planOrgId,
-    currentOrgId,
-    onClose,
-}: PlanLoadOrderSettingModalProps): React.ReactElement {
+                                              open,
+                                              view,
+                                              planOrgId,
+                                              currentOrgId,
+                                              onClose,
+                                          }: PlanLoadOrderSettingModalProps): React.ReactElement {
     const {message, modal} = App.useApp();
     const {userInfo} = useAuth();
     const {actions, hasButton} = usePermission();
@@ -106,7 +98,7 @@ export function PlanLoadOrderSettingModal({
             setExtraOpen(true);
         },
     }), [message, modal, canEdit, canExtraComplete, userInfo?.EmpID, activeRow, removeRows, reload]);
-    const commands = useMemo(() => buildPlanLoadOrderSettingCommands(commandContext), [commandContext]);
+    const commands = useMemo(() => buildPlanLoadOrderSettingCommands('knit', commandContext), [commandContext]);
 
     const bridgeContext = useMemo<PlanLoadOrderSettingBridgeContext>(() => ({
         title: '订单设置',

@@ -1,9 +1,11 @@
 import {FileAddOutlined} from '@ant-design/icons';
 import type {ProcessRouteMatrixCommandFactory} from './types';
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
 
 const t = createPageTranslator("V0277_V0367");
+
+export const V0367EditPowerID = '12F9D2BF-1282-458D-9191-2F7659F3CE4D'
 
 
 /**
@@ -16,5 +18,6 @@ export const addCommand: ProcessRouteMatrixCommandFactory = ({openForm}) => ({
     key: 'add',
     label: t("新增"),
     icon: <FileAddOutlined/>,
+    menuCode: V0367EditPowerID,
     onClick: () => openForm('add', null),
 });

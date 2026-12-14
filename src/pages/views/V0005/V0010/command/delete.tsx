@@ -6,7 +6,7 @@ import {emitActiveUIEvent} from '@/pages/agent/ui-bridge';
 import {toStringOrEmpty} from '@/utils';
 import type {DepartmentCommandFactory} from './types';
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
 
 const t = createPageTranslator("V0005_V0010");
 
@@ -75,6 +75,7 @@ export const deleteCommand: DepartmentCommandFactory = ({
         waitConfirm: true,
         disabled: !canDelete,
         dividerBefore: true,
+        menuCode: '81A5AF41-7BA5-45CB-937D-4A0C5549CD52',
         onClick: () => {
             const target = targetOf();
             if (!target) {
@@ -113,7 +114,8 @@ export const deleteCommand: DepartmentCommandFactory = ({
                 },
                 onOk: async () => {
                     // 真人路径保持原行为：失败关框，原因交给 message
-                    await execute().catch(() => {});
+                    await execute().catch(() => {
+                    });
                 },
             });
         },

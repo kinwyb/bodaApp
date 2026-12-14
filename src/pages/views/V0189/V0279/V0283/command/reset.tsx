@@ -4,19 +4,19 @@ import {ErrorMessage} from '@/api/request';
 import {emitActiveUIEvent} from '@/pages/agent/ui-bridge';
 import type {YupaiCancelledCommandFactory} from './types';
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
 
 const t = createPageTranslator("V0189_V0279_V0283");
 
 
 /** 恢复：可批量恢复选中的已取消预订单 */
 export const resetCommand: YupaiCancelledCommandFactory = ({
-    message,
-    modal,
-    getSelectedRows,
-    hasSelection,
-    reload,
-}) => {
+                                                               message,
+                                                               modal,
+                                                               getSelectedRows,
+                                                               hasSelection,
+                                                               reload,
+                                                           }) => {
     const targetOf = () => {
         const rows = getSelectedRows();
         if (rows.length === 0) return null;
@@ -61,6 +61,7 @@ export const resetCommand: YupaiCancelledCommandFactory = ({
         waitConfirm: true,
         disabled: !hasSelection,
         permission: '恢复',
+        menuCode: '7EAF9AA2-5C23-456E-84CB-9E0EE11F10E3',
         onClick: () => {
             const target = targetOf();
             if (!target) {
@@ -82,7 +83,8 @@ export const resetCommand: YupaiCancelledCommandFactory = ({
                     });
                 },
                 onOk: async () => {
-                    await execute().catch(() => {});
+                    await execute().catch(() => {
+                    });
                 },
             });
         },

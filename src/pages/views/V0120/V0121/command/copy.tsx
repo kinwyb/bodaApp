@@ -6,7 +6,7 @@ import {toStringOrEmpty} from '@/utils';
 import {copyOrderRow, rowIdFromRecord} from '../orderInfo';
 import type {OrderInfoCommandFactory} from './types';
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
 
 const t = createPageTranslator("V0120_V0121");
 
@@ -62,6 +62,7 @@ export const copyCommand: OrderInfoCommandFactory = ({activeRow, loading, saving
         permission: '复制',
         waitConfirm: true,
         dividerBefore: true,
+        menuCode: '044693BB-2276-4646-A165-45B1C4D64E71',
         disabled: !activeRow || loading || saving,
         onClick: () => {
             const target = targetOf();
@@ -82,7 +83,8 @@ export const copyCommand: OrderInfoCommandFactory = ({activeRow, loading, saving
                     });
                 },
                 onOk: async () => {
-                    await execute().catch(() => {});
+                    await execute().catch(() => {
+                    });
                 },
             });
         },

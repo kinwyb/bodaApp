@@ -7,7 +7,7 @@ import {ErrorMessage} from '@/api/request.ts';
 import {emitActiveUIEvent} from '@/pages/agent/ui-bridge';
 import type {ProcessRouteMatrixCommandFactory} from './types';
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
 
 const t = createPageTranslator("V0277_V0367");
 
@@ -92,6 +92,7 @@ export const deleteCommand: ProcessRouteMatrixCommandFactory = ({modal, message,
         danger: true,
         waitConfirm: true,
         disabled: !hasSelection,
+        menuCode: 'B03CAAD4-3A55-4F6D-BD1C-3CAEBD580291',
         onClick: () => {
             const row = activeRow;
             const target = targetOf();
@@ -131,7 +132,8 @@ export const deleteCommand: ProcessRouteMatrixCommandFactory = ({modal, message,
                     });
                 },
                 onOk: async () => {
-                    await execute().catch(() => {});
+                    await execute().catch(() => {
+                    });
                 },
             });
         },

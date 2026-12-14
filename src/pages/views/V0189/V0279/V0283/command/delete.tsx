@@ -5,18 +5,18 @@ import {emitActiveUIEvent} from '@/pages/agent/ui-bridge';
 import {toStringOrEmpty} from '@/utils';
 import type {YupaiCancelledCommandFactory} from './types';
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
 
 const t = createPageTranslator("V0189_V0279_V0283");
 
 
 /** 彻底删除：只处理当前激活行，删除后无法恢复 */
 export const deleteCommand: YupaiCancelledCommandFactory = ({
-    message,
-    modal,
-    activeRow,
-    reload,
-}) => {
+                                                                message,
+                                                                modal,
+                                                                activeRow,
+                                                                reload,
+                                                            }) => {
     const targetOf = () => {
         if (!activeRow?.ID) return null;
         return {
@@ -61,6 +61,7 @@ export const deleteCommand: YupaiCancelledCommandFactory = ({
         waitConfirm: true,
         disabled: !activeRow,
         permission: '删除',
+        menuCode: '11054E6E-799E-491E-8CBA-F73EE888402B',
         onClick: () => {
             const target = targetOf();
             if (!target) {
@@ -89,7 +90,8 @@ export const deleteCommand: YupaiCancelledCommandFactory = ({
                     });
                 },
                 onOk: async () => {
-                    await execute().catch(() => {});
+                    await execute().catch(() => {
+                    });
                 },
             });
         },

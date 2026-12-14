@@ -1,7 +1,8 @@
 import {CloudUploadOutlined} from '@ant-design/icons';
 import type {ProcessRouteMatrixCommandFactory} from './types';
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
+import {V0367EditPowerID} from "@/pages/views/V0277/V0367/command/add.tsx";
 
 const t = createPageTranslator("V0277_V0367");
 
@@ -18,6 +19,7 @@ export const publishCommand: ProcessRouteMatrixCommandFactory = ({activeRow, has
     icon: <CloudUploadOutlined/>,
     dividerBefore: true,
     disabled: !hasSelection,
+    menuCode: V0367EditPowerID,
     onClick: () => {
         if (!activeRow) return;
         openPush(activeRow);

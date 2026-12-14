@@ -1,7 +1,7 @@
 import {SaveOutlined} from '@ant-design/icons';
 import type {DepartmentCommandFactory} from './types';
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
 
 const t = createPageTranslator("V0005_V0010");
 
@@ -18,5 +18,6 @@ export const saveCommand: DepartmentCommandFactory = ({canSave, save}) => ({
     icon: <SaveOutlined/>,
     permission: '保存',
     disabled: !canSave,
+    menuCode: '58D16CBB-DB04-437F-82E8-DA706C0B0CB4',
     onClick: () => void save(),
 });

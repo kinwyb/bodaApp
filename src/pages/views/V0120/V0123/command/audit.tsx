@@ -14,6 +14,7 @@ export const auditCommand: ProductionMonitorCommandFactory = (context) => ({
     permission: '审核',
     disabled: context.selectionCount === 0,
     dividerBefore: true,
+    menuCode: 'D8698154-8046-49EA-9EE5-0DA09BC62355',
     onClick: () => {
         void runProductionMonitorAudit(context).catch(() => undefined);
     },

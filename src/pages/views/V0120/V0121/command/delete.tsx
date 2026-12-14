@@ -6,7 +6,7 @@ import {toStringOrEmpty} from '@/utils';
 import {rowIdFromRecord} from '../orderInfo';
 import type {OrderInfoCommandFactory} from './types';
 
-import { createPageTranslator } from '@/i18n';
+import {createPageTranslator} from '@/i18n';
 
 const t = createPageTranslator("V0120_V0121");
 
@@ -58,6 +58,7 @@ export const deleteCommand: OrderInfoCommandFactory = ({activeRow, loading, savi
         danger: true,
         waitConfirm: true,
         dividerBefore: true,
+        menuCode: '3318F664-69B3-4286-B3C3-477F282E78F8',
         disabled: !activeRow || activeRow.Flag !== 0 || activeRow.Reason !== 999 || loading || saving,
         onClick: () => {
             const target = targetOf();
@@ -79,7 +80,8 @@ export const deleteCommand: OrderInfoCommandFactory = ({activeRow, loading, savi
                     });
                 },
                 onOk: async () => {
-                    await execute().catch(() => {});
+                    await execute().catch(() => {
+                    });
                 },
             });
         },
