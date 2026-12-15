@@ -16,6 +16,8 @@ export interface ProcessRouteMatrixCommandDeps {
     activeRow: ProcessRouteMatrix | null;
     /** 是否有选中行，驱动按钮 disabled */
     hasSelection: boolean;
+    /** 当前选中矩阵的工序明细是否已经加载：没有明细时「审核」按钮不可用 */
+    hasAuditRows: boolean;
     /** 按当前条件重新加载列表 */
     reload: () => Promise<void>;
     /** 打开表单弹窗（mode 语义见 FormMode） */
@@ -27,6 +29,8 @@ export interface ProcessRouteMatrixCommandDeps {
      * 只是接口与版本列不同；所以这里只传矩阵本身，弹窗按主键自己取规则。
      */
     openPush: (matrix: ProcessRouteMatrix) => void;
+    /** 打开当前选中矩阵的工序明细审核弹窗 */
+    openAudit: () => void;
 }
 
 /** 本页命令的上下文类型 = 通用层的框架能力（message / modal / tableRef）+ 本页业务依赖 */

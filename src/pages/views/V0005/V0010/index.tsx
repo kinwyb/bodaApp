@@ -9,7 +9,7 @@ import {PageBreadcrumb} from '@/components/PageBreadcrumb';
 import {useUIBridgeHost} from '@/pages/agent/ui-bridge';
 import type {ViewPageProps} from '@/pages/types';
 import {usePermission} from '@/store/permission-context';
-import {toStringOrEmpty} from '@/utils';
+import {toFlag, toStringOrEmpty} from '@/utils';
 import {createDepartmentBridge, type DepartmentBridgeContext} from './bridged';
 import {useDepartmentCommands, type DepartmentCommandContext, type DepartmentSaveResult} from './command';
 import {DEPARTMENT_ATTRIBUTES} from './columns';
@@ -88,11 +88,6 @@ function valuesOf(node: Department): DepartmentFormValues {
         Code: toStringOrEmpty(node.Code),
         Visible: node.Visible !== false,
     };
-}
-
-/** 模型给的开关值可能是 "true" / 1 这类形态，写回 antd Switch 前先收成布尔 */
-function toFlag(value: unknown): boolean {
-    return value === true || value === 'true' || value === 1 || value === '1';
 }
 
 /** 按编码找回节点：新增部门的主键由后端生成，本地只有编码这一个稳定标识 */

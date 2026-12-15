@@ -28,8 +28,9 @@ export const PROCESS_ITEM_COLUMNS: AppColumnDef[] = [
     {field: 'MainProcess', title: '主工序', dataType: 'boolean', width: 80},
     {field: 'CraftNote', title: '操作要求', minWidth: 150},
     /*
-     * 审核三列只读：审核是后端流程，界面上给个入口让人勾一下、结果什么都不发生，
-     * 比只读更误导（同 PushView 里「是否发布」的处理）。
+     * 审核三列在明细 / 编辑表里只读；独立的「审核」弹窗会单独把 VDef5 放开，
+     * 勾选即调后端（见 V0367/models/processRouteMatrixAudit.tsx）。
+     * 不在本表直接放开，避免编辑工序时误改审核状态。
      */
     {
         field: 'VDef5',

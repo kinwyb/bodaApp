@@ -9,6 +9,7 @@
  * 用法：`import { toNumberOrZero, toDayjs } from '@/utils';`
  */
 export * from './blank';
+export * from './boolean';
 export * from './date';
 export * from './download';
 export * from './env';

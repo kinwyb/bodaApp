@@ -68,6 +68,19 @@ export const processRouteMatrixApi = {
         http.getSchema('/nc/processRouteMatrix', ProcessRouteMatrixSchema, {prMatrixID: processRouteMatrixID}),
 
     /**
+     * 工序明细审核 / 取消审核。
+     *
+     * POST /nc/processRouteMatrix/detail/audit?detailID=xxx&isAudit=1|0
+     *
+     * 与旧客户端一致：接口只返回成功与否，审核人 / 审核时间由页面在成功后
+     * 按当前登录人回填（`VDef6` / `VDef7`）。
+     */
+    detailAudit: (detailID: string, isAudit: boolean): Promise<ApiResponse<string>> =>
+        http.post<string>('/nc/processRouteMatrix/detail/audit', undefined, {
+            params: {detailID, isAudit: isAudit ? 1 : 0},
+        }),
+
+    /**
      * 工艺矩阵推送规则（发布情况）。
      *
      * 一行一条规则（`ProcessRouteMatrixRule`），主键 `ProcessRouteMatrixRuleID`：

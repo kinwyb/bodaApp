@@ -42,7 +42,7 @@ import {PROCESS_MATRIX_LIST_COLUMNS} from './columns';
  * 这里的重点有两处**界面约束**：主表与工序明细的从属关系、编辑弹窗打开后会换掉整个视野。
  */
 const PROCESS_ROUTE_GUIDE: UIGuide = {
-    summary: '工艺路线矩阵：上方是矩阵列表，选中一行后用下方「工序明细」看这个物料的工序路线，另有一页「发布情况」看推送状态',
+    summary: '工艺路线矩阵：上方是矩阵列表，选中一行后用下方「工序明细」看这个物料的工序路线；可逐行审核工序，另有一页「发布情况」看推送状态',
     steps: [
         '主表 list 是工艺路线矩阵列表：用 list.page 按显示行号取行（offset 0 = 屏幕第 1 行），' +
         '选中某一行用 list.select 传它的 rowId（就是 ProcessRouteMatrixID）',
@@ -56,6 +56,9 @@ const PROCESS_ROUTE_GUIDE: UIGuide = {
         '要改工艺路线用命令条上的「编辑」：**打开的是表单弹窗，它有自己的界面桥** —— ' +
         '弹窗一开，本页的动作与数据就让位（视野换成弹窗的字段与 items.get / update / add / remove），' +
         '在弹窗里改完用 form.submit 保存（真的入库），关掉弹窗才回到本页',
+        '要审核工序用命令条上的「审核」：打开审核弹窗后视野换成它自己的桥 —— ' +
+        'items.get 读工序与当前审核状态，items.audit 传 rowId 与 audit 逐行审核 / 取消审核；' +
+        '勾选即时入库，没有保存按钮',
     ],
     terms: {
         主表: 'list，工艺路线矩阵列表：一行一个物料的一份矩阵，选中哪一行决定下方明细看哪个矩阵',
@@ -63,6 +66,7 @@ const PROCESS_ROUTE_GUIDE: UIGuide = {
         行号: 'VRowNo，工序的排序键，按 10 / 20 / 30 递增，插行取中间值',
         转移方式: 'ProcessMoveType，1=不转移 2=自动转移 3=手动转移',
         发布情况: 'pushRules 页签，一行一条规则（特征码 + 工艺版本 + 是否发布）',
+        审核: 'VDef5，1=已审核 0=未审核；审核人与审核时间见 VDef6 / VDef7',
         矩阵: 'ProcessRouteMatrixID 指向的那份工艺路线矩阵（主表的一行 = 一份矩阵）',
     },
     cautions: [
@@ -72,6 +76,7 @@ const PROCESS_ROUTE_GUIDE: UIGuide = {
         '真正的发布 / 取消发布 / 更新要在弹窗里点，而且会推送到下游 NC —— 这一步要由用户在界面上确认，不要替用户做',
         '新增 / 编辑 / 复制打开的是表单弹窗，**保存走弹窗里的 form.submit（真的入库）**；' +
         '删除会弹确认框，那一下必须由用户在界面上点 —— 别把「点了删除」当成「已经删掉了」',
+        '审核弹窗里的勾选**立即生效、没有二次确认**；只读分身不能改',
         '选完主表行再取明细：详情是异步加载的，选中命令的回执会等它落地；如果回执说没等到，稍后用 items.page 再试一次',
         'readable 为 false 的表，total 是 0 但意思是「不知道」——别回答「这一页没有数据」',
         '「发布情况」不在桥里：别用 pushRules.page 去读，那个命令不存在',
@@ -346,7 +351,7 @@ export function createProcessRouteMatrixBridge(
     /** 动作表：命令条 + 主表 + 查询 + 翻页 + 切页签 + 工序明细 */
     const actions = (): UIAction[] => [
         /*
-         * 页面顶部那排按钮（新增 / 编辑 / 复制 / 发布 / 删除 / 刷新）。
+         * 页面顶部那排按钮（新增 / 编辑 / 复制 / 审核 / 发布 / 删除 / 刷新）。
          *
          * 直接由页面的 commands 生成，命令 ID 就是按钮 key —— 不在这里另写一份。
          * `disabled` 不进结构指纹（见 ui-bridge/handler.ts 的 structureKey），
@@ -359,7 +364,11 @@ export function createProcessRouteMatrixBridge(
             danger: item.danger,
             waitConfirm: item.waitConfirm,
             disabled: item.disabled,
-            disabledReason: item.disabled ? NEED_ROW_REASON : undefined,
+            disabledReason: item.disabled
+                ? item.key === 'audit'
+                    ? '需要先选中一行且它的工序明细已加载：用 list.select 选中后稍等详情加载'
+                    : NEED_ROW_REASON
+                : undefined,
         })),
         ...list.actions(),
         {

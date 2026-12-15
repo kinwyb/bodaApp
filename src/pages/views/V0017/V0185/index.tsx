@@ -9,7 +9,7 @@ import {useLocale} from '@/i18n/context';
 import {useUIBridgeHost} from '@/pages/agent/ui-bridge';
 import type {ViewPageProps} from '@/pages/types';
 import {usePermission} from '@/store/permission-context';
-import {toNumberOrZero, toStringOrEmpty} from '@/utils';
+import {toFlag, toNumberOrZero, toStringOrEmpty} from '@/utils';
 import {createMenuBridge, type MenuBridgeContext} from './bridged';
 import {useMenuCommands, type MenuActionResult, type MenuCommandContext} from './command';
 import {
@@ -68,11 +68,6 @@ const EMPTY_EDITOR: EditorState = {kind: 'none'};
 function editorKey(editor: EditorState): string | null {
     if (editor.kind === 'none') return null;
     return editor.kind === 'add' ? editor.parentKey : editor.key;
-}
-
-/** 模型给的开关值可能是 "true" / 1，写回 antd 控件前先收成布尔 */
-function toFlag(value: unknown): boolean {
-    return value === true || value === 'true' || value === 1 || value === '1';
 }
 
 function valuesOf(node: DesktopMenu): MenuFormValues {

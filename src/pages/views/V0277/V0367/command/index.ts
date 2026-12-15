@@ -2,6 +2,7 @@ import {useMemo} from 'react';
 import type {CommandItem} from '@/components/CommandBar';
 import {useCommandGroups} from '@/components/commands';
 import {addCommand} from './add';
+import {auditCommand} from './audit';
 import {copyCommand} from './copy';
 import {deleteCommand} from './delete';
 import {editCommand} from './edit';
@@ -29,6 +30,7 @@ const COMMAND_ORDER = [
     'add',
     'edit',
     'copy',
+    'audit',
     'publish',
     'delete',
     'refresh',
@@ -39,6 +41,7 @@ const processRouteMatrixCommandFactories: ProcessRouteMatrixCommandFactory[] = [
     addCommand,
     editCommand,
     copyCommand,
+    auditCommand,
     publishCommand,
     deleteCommand,
     refreshCommand,

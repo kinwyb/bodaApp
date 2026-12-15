@@ -16,6 +16,7 @@ import MatrixPushView from "@/components/nc/matrixPushView.tsx";
 import MatrixPushModal, {type MatrixPushApi} from "@/components/nc/matrixPushModal.tsx";
 import {useProcessRouteMatrixCommands, type FormMode, type ProcessRouteMatrixCommandContext} from "./command";
 import ProcessRouteMatrixEdit from "./models/processRouteMatrixEdit";
+import ProcessRouteMatrixAudit from "./models/processRouteMatrixAudit";
 import {PROCESS_MATRIX_LIST_COLUMNS} from "./columns";
 import {toStringOrEmpty} from "@/utils";
 import {ErrorMessage} from "@/api/request.ts";
@@ -73,6 +74,8 @@ const NCProcessRouteMatrixPage: React.FC<ViewPageProps> = ({view, trail, params}
     const matrixRef = useRef<ProcessRouteMatrix>({});
     /** 列表接口回来没有（成功失败都算）—— 桥的 `ready` 读它 */
     const [loaded, setLoaded] = useState<boolean>(false);
+    /** 矩阵详情请求是否在途：在途期间「审核」不可用，避免拿旧明细打开弹窗 */
+    const [detailLoading, setDetailLoading] = useState(false);
 
     /**
      * 当前标签页。**放在页面上而不是控件里**：界面桥必须如实回答「用户在看哪一张表」，
@@ -116,6 +119,38 @@ const NCProcessRouteMatrixPage: React.FC<ViewPageProps> = ({view, trail, params}
      */
     const currentMatrixIDRef = useRef<string>('');
     const loadingMatrixIDRef = useRef<string>('');
+    /**
+     * 详情请求序号：审核弹窗关闭后的强制刷新与随后切换行可能并发，
+     * 只允许最后一次请求回写 matrix / matrixRef，否则旧矩阵会把新选中行的详情盖掉。
+     */
+    const detailRequestSeqRef = useRef(0);
+
+    /**
+     * 拉一次矩阵详情并落 state。
+     *
+     * 只负责详情本身：发布情况是另一个接口、另一个失败口径，由 `loadMatrix` 单独处理。
+     * 审核弹窗关闭后也复用它刷新，不会顺带清空 / 重拉「发布情况」页签。
+     */
+    const fetchMatrixDetail = useCallback(async (matrixID: string): Promise<boolean> => {
+        const seq = ++detailRequestSeqRef.current;
+        setDetailLoading(true);
+        try {
+            const detail = await processRouteMatrixApi.detail(matrixID);
+            if (seq !== detailRequestSeqRef.current) return false;
+            currentMatrixIDRef.current = matrixID;
+            const next = detail.data ?? {};
+            // ref 与 state 一起写：桥的命令在 await 之后只能靠 ref 读最新值
+            matrixRef.current = next;
+            setMatrix(next);
+            return true;
+        } catch (err) {
+            if (seq !== detailRequestSeqRef.current) return false;
+            void message.error(ErrorMessage(err, '矩阵详情加载失败'));
+            return false;
+        } finally {
+            if (seq === detailRequestSeqRef.current) setDetailLoading(false);
+        }
+    }, [message]);
 
     const loadMatrix = useCallback(async (matrixID?: string) => {
         if (!matrixID || matrixID === currentMatrixIDRef.current || matrixID === loadingMatrixIDRef.current) {
@@ -124,20 +159,14 @@ const NCProcessRouteMatrixPage: React.FC<ViewPageProps> = ({view, trail, params}
         loadingMatrixIDRef.current = matrixID;
         // 先清空发布情况：那是上一份矩阵的发布会话，留在页签上就是串数据
         setPushData([]);
+        let loaded = false;
         try {
-            const detail = await processRouteMatrixApi.detail(matrixID);
-            currentMatrixIDRef.current = matrixID;
-            const next = detail.data ?? {};
-            // ref 与 state 一起写：桥的命令在 await 之后只能靠 ref 读最新值
-            matrixRef.current = next;
-            setMatrix(next);
-        } catch (err) {
-            void message.error(ErrorMessage(err, '矩阵详情加载失败'));
-            // 详情都没拿到，发布规则更没有意义，别再发一趟
-            return;
+            loaded = await fetchMatrixDetail(matrixID);
         } finally {
-            loadingMatrixIDRef.current = '';
+            if (loadingMatrixIDRef.current === matrixID) loadingMatrixIDRef.current = '';
         }
+        // 详情都没拿到，发布规则更没有意义，别再发一趟
+        if (!loaded) return;
         /*
          * 发布情况单独一趟、单独报错：它只是页签的附属数据，
          * 拿不到不该被扣成「矩阵详情加载失败」—— 那时详情其实已经成功了。
@@ -148,7 +177,18 @@ const NCProcessRouteMatrixPage: React.FC<ViewPageProps> = ({view, trail, params}
         } catch (err) {
             void message.error(ErrorMessage(err, '发布情况加载失败'));
         }
-    }, [message]);
+    }, [fetchMatrixDetail, message]);
+
+    /**
+     * 重新拉当前矩阵详情（审核弹窗关闭后刷新审核状态）。
+     *
+     * 只刷详情，不动「发布情况」页签：审核不改发布规则，没必要清空再重拉。
+     */
+    const reloadMatrixDetail = useCallback(async () => {
+        const matrixID = currentMatrixIDRef.current;
+        if (!matrixID) return;
+        await fetchMatrixDetail(matrixID);
+    }, [fetchMatrixDetail]);
 
     /**
      * 一次列表请求的等待者。
@@ -249,6 +289,25 @@ const NCProcessRouteMatrixPage: React.FC<ViewPageProps> = ({view, trail, params}
     const handleCloseForm = useCallback(() => setFormOpen(false), []);
 
     /**
+     * 表单保存后：列表与详情都要重拉。
+     *
+     * 只 `loadData()` 不够：同一份矩阵的详情会被 `loadMatrix` 的去重挡住，
+     * 随后点「审核」会拿到保存前的工序明细（新增行审不到、删除行还在列表里）。
+     */
+    const handleMatrixSaved = useCallback(() => {
+        /*
+         * 清掉详情去重键再刷新列表：让列表落地后对选中行的 `loadMatrix` 真正执行，
+         * 详情与「发布情况」会一起重取。直接在这里 fetch 详情会抢先把
+         * currentMatrixIDRef 写成新矩阵，导致随后的 loadMatrix 被去重挡掉。
+         */
+        currentMatrixIDRef.current = '';
+        loadingMatrixIDRef.current = '';
+        detailRequestSeqRef.current += 1;
+        setDetailLoading(false);
+        void loadData();
+    }, [loadData]);
+
+    /**
      * 发布弹窗（「工艺路线矩阵明细」）。
      *
      * `pushRecord` 是**打开那一刻**的那一行：弹窗按它的主键取规则，
@@ -263,6 +322,58 @@ const NCProcessRouteMatrixPage: React.FC<ViewPageProps> = ({view, trail, params}
     }, []);
 
     const handleClosePush = useCallback(() => setPushOpen(false), []);
+
+    /**
+     * 审核弹窗。
+     *
+     * 打开时把当前矩阵详情整份交给弹窗（旧客户端也是传 `subItems.ToList()`），
+     * 弹窗关掉后重新拉一次详情，让页面上的审核状态跟上。
+     */
+    const [auditOpen, setAuditOpen] = useState(false);
+    const [auditKey, setAuditKey] = useState(0);
+    const [auditRecord, setAuditRecord] = useState<ProcessRouteMatrix | null>(null);
+
+    const hasAuditRows = useMemo(() => {
+        if (detailLoading) return false;
+        const loadedID = toStringOrEmpty(matrix.ProcessRouteMatrixID).trim();
+        const selectedID = toStringOrEmpty(selectedMatrix?.ProcessRouteMatrixID).trim();
+        return Boolean(loadedID) && loadedID === selectedID && (matrix.Detail?.length ?? 0) > 0;
+    }, [detailLoading, matrix, selectedMatrix]);
+
+    const handleOpenAudit = useCallback(async () => {
+        const selectedID = toStringOrEmpty(selectedMatrix?.ProcessRouteMatrixID).trim();
+        if (!selectedID) {
+            void message.warning(t("矩阵详情还没加载完，请稍后再试"));
+            return;
+        }
+        /*
+         * 打开前强制拉一次详情：关闭审核弹窗 / 保存后的后台刷新可能还没落地，
+         * 直接拿 matrixRef 会看到审核前的行（已审的看起来没审、删掉的行还在）。
+         * 拉取失败就不开，宁可让用户重试，也不要拿旧明细去调审核接口。
+         */
+        const refreshed = await fetchMatrixDetail(selectedID);
+        if (!refreshed) {
+            void message.warning(t("矩阵详情刷新失败，请稍后再试"));
+            return;
+        }
+        const current = matrixRef.current;
+        if (toStringOrEmpty(current.ProcessRouteMatrixID).trim() !== selectedID) {
+            void message.warning(t("矩阵详情还没加载完，请稍后再试"));
+            return;
+        }
+        if ((current.Detail?.length ?? 0) === 0) {
+            void message.warning(t("当前矩阵还没有可审核的工序明细"));
+            return;
+        }
+        setAuditRecord(current);
+        setAuditKey((key) => key + 1);
+        setAuditOpen(true);
+    }, [fetchMatrixDetail, message, selectedMatrix]);
+
+    const handleCloseAudit = useCallback(() => {
+        setAuditOpen(false);
+        void reloadMatrixDetail();
+    }, [reloadMatrixDetail]);
 
     /**
      * 重拉「发布情况」页签（发布 / 取消发布 / 更新之后）。
@@ -296,10 +407,21 @@ const NCProcessRouteMatrixPage: React.FC<ViewPageProps> = ({view, trail, params}
         getSelectedRows: () => (selectedMatrix ? [selectedMatrix] : []),
         activeRow: selectedMatrix,
         hasSelection: !!selectedMatrix,
+        hasAuditRows,
         reload: loadData,
         openForm: handleOpenForm,
         openPush: handleOpenPush,
-    }), [message, modal, selectedMatrix, loadData, handleOpenForm, handleOpenPush]);
+        openAudit: handleOpenAudit,
+    }), [
+        message,
+        modal,
+        selectedMatrix,
+        hasAuditRows,
+        loadData,
+        handleOpenForm,
+        handleOpenPush,
+        handleOpenAudit,
+    ]);
 
     /**
      * 命令条（装配在 ./command/index.ts）。
@@ -491,10 +613,18 @@ const NCProcessRouteMatrixPage: React.FC<ViewPageProps> = ({view, trail, params}
                              // 发布状态变了：页签要跟着刷新，否则关掉弹窗还是发布前那份
                              onChanged={() => void reloadPushRules()}
                              onClose={handleClosePush}/>
+            {/* 工序明细审核：与旧客户端 PRAuditForm 对应，勾选审核列即时生效 */}
+            <ProcessRouteMatrixAudit
+                key={auditKey}
+                open={auditOpen}
+                view={view}
+                matrixID={toStringOrEmpty(auditRecord?.ProcessRouteMatrixID)}
+                items={auditRecord?.Detail ?? []}
+                onClose={handleCloseAudit}/>
             {/* 新增 / 编辑 / 复制的表单弹窗（保存 / 发布都在它自己的工具栏里） */}
             <ProcessRouteMatrixEdit key={formKey} open={formOpen} view={view} mode={formMode} record={formRecord}
-                                    // 保存成功后刷新主表：不刷的话新存的这份关掉弹窗也看不见
-                                    onSaved={() => void loadData()}
+                                    // 保存成功后刷新主表与详情：只刷列表会留下保存前的工序明细
+                                    onSaved={handleMatrixSaved}
                                     onClose={handleCloseForm}/>
         </div>
     );
