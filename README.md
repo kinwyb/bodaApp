@@ -25,7 +25,7 @@
 ```bash
 npm install
 
-npm run dev        # 前端开发服务（http://localhost:5173）
+npm run dev        # 前端开发服务（0.0.0.0:5173，本机与控制台打印的局域网 IP 均可访问）
 npm run build      # tsc -b && vite build
 npm run lint       # oxlint
 
@@ -46,6 +46,7 @@ npm run gen:api    # 从后端 schema 生成 src/api/schemas
 
 | 变量                   | 默认                    | 说明                                                    |
 |------------------------|-------------------------|---------------------------------------------------------|
+| `VITE_DEV_HOST`        | `0.0.0.0`               | 开发 / 预览服务监听地址；只允许本机访问时设 `127.0.0.1` |
 | `VITE_API_BASE_URL`    | `/v1/boda`              | 业务接口前缀，与 Vite 代理保持一致                      |
 | `VITE_API_TARGET`      | `http://localhost:8080` | 开发代理目标，`/v1/boda` 转发到这里                     |
 | `VITE_USE_MOCK`        | `true`（仅 dev）        | 设为 `false` 才走后端；正式构建恒为真实接口             |

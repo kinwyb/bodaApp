@@ -84,6 +84,12 @@ export default defineConfig(({ mode }) => {
    */
   const fileViewerTarget = env.VITE_FILE_VIEWER_TARGET || 'http://127.0.0.1:8090'
 
+  /*
+   * dev / preview 监听地址。默认 0.0.0.0：局域网里的其它设备（手机、另一台电脑）
+   * 可以用 http://<本机IP>:5173 直接访问；只在本机验证时设 VITE_DEV_HOST=127.0.0.1。
+   */
+  const devHost = env.VITE_DEV_HOST || '0.0.0.0'
+
   return {
     plugins: [react(), menuDescriptionsPlugin()],
     resolve: {
@@ -101,6 +107,9 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: {
+      host: devHost,
+      // Vite 默认只放行 localhost 与 IP；用机器名 / 自定义域名访问时会被拦成 Blocked request
+      allowedHosts: true,
       proxy: {
         // 当 VITE_USE_MOCK=false 时，将 /v1/boda 请求代理到后端服务。
         // 代理前缀要与 VITE_API_BASE_URL 保持一致（后端接口统一带 /v1/boda 前缀）。
@@ -130,6 +139,10 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
         },
       },
+    },
+    preview: {
+      host: devHost,
+      allowedHosts: true,
     },
     build: {
       /*
