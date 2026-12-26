@@ -50,6 +50,7 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const {openView} = useTabs();
     const [form] = Form.useForm<SearchValues>();
     const tableRef = useRef<FilterTableApi | null>(null);
+    const loadedAtRef = useRef<number | undefined>(undefined);
 
     const [rows, setRows] = useState<DyOrderList[]>([]);
     const [loading, setLoading] = useState(false);
@@ -91,6 +92,8 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
             // 列表接口一次返回全量、不分页，按日期区间查询
             const result = await dyOrderApi.list(nextQuery);
             setRows(result.data ?? []);
+            // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
             tableRef.current?.clearSelection();
             activeRowRef.current = null;
             setActiveRow(null);
@@ -302,6 +305,7 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
             openDetail,
             waitSelected: waitForActiveRow,
             applyQuery,
+            loadedAt: () => loadedAtRef.current,
         }),
         [
             view, query, commands, activeRow, columns,

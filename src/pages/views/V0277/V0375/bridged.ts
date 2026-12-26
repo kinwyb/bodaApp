@@ -76,6 +76,8 @@ export type ProcessPackBomBridgeContext = {
     query: ProcessPackListReq;
     /** 按新款号重新查库，等请求落地再把结果交出来 */
     reloadList: (query: ProcessPackListReq) => Promise<PackListResult>;
+    /** 工艺包列表的加载时刻（ms）；列表数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
     /** 工艺包表实例 */
     readPacksTable: () => GridTableApi | null;
     /** 物料表实例 */
@@ -219,6 +221,11 @@ export function createProcessPackBomBridge(read: () => ProcessPackBomBridgeConte
         keyFields: PACKS_KEY_FIELDS,
         columnHints: PACKS_COLUMN_HINTS,
         waitSelected: (rowId) => waitForMaterials(read, rowId),
+        readLoadedAt: () => read().loadedAt(),
+        refresh: async () => {
+            const result = await read().reloadList(read().query);
+            if (!result.ok) throw new Error('重新查询工艺包列表失败');
+        },
     });
 
     const materials = createTableBridge({

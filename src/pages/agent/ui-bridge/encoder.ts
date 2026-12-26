@@ -14,7 +14,7 @@
  * action ID 前缀（list.page / items.page）已经区分了表，hint 只需说明参数用途。
  *
  * 零丢失字段：active 行数据、sorts、activeRowIndex、selection、filters、
- * readable/visible、grouped、summaryRow、rows/window、query、form、options。
+ * readable/visible、stale（st- / st+ / stR=）、grouped、summaryRow、rows/window、query、form、options。
  *
  * 格式规范见 `docs/skills/ui-operation/SKILL.md`（agent 侧就是照它读的）；
  * 字段口径以 `../protocol/ui.ts` 为准 —— 两边都要改：这里加标记、那边补说明，
@@ -336,6 +336,8 @@ function encTableFull(table: UIDataSummary): string[] {
   if (table.readable === false) flags.push('rd-');
   if (table.readableReason) flags.push(`rdR=${pipeVal(table.readableReason)}`);
   if (table.visible === false) flags.push('vis-');
+  if (table.stale) flags.push('st-');
+  if (table.staleReason) flags.push(`stR=${pipeVal(table.staleReason)}`);
   if (table.activeRowIndex != null) flags.push(`arIdx=${table.activeRowIndex}`);
   if (table.summaryRow != null) flags.push(`sumR=${table.summaryRow}`);
 
@@ -366,6 +368,13 @@ function encTablePatch(table: UITablePatch): string[] {
   if (table.readable === false) flags.push('rd-');
   if (table.readableReason) flags.push(`rdR=${pipeVal(table.readableReason)}`);
   if (table.visible === false) flags.push('vis-');
+  /*
+   * 补丁里 stale 是「当前值」：`st-` 过期、`st+` 恢复新鲜（靠缺省表达不了「恢复了」）。
+   * `stR=` 空串表示过期但此刻没有阻塞原因（上一次给的原因作废）。
+   */
+  if (table.stale === true) flags.push('st-');
+  if (table.stale === false) flags.push('st+');
+  if (table.staleReason !== undefined) flags.push(`stR=${pipeVal(table.staleReason)}`);
   if (table.activeRowIndex != null) flags.push(`arIdx=${table.activeRowIndex}`);
   if (table.summaryRow != null) flags.push(`sumR=${table.summaryRow}`);
 
@@ -405,7 +414,7 @@ function encFormPatch(form: UIFormPatch): string[] {
  * 编码完整快照为紧凑文本（ui-snap-c 格式）。
  *
  * 零丢失：navigation、active 行数据、sorts、activeRowIndex、selection、filters、
- * readable/visible、grouped、summaryRow、rows/window、query、form、options 全部编码。
+ * readable/visible、stale、grouped、summaryRow、rows/window、query、form、options 全部编码。
  *
  * @returns 行式文本字符串，约比原始 JSON 小 40%
  */

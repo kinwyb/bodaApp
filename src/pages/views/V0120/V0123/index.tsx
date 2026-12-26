@@ -59,6 +59,7 @@ const ProductionMonitorPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const editingRef = useRef(false);
     const loadSeqRef = useRef(0);
     const pendingQueryRef = useRef<(() => void) | null>(null);
+    const loadedAtRef = useRef<number | undefined>(undefined);
     const [rows, setRows] = useState<ProductionMonitorRow[]>([]);
     const [query, setQuery] = useState<ProductionMonitorQueryState | null>(null);
     const [loading, setLoading] = useState(false);
@@ -95,6 +96,8 @@ const ProductionMonitorPage: React.FC<ViewPageProps> = ({view, trail}) => {
             // 连续提交会并发刷新；只让最后一次请求回填，避免旧结果覆盖新数据
             if (seq !== loadSeqRef.current) return;
             setRows((result.data ?? []).map(toRow));
+            // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
             setActiveRow(null);
             setSelectionCount(0);
         } catch (error) {
@@ -223,6 +226,7 @@ const ProductionMonitorPage: React.FC<ViewPageProps> = ({view, trail}) => {
         changePieces,
         openChangeLog,
         readTable: () => tableRef.current,
+        loadedAt: () => loadedAtRef.current,
     }), [view, query, commands, editing, activeRow, selectionCount, applyQuery, auditSelected, toggleEditing, changePieces, openChangeLog]);
     const bridge = useMemo(() => createProductionMonitorBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);

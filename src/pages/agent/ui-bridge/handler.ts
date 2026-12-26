@@ -549,12 +549,19 @@ function toTablePatch(table: UIDataSummary): UITablePatch {
      */
     readable: table.readable !== false,
     visible: table.visible !== false,
+    stale: table.stale === true,
     filters: table.filters ?? [],
     selection: table.selection ?? { count: 0, activeRowId: null, rowIds: [] },
   };
   if (patch.readable === false && table.readableReason) {
     patch.readableReason = table.readableReason;
   }
+  /*
+   * 过期但没给原因也要给空串：这样「编辑中」这类原因消失（但仍过期）时
+   * 能发出一条 `stR=`（空），否则模型会一直记着上一次的原因。
+   * 恢复新鲜由 `st+` 表示，那时不再带 staleReason。
+   */
+  if (patch.stale) patch.staleReason = table.staleReason ?? '';
   if (table.summaryRow !== undefined) patch.summaryRow = table.summaryRow;
   /*
    * 激活行只给「行号」：主键在 `selection.activeRowId` 里，
@@ -805,7 +812,7 @@ async function runAction(
   }
   // agent 自己触发的界面变化不能反过来再唤醒 agent；确认框后续的用户终态不受这里影响。
   const value = await withUIEventSuppression(() =>
-    run(payload.params ?? {}, { approved, mode }),
+    run(payload.params ?? {}, { approved, mode, view }),
   );
   if (action.waitConfirm && !approved) {
     rememberWaitConfirm(view, action.id, requestId, waitConfirmAutoFollow(view, action.id));

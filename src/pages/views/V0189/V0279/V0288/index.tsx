@@ -50,6 +50,7 @@ const YupaiCompletedPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
     /** `query.set` 等这次查询真正落地再回执 */
     const requestIDRef = useRef(0);
     const pendingLoadRef = useRef<{id: number; resolve: (ok: boolean) => void} | null>(null);
+    const loadedAtRef = useRef<number | undefined>(undefined);
 
     const currentYear = now().year();
     const [defaultRange] = useState<[Dayjs, Dayjs]>(() => [
@@ -78,11 +79,14 @@ const YupaiCompletedPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
         setLoading(true);
         let ok = true;
         try {
-            setOrders(await yupaiService.completeList({
+            const rows = await yupaiService.completeList({
                 StartDate: query.startDate,
                 EndDate: query.endDate,
                 DateType: query.dateType,
-            }));
+            });
+            setOrders(rows);
+            // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
         } catch (error) {
             ok = false;
             void message.error(ErrorMessage(error, '数据加载失败'));
@@ -131,6 +135,7 @@ const YupaiCompletedPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
         query,
         applyQuery,
         readTable,
+        loadedAt: () => loadedAtRef.current,
     }), [applyQuery, query, readTable, view]);
     const bridge = useMemo(() => createYupaiCompletedBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);

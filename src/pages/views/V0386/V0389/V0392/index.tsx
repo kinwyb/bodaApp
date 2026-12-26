@@ -66,6 +66,7 @@ const SewProcessWorkListPage: React.FC<ViewPageProps> = ({view, trail}) => {
     /** 选行事件里要拿最新行数据（提交上一行的改动） */
     const rowsRef = useRef<SewProcessWork[]>([]);
     rowsRef.current = rows;
+    const loadedAtRef = useRef<number | undefined>(undefined);
 
     const columns = useMemo(() => buildSewProcessWorkColumns(), []);
 
@@ -82,6 +83,8 @@ const SewProcessWorkListPage: React.FC<ViewPageProps> = ({view, trail}) => {
             const res = await sewProcessApi.workPage(currentQuery, {page: currentPage, pageSize: currentPageSize});
             setRows(res.data);
             setTotal(res.page.total);
+            // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
             tableRef.current?.clearSelection();
             activeRowRef.current = null;
             setActiveRow(null);
@@ -358,6 +361,7 @@ const SewProcessWorkListPage: React.FC<ViewPageProps> = ({view, trail}) => {
             openDetail,
             waitSelected,
             setInlineValues,
+            loadedAt: () => loadedAtRef.current,
         }),
         [
             view,

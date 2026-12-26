@@ -93,6 +93,10 @@ export type MonthSummaryBridgeContext = {
     applyChartScope: (scope: ChartScope) => void;
     readMonthTable: () => FilterTableApi | null;
     readDepartmentTable: () => FilterTableApi | null;
+    /** 重新取数（重放当前年份条件；改图表维度不查库） */
+    reload: () => Promise<void>;
+    /** 月汇总数据的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 /** 年份入参收敛：只认 `YYYY` 与 `YYYY-MM-DD`，统一补成年初（与页面 `toYearArgument` 同义） */
@@ -163,6 +167,8 @@ export function createMonthSummaryBridge(read: () => MonthSummaryBridgeContext):
             SxYPQty: '山西 预排数',
             SxXDQty: '山西 下单数',
         },
+        readLoadedAt: () => read().loadedAt(),
+        refresh: () => read().reload(),
     });
 
     const departmentBridge = createTableBridge({
@@ -174,6 +180,8 @@ export function createMonthSummaryBridge(read: () => MonthSummaryBridgeContext):
         columnHints: {
             Department: '部门名称；同一月份会出现多行（每部门一行）',
         },
+        readLoadedAt: () => read().loadedAt(),
+        refresh: () => read().reload(),
     });
 
     const snapshot = (): UISnapshotData => {

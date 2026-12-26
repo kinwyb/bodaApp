@@ -25,6 +25,8 @@ export type PartBridgeContext = {
     readTable: () => FilterTableApi | null;
     /** 改查询条件并等这次请求落地（落地才回执，否则回执里的行数还是旧值） */
     applyQuery: (next: PartQuery) => Promise<void>;
+    /** 部位档案列表的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 const GUIDE: UIGuide = {
@@ -66,6 +68,8 @@ export function createPartBridge(getContext: () => PartBridgeContext): UIBridgeH
             Code: '部位编码（主键）',
             Name: '部位名称',
         },
+        readLoadedAt: () => read().loadedAt(),
+        refresh: () => read().applyQuery(read().query),
     });
 
     const queryFields = (): UIField[] => [

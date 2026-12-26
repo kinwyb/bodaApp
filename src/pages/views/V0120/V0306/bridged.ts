@@ -21,6 +21,8 @@ export type OutStoreBridgeContext = {
     selected: MisProductOutStoreBill | null;
     readBillTable: () => FilterTableApi | null;
     readDetailTable: () => FilterTableApi | null;
+    /** 出库单数据的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 const GUIDE: UIGuide = {
@@ -47,6 +49,8 @@ export function createOutStoreBridge(read: () => OutStoreBridgeContext): UIBridg
         rowKey: 'BillID',
         readTable: () => read().readBillTable(),
         keyFields: ['BillCode', 'BillDate', 'CreateUser', 'CreateTime'],
+        readLoadedAt: () => read().loadedAt(),
+        refresh: () => read().applyQuery(read().query),
     });
     const detailsBridge = createTableBridge({
         name: 'details',
@@ -54,6 +58,8 @@ export function createOutStoreBridge(read: () => OutStoreBridgeContext): UIBridg
         rowKey: 'QRCode',
         readTable: () => read().readDetailTable(),
         keyFields: ['OrderCode', 'ProductCode', 'ProductName', 'Color', 'Size', 'DispatchNo', 'DataShiftStart', 'MachCode', 'Qty'],
+        readLoadedAt: () => read().loadedAt(),
+        refresh: () => read().applyQuery(read().query),
     });
     const handlers: Record<string, UIBridgeHandler> = {
         ...billsBridge.handlers,

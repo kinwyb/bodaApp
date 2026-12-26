@@ -77,6 +77,7 @@ const OrderInfoPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const pendingReselectRef = useRef<string | null>(null);
     const querySeqRef = useRef(0);
     const queryAbortRef = useRef<AbortController | null>(null);
+    const loadedAtRef = useRef<number | undefined>(undefined);
 
     const commitRows = useCallback((next: OrderInfoRow[]) => {
         rowsRef.current = next;
@@ -151,6 +152,8 @@ const OrderInfoPage: React.FC<ViewPageProps> = ({view, trail}) => {
             const next = (result.data ?? []).map(withFlagString);
             tableRef.current?.getTable()?.cancelEditCell();
             commitRows(next);
+            // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
             dirtyIdsRef.current.clear();
             setDirtyCount(0);
             updateEditing(false);
@@ -368,6 +371,7 @@ const OrderInfoPage: React.FC<ViewPageProps> = ({view, trail}) => {
         resolveMo: editors.resolveMo,
         isShiftReady: editors.isShiftReady,
         shiftOptions: editors.shiftOptions,
+        loadedAt: () => loadedAtRef.current,
     }), [
         activeRow,
         applyInlinePatch,

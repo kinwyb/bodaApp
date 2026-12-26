@@ -50,6 +50,7 @@ export function EfficiencyReportPage({
         [],
     );
     const pendingQueryRef = useRef<(() => void) | null>(null);
+    const loadedAtRef = useRef<number | undefined>(undefined);
 
     const settleQuery = useCallback(() => {
         const settle = pendingQueryRef.current;
@@ -69,6 +70,8 @@ export function EfficiencyReportPage({
             });
             setColumns(dataTable.columns);
             setRecords(dataTable.datas);
+            // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
         } catch (error) {
             void message.error(ErrorMessage(error, '查询失败'));
         } finally {
@@ -99,6 +102,7 @@ export function EfficiencyReportPage({
         columns,
         applyQuery,
         readTable: () => tableRef.current,
+        loadedAt: () => loadedAtRef.current,
     }), [view, title, query, columns, applyQuery]);
     const bridge = useMemo(() => createBridge(() => bridgeContext), [bridgeContext, createBridge]);
     useUIBridgeHost(view, bridge);

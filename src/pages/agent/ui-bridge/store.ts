@@ -17,6 +17,7 @@
 import type { UIEventDefinition, UIBridgeHost, UIDialogHost, UIWorkbenchHost } from './types';
 import type { UIEventNotice, UISnapshotPatch } from '../protocol';
 import { isDebugEnv } from '@/utils';
+import { clearRefreshRuntimes } from './freshness';
 
 /** 锚点：结构指纹（决定 full / patch）、变化段指纹（决定 patch / result）、以及上次那份全量投影（做逐条 diff） */
 export type SnapshotAnchor = {
@@ -137,6 +138,7 @@ export function registerPageHost(view: string, getter: () => UIBridgeHost | null
       clearActionApprovals(view);
       // 页面卸载时一起清掉确认框/表单弹窗宿主，避免下次挂载被旧宿主挡住
       clearDialogHost(view);
+      clearRefreshRuntimes(view);
     }
   };
 }

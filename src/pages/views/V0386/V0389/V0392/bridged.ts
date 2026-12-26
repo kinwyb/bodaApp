@@ -20,6 +20,8 @@ export type SewProcessWorkBridgeContext = {
     openDetail: (row: SewProcessWork, copy?: boolean) => void;
     waitSelected: (rowId: string) => Promise<boolean>;
     setInlineValues: (rowId: string, values: Partial<SewProcessWork>) => void;
+    /** 缝制工序列表的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 const GUIDE: UIGuide = {
@@ -124,6 +126,10 @@ export function createSewProcessWorkBridge(
             TotalGj: '工价，数字',
             SewProcessWorkID: '缝制工序主键；data.page 的 rowId 就是它',
         },
+        readLoadedAt: () => read().loadedAt(),
+        refresh: () => read().applyQuery(read().query),
+        refreshBlockedReason: () =>
+            read().editRowID ? '正在编辑单元格，先提交或取消再刷新' : null,
     });
 
     const setQuery: UIBridgeHandler = async (params) => {

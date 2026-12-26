@@ -16,6 +16,8 @@ export type BonusBridgeContext = {
     applyQuery: (next: BonusQuery) => Promise<void>;
     readSummaryTable: () => FilterTableApi | null;
     readDetailTable: () => FilterTableApi | null;
+    /** 奖金数据的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 function currentQuery(query: BonusQuery): UIField[] {
@@ -32,6 +34,8 @@ export function createBonusBridge(
         rowKey: '_rowKey',
         readTable: () => read().readSummaryTable(),
         keyFields: ['Month', 'EmployeeNo', 'Employee', 'Bonus'],
+        readLoadedAt: () => read().loadedAt(),
+        refresh: () => read().applyQuery(read().query),
     });
     const detailBridge = createTableBridge({
         name: 'detail',
@@ -39,6 +43,8 @@ export function createBonusBridge(
         rowKey: '_rowKey',
         readTable: () => read().readDetailTable(),
         keyFields: ['WorkDate', 'EmployeeNo', 'Employee', 'Qty', 'Bonus'],
+        readLoadedAt: () => read().loadedAt(),
+        refresh: () => read().applyQuery(read().query),
     });
     const query = () => currentQuery(read().query);
     const handlers: Record<string, UIBridgeHandler> = {

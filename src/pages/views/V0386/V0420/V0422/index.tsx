@@ -60,6 +60,7 @@ const PartArchivePage: React.FC<ViewPageProps> = ({view, trail}) => {
     const seqRef = useRef(0);
     /** 桥的 query.set 等这次请求落地再回执 */
     const pendingQueryRef = useRef<(() => void) | null>(null);
+    const loadedAtRef = useRef<number | undefined>(undefined);
 
     const columns = useMemo(() => buildPartColumns(), []);
 
@@ -86,6 +87,8 @@ const PartArchivePage: React.FC<ViewPageProps> = ({view, trail}) => {
             );
             if (seq !== seqRef.current) return;
             setRows(res.data ?? []);
+            // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
             // 后端返回 page.total 时用它；个别部署没带分页信息时按本页行数兜底
             setTotal(res.page?.total ?? res.data?.length ?? 0);
             setActiveRow(null);
@@ -187,6 +190,7 @@ const PartArchivePage: React.FC<ViewPageProps> = ({view, trail}) => {
             columns,
             readTable: () => tableRef.current,
             applyQuery,
+            loadedAt: () => loadedAtRef.current,
         }),
         [view, query, visibleCommands, activeRow, columns, applyQuery],
     );

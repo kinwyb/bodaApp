@@ -112,6 +112,7 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
 
     const pendingLoadRef = useRef<(() => void) | null>(null);
     const resourceListenerRef = useRef<{ gantt: Gantt; id: number } | null>(null);
+    const loadedAtRef = useRef<number | undefined>(undefined);
 
     const settleLoad = useCallback(() => {
         const settle = pendingLoadRef.current;
@@ -168,6 +169,8 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
             setRows([]);
             setActive(null);
         }
+        // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+        loadedAtRef.current = Date.now();
     }, [setActive]);
 
     const loadData = useCallback(async () => {
@@ -507,6 +510,8 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
         toggleCalculation,
         deletePlan,
         deletePlanDirect,
+        reload,
+        loadedAt: () => loadedAtRef.current,
     }), [
         view,
         query,
@@ -526,6 +531,7 @@ const V0337Page: React.FC<ViewPageProps> = ({view, trail}) => {
         toggleCalculation,
         deletePlan,
         deletePlanDirect,
+        reload,
     ]);
     const bridge = useMemo(() => createAutoPlanBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);

@@ -389,10 +389,14 @@ useUIBridgeDialog(view, dialogBridge, open);   // open 为 false 时自动让位
 
 - 三张表的**目录全部常驻**快照（`tables[]` 的三个元素），每张表自带 `name`，命令按名字前缀区分（`items.page` / `colors.page`）；
   数据仍然按需取。切标签页只改两个状态字段，不换宿主，所以只回一条补丁。
-- 两个状态字段都在表上，**都不进结构指纹**（进了就等于"切一次标签页整页重发"）：
+- 这些状态字段都在表上，**都不进结构指纹**（进了就等于"切一次标签页整页重发"）：
   - `readable` / `readableReason`：此刻读不读得到。标签页是懒挂载的，没切过去的那张表实例是 null ——
     这时 `total: 0` 的意思是"不知道"，不是"没有数据"。
   - `visible`：用户看不看得见。与 readable 是两个维度（切走过 = 看得见 false、读得到 true）。
+- **数据新鲜度**（可选，`createTableBridge` 的 `readLoadedAt` + `refresh`）：表上多一个 `stale` /
+  `staleReason`（同样不进结构指纹）。判定是 `now - loadedAt > freshForMs`（默认 60s），
+  时间算术在桥里，模型只拿结论、不拿时间戳；`data.page` / `data.row` 读之前若已过期且页面不忙，
+  桥会先 `await refresh()` 再读（写命令一律不刷，写靠 rev + 目标指纹）。
 - **省略 = 正常**（能读、看得见），跟 `disabled` / `disabledReason` 同一个约定 —— 单表页面一个字都不用写。
 - 判别标准：**集合固定的表进 `tables[]`；集合随交互增长的区域（行展开明细）走命令按需取**，
   因为 `tables[]` 的条目增减本身就是结构变化。

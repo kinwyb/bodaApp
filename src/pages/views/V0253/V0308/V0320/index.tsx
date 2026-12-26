@@ -76,6 +76,7 @@ const KnitOutCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) => 
         readTable: () => page.tableRef.current,
         applyQuery: applyBridgeQuery,
         guide: KNIT_OUT_GUIDE,
+        loadedAt: () => page.loadedAt(),
     }), [view, page, commands, applyBridgeQuery]);
     const bridge = useMemo(() => createKnitOutBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);

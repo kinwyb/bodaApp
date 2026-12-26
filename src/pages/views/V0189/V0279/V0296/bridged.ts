@@ -32,6 +32,10 @@ export type DeliverPlanBridgeContext = {
     view: string;
     readTable: () => FilterTableApi | null;
     commands: CommandItem[];
+    /** 按当前条件重新加载（命令条「刷新」走的同一个入口） */
+    reload: () => Promise<void>;
+    /** 已下单分期数据的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 export function createDeliverPlanBridge(read: () => DeliverPlanBridgeContext): UIBridgeHost {
@@ -56,6 +60,8 @@ export function createDeliverPlanBridge(read: () => DeliverPlanBridgeContext): U
             Qty: '本批次数量；组行是该月份明细数量合计',
             ZHMonth: '走货月份，取 ZHDate 的 yyyy-MM；表格默认分组字段',
         },
+        readLoadedAt: () => read().loadedAt(),
+        refresh: () => read().reload(),
     });
 
     const snapshot = (): UISnapshotData => ({

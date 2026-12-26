@@ -20,6 +20,8 @@ export type ProductionMonitorBridgeContext = {
     changePieces: (rowId: string, pieces: number) => Promise<void>;
     openChangeLog: (rowId: string) => void;
     readTable: () => FilterTableApi | null;
+    /** 产量数据的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 const GUIDE: UIGuide = {
@@ -76,6 +78,13 @@ export function createProductionMonitorBridge(read: () => ProductionMonitorBridg
             }
             return read().selectionCount > 0;
         },
+        readLoadedAt: () => read().loadedAt(),
+        refresh: async () => {
+            const ctx = read();
+            if (!ctx.query) throw new Error('还没有查询条件：先用 query.set 设置日期范围');
+            await ctx.applyQuery(ctx.query);
+        },
+        refreshBlockedReason: () => (read().editing ? '正在编辑产量，先退出编辑态再刷新' : null),
     });
 
     const handlers: Record<string, UIBridgeHandler> = {

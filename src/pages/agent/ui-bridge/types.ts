@@ -48,6 +48,13 @@ export type UIBridgeExecContext = {
   /** 分身模式下由 approval 放行后为 true；页面据此跳过确认弹窗 */
   approved: boolean;
   mode?: 'read' | 'action';
+  /**
+   * 当前页面 view。
+   *
+   * 给「跨桥对象重建仍需连续」的状态做索引用（例如读前刷新的 in-flight / 失败冷却）：
+   * 页面每次状态变化都会重建桥对象，闭包里的这类状态会丢，只能按 view 放到模块级。
+   */
+  view?: string;
 };
 
 /**

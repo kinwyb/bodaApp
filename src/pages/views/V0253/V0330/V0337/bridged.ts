@@ -36,6 +36,10 @@ export type AutoPlanBridgeContext = {
     deletePlan: (rowID: string) => string;
     /** 审批通过后的纯删除入口：不弹确认框，失败抛错 */
     deletePlanDirect: (rowID: string) => Promise<string>;
+    /** 按当前产线条件重新拉取排产计划 */
+    reload: () => Promise<void>;
+    /** 排产计划数据的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 const GUIDE: UIGuide = {
@@ -153,6 +157,8 @@ export function createAutoPlanBridge(read: () => AutoPlanBridgeContext): UIBridg
             EndDate: '计划结束时间',
             Status: '0=正常 1=超出计划结束 2=警告 3=占用（手工新增）',
         },
+        readLoadedAt: () => read().loadedAt(),
+        refresh: () => read().reload(),
     });
 
     const snapshot = (): UISnapshotData => {

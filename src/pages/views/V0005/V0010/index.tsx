@@ -127,6 +127,7 @@ const DepartmentPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const departmentsRef = useRef<Department[]>([]);
     const editorRef = useRef<EditorState>(EMPTY_EDITOR);
     const savingRef = useRef(false);
+    const loadedAtRef = useRef<number | undefined>(undefined);
 
     const applyDepartments = useCallback((list: Department[]) => {
         departmentsRef.current = list;
@@ -179,6 +180,8 @@ const DepartmentPage: React.FC<ViewPageProps> = ({view, trail}) => {
             const res = await configApi.departments(1);
             const list = res.data ?? [];
             applyDepartments(list);
+            // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
             return list;
         } catch (error) {
             void message.error(ErrorMessage(error, '数据加载失败'));
@@ -348,6 +351,7 @@ const DepartmentPage: React.FC<ViewPageProps> = ({view, trail}) => {
             writeForm,
             save,
             reload,
+            loadedAt: () => loadedAtRef.current,
         };
     }, [
         activeNode, adding, bridgeCommands, dirty, fieldLock, form, loading, reload, rows,

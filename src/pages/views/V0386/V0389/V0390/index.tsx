@@ -38,6 +38,7 @@ const KnitProcessListPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const {openView} = useTabs();
     const [form] = Form.useForm<SearchValues>();
     const tableRef = useRef<FilterTableApi | null>(null);
+    const loadedAtRef = useRef<number | undefined>(undefined);
 
     const [rows, setRows] = useState<KnitProcess[]>([]);
     const [loading, setLoading] = useState(false);
@@ -83,6 +84,8 @@ const KnitProcessListPage: React.FC<ViewPageProps> = ({view, trail}) => {
             if (seq !== seqRef.current) return;
             setRows(res.data ?? []);
             setTotal(res.page?.total ?? res.data?.length ?? 0);
+            // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
             tableRef.current?.clearSelection();
             activeRowRef.current = null;
             setActiveRow(null);
@@ -243,6 +246,7 @@ const KnitProcessListPage: React.FC<ViewPageProps> = ({view, trail}) => {
             dyUsers,
             openDetail,
             waitSelected,
+            loadedAt: () => loadedAtRef.current,
         }),
         [view, query, loading, commands, activeRow, columns, applyQuery, dyUsers, openDetail, waitSelected],
     );

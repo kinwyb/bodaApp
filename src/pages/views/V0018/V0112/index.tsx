@@ -37,7 +37,7 @@ const BIPage: React.FC<ViewPageProps> = ({view, trail}) => {
     /** agent 发起的查询确认框是否已弹出 */
     const [confirming, setConfirming] = useState<boolean>(false);
     /** 结果表的列目录与加载态（biTable 上报），列随报表变化 */
-    const [tableState, setTableState] = useState<{columns: ColumnsDefine; loading: boolean}>({columns: [], loading: false});
+    const [tableState, setTableState] = useState<{columns: ColumnsDefine; loading: boolean; loadedAt?: number}>({columns: [], loading: false});
     const tableApiRef = useRef<GridTableApi | null>(null);
 
     const openReport = useCallback((node: BIList) => {
@@ -50,7 +50,7 @@ const BIPage: React.FC<ViewPageProps> = ({view, trail}) => {
         setReportsLoading(false);
     }, []);
 
-    const handleTableState = useCallback((state: {columns: ColumnsDefine; loading: boolean}) => {
+    const handleTableState = useCallback((state: {columns: ColumnsDefine; loading: boolean; loadedAt?: number}) => {
         setTableState(state);
     }, []);
 
@@ -115,6 +115,7 @@ const BIPage: React.FC<ViewPageProps> = ({view, trail}) => {
         queryNode,
         tableColumns: tableState.columns,
         tableLoading: tableState.loading,
+        tableLoadedAt: tableState.loadedAt,
         confirming,
         readTable: () => tableApiRef.current,
         confirmQuery,

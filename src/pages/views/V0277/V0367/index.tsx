@@ -118,6 +118,7 @@ const NCProcessRouteMatrixPage: React.FC<ViewPageProps> = ({view, trail, params}
      * 只靠 `matrix.ProcessRouteMatrixID` 去重挡不住 —— 那会儿 state 还没更新，会发两遍请求。
      */
     const currentMatrixIDRef = useRef<string>('');
+    const loadedAtRef = useRef<number | undefined>(undefined);
     const loadingMatrixIDRef = useRef<string>('');
     /**
      * 详情请求序号：审核弹窗关闭后的强制刷新与随后切换行可能并发，
@@ -220,6 +221,8 @@ const NCProcessRouteMatrixPage: React.FC<ViewPageProps> = ({view, trail, params}
             setSelectedMatrix(null);
             setDatas(rows);
             setTotalRows(snapshot.total);
+            // 列表数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
         } catch (err) {
             // 失败要如实说：桥不能拿 rows:0 当成「没有匹配数据」回给模型
             snapshot = {ok: false, page, rows: 0, total: 0};
@@ -475,6 +478,7 @@ const NCProcessRouteMatrixPage: React.FC<ViewPageProps> = ({view, trail, params}
             query, page, pageSize: PAGE_SIZE, totalRows,
             readListTable: () => tableRef.current,
             reloadList,
+            loadedAt: () => loadedAtRef.current,
             commands,
         }),
         [view, matrix, activeKey, readTable, isReady, query, page, totalRows, reloadList, commands],

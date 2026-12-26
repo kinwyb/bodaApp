@@ -17,6 +17,8 @@ export type DyOrderBridgeContext = {
     columns: AppColumnDef[];
     readTable: () => FilterTableApi | null;
     applyQuery: (next: DyOrderQuery) => Promise<void>;
+    /** 打样单列表的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
     /**
      * 查询条上三个下拉的候选，**与界面同一个来源**（页面把已经取到的那几份传进来）。
      *
@@ -252,6 +254,8 @@ export function createDyOrderBridge(read: () => DyOrderBridgeContext): UIBridgeH
             Ywy: '业务员',
             Qty: '打样数量',
         },
+        readLoadedAt: () => read().loadedAt(),
+        refresh: () => read().applyQuery(read().query),
     });
 
     /**

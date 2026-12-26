@@ -70,7 +70,7 @@ form|id={id}|t={title}|m={mode}[|rec={recordId}][|dirty={bool}][|err={errors}]
   fld|{id}|{label}|{type}[|val={value}][|rq][|ro][|opts=[...]][|h={hint}][|err={errors}]
 
 ## tables
-tbl|{name}|{rowKey}|{total}|{loaded}[|srt:...][|grp][|sel:...][|flt:...][|rd-][|rdR={原因}][|vis-][|arIdx={n}][|sumR={n}]
+tbl|{name}|{rowKey}|{total}|{loaded}[|srt:...][|grp][|sel:...][|flt:...][|rd-][|rdR={原因}][|vis-][|st-][|stR={原因}][|arIdx={n}][|sumR={n}]
 f	t	y	fi	h
 {field}	{title}	{type}	{filter}	{hint}
 act|{key}={value}|...
@@ -93,7 +93,7 @@ act|{key}={value}|...
 ```text
 patch|view={页面}|basedOn={fp}[|m={mode}]
 q|{id}[|val={value}][|ro={bool}][|err={errors}]
-tbl|{name}[|tot={n}][|ld={n}][|srt:...][|grp][|sel:...][|flt:...][|rd-][|rdR={原因}][|vis-][|arIdx={n}][|sumR={n}]
+tbl|{name}[|tot={n}][|ld={n}][|srt:...][|grp][|sel:...][|flt:...][|rd-][|rdR={原因}][|vis-][|st-|st+][|stR={原因}][|arIdx={n}][|sumR={n}]
 form|id={id}[|t=...][|m=...][|rec=...][|dirty=...][|err=...]
   fld|id={fieldId}[|val={value}][|ro={bool}][|err={errors}]
 en={cmd1},{cmd2},...
@@ -107,7 +107,7 @@ en={cmd1},{cmd2},...
 - **先对指纹**：完整快照头行有 `fp=`，补丁头行有 `basedOn=`。一致才能合并；不一致或手里没有完整快照时，重新 `ui_observe`。
 - `q|` 与 `fld|` 按 id 覆盖，只列变化项；未出现的项保持原值。
 - `en=` 是当前可执行命令 id 的**全集**，不是增量。未列出的命令仍存在，只是当前不可执行。
-- 表段按 name 合并。`srt`、`flt`、`sel`、`rd-`、`vis-` 等标记若出现，按该表的当前值整段覆盖。
+- 表段按 name 合并。`srt`、`flt`、`sel`、`rd-`、`vis-`、`st-` / `st+` 等标记若出现，按该表的当前值整段覆盖；`st+` 表示已恢复新鲜，之前看到的 `stR=` 作废。
 - `sel:0` 明确表示无选中；`sel:{count},{activeRowId}` 表示有激活行但没有选中集合；`sel:{count},{activeRowId|-},{rowIds...}` 表示有选中集合。
 - `filter.clear` 等操作后，如果补丁不足以判断筛选是否已清空，以该次命令的 result 或重新 observe 的 `flt:` 为准。
 - 每个成功回执都带新 `rev`，下一条命令直接使用；纯读命令的 `rev` 通常不变。
@@ -125,6 +125,8 @@ en={cmd1},{cmd2},...
 | `flt:field=value[;...]` | 当前表筛选 |
 | `rd-` / `rdR=` | 当前读不到及原因 |
 | `vis-` | 当前不可见（未激活页签或折叠区） |
+| `st-` / `stR=` | 这份数据已过期（加载超过页面允许的年龄）；`stR=` 是桥没法自动刷新的原因（补丁里空串 = 没有阻塞原因，可自动刷） |
+| `st+` | 只在补丁里出现：数据已恢复新鲜，之前的 `stR=` 作废 |
 | `arIdx=` | 激活行号（0 起） |
 | `sumR=` | 底部统计行的显示行号；它不是业务记录 |
 | `dis` / `disR=` | 命令禁用及原因 |
@@ -154,6 +156,8 @@ en={cmd1},{cmd2},...
 - 分组行带 `isGroupRow`，统计行带 `isSummaryRow`；它们不是业务记录。`sumR` 或 `isSummaryRow` 存在时，`total` 可能把统计行也算在里面。
 - 多表页面先看 `vis-` 和 `rd-`。不可见表不是用户当前所指；不可读时 `tot=0` 只代表“不知道”，按 `rdR=` 先恢复可读。
 - 选中用 `<表名>.select {rowIds}`，它整体替换原选中集合，只命中当前显示中的行；部分 rowId 被筛掉或收起时，以回执给出的命中数为准。
+- 表上出现 `st-` 表示这份数据**已经过期**（加载超过页面允许的年龄）。要最新数据照常取数：`<表名>.page` / `<表名>.row` 读之前桥会自动重查，成功时 result 带 `refreshed: true`（行集合、`total`、行号可能和之前不一样，旧的 `rowId` / offset 要重新确认）；不需要最新数据可以直接用，但要在回答里说明“数据可能已过期”。
+- 过期且带 `stR=` 表示桥**没法自动刷**（页面正在编辑/有未保存改动、刷新超时或失败）。按原因处理：先按提示让用户处理，或稍后再读；不要原样反复重试。
 
 ## 查询与筛选
 

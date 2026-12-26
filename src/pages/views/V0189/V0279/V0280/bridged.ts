@@ -117,6 +117,10 @@ export type YupaiOrderBridgeContext = {
      * 里面的 `activeRow` 恒为旧值。这个函数每次都读 ref，所以能拿到最新值。
      */
     readActiveRow: () => YupaiOrder | null;
+    /** 按当前条件重新加载（命令条「刷新」走的同一个入口） */
+    reload: () => Promise<void>;
+    /** 预订单数据的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 /**
@@ -169,6 +173,8 @@ export function createYupaiOrderBridge(read: () => YupaiOrderBridgeContext): UIB
         },
         // 页面工具栏的 disabled 读 activeRow（React state），选中后要等它落地再回执
         waitSelected: (rowId) => waitForActiveRow(() => read().readActiveRow(), rowId),
+        readLoadedAt: () => read().loadedAt(),
+        refresh: () => read().reload(),
     });
 
     /*

@@ -23,6 +23,9 @@
  *    一次全塞进去既占上下文，又必然与用户屏幕上的顺序不一致。
  * 3. **取数默认只给关键列**（`keyFields`）。几十列的表里一次全给是最贵的一帧，
  *    而模型多数只需认单、看状态、看数量的那几列；要全部列它自己传 `fields: "*"`。
+ * 4. **读之前按数据年龄刷一次**（`readLoadedAt` + `refresh`）：过期且页面不忙时，
+ *    `<name>.page` / `<name>.row` 先等页面重查完再读；快照只给结论 `stale`，不给时间戳
+ *    （模型没有时钟）。写命令不刷 —— 写靠 rev + 目标指纹保证写的是模型看到的那条。
  */
 
 import type { ColumnSource, GridTableApi } from '@/components/grid-table';
@@ -38,7 +41,15 @@ import type {
   UITableFilter,
   UITableFilterType,
 } from '@/pages/agent/protocol';
-import type { UIBridgeHandler } from './types';
+import type { UIBridgeExecContext, UIBridgeHandler } from './types';
+import {
+  DEFAULT_FRESH_MS,
+  decideRefresh,
+  isStale,
+  refreshRuntimeOf,
+  waitWithin,
+} from './freshness';
+import type { RefreshWait, Staleness } from './freshness';
 
 /** 一次取多少行。默认小、上限也小：单条 ui_act 的结果不适合塞满上下文 */
 const DEFAULT_LIMIT = 20;
@@ -57,6 +68,13 @@ const MAX_OPTION_VALUES = 100;
 
 /** 页面没给原因时的兜底：够模型判断「这不是空表，是读不到」，但不猜具体成因 */
 const UNREADABLE_FALLBACK = '这张表此刻读不到（控件还没挂载或已经卸载），稍后重试或重新 observe';
+
+/** 读前刷新的各种「没刷成」原因：都会出现在快照的 `staleReason` 或 `<name>.page` 的 result 里 */
+const REFRESH_NO_HANDLER_REASON = '本页没有提供刷新方式，数据仍是旧的';
+const REFRESH_TIMEOUT_REASON = '刷新超时（数据还在加载），仍沿用已加载的数据';
+const REFRESH_FAILED_REASON = '刷新失败，仍沿用已加载的数据';
+const REFRESH_COOLDOWN_REASON = '上次刷新没成功，稍后再试；仍沿用已加载的数据';
+const REFRESH_UNSETTLED_REASON = '刷新已返回，但数据时间没有更新（页面可能没有真正重查）';
 
 /**
  * 桥实际用到表格实例的**这几个方法**。
@@ -555,6 +573,32 @@ export type TableBridgeOptions = {
    * 不填就表示页面不依赖回传的选中态，桥立刻回执。
    */
   waitSelected?: (rowId: string) => Promise<boolean>;
+  /**
+   * 这份数据的**加载时刻**（ms，`Date.now()`）：数据真正提交到表格之后写。
+   *
+   * 给了才参与数据新鲜度判定：`now - readLoadedAt() > freshForMs` 时，
+   * `<name>.page` / `<name>.row` 读之前先 `await refresh()` 刷一次，快照里这张表带 `stale`。
+   * 不给 = 不参与（行为和没有这个能力时完全一样，可以按页灰度接）。
+   *
+   * 记在哪都行，一般就是个 ref：`() => loadedAtRef.current`；请求失败不要更新它。
+   */
+  readLoadedAt?: () => number | undefined;
+  /**
+   * 重新取数：**重放当前查询条件**，数据真正提交到表格后再 resolve。
+   *
+   * 失败必须 reject（别 resolve 一个 `{ok: false}` —— 桥把 resolve 当「数据已落地」）。
+   * 不填 = 只标 `stale`，不自动刷。
+   */
+  refresh?: () => Promise<unknown>;
+  /** 允许的数据年龄（ms），默认 `DEFAULT_FRESH_MS`（60s）。数据变化快的表可以调小 */
+  freshForMs?: number;
+  /**
+   * 此刻**能不能自动刷新**：返回原因字符串表示不能（页面正在编辑、表单有未保存改动…），
+   * 返回 null 表示可以。不填 = 可以。
+   *
+   * 页面忙时不刷，但快照与读回执会带 `stale` + 这个原因，让模型知道该等用户操作。
+   */
+  refreshBlockedReason?: () => string | null;
 };
 
 export type TableBridge = {
@@ -636,10 +680,104 @@ export function createTableBridge(options: TableBridgeOptions): TableBridge {
   const keyFields = (options.keyFields ?? []).filter((field) => columnFields.includes(field));
   const defaultFields = keyFields.length > 0 ? keyFields : columnFields;
   const maxCellChars = options.maxCellChars ?? DEFAULT_CELL_CHARS;
+  const freshForMs = options.freshForMs ?? DEFAULT_FRESH_MS;
 
   const readTable = (): TableReadApi | null => options.readTable();
   const displayInfo = () =>
     readTable()?.getDisplayInfo() ?? { rowCount: 0, sorts: [], grouped: false };
+  const readLoadedAt = (): number | undefined => options.readLoadedAt?.();
+
+  /** 快照里给模型的过期结论：是否过期 + 为什么自动刷不了（页面忙 / 没提供刷新） */
+  const stalenessOf = (): Staleness => {
+    if (!isStale(readLoadedAt(), Date.now(), freshForMs)) return { stale: false };
+    const blocked = options.refreshBlockedReason?.() ?? null;
+    if (blocked) return { stale: true, staleReason: blocked };
+    if (!options.refresh) return { stale: true, staleReason: REFRESH_NO_HANDLER_REASON };
+    return { stale: true };
+  };
+
+  /** 读命令的刷新结论：refreshed = 这次读之前真的刷成功过；stale = 读到的还是过期数据 */
+  type RefreshOutcome = Staleness & { refreshed: boolean };
+
+  const settleRefresh = (outcome: RefreshWait): RefreshOutcome => {
+    if (outcome === 'timeout') {
+      return { refreshed: false, stale: true, staleReason: REFRESH_TIMEOUT_REASON };
+    }
+    if (outcome === 'failed') {
+      return { refreshed: false, stale: true, staleReason: REFRESH_FAILED_REASON };
+    }
+    // 页面说刷完了、数据时间却没往前走：别当成功（refresh 多半没覆盖到这份数据）
+    if (isStale(readLoadedAt(), Date.now(), freshForMs)) {
+      return { refreshed: false, stale: true, staleReason: REFRESH_UNSETTLED_REASON };
+    }
+    return { refreshed: true, stale: false };
+  };
+
+  /**
+   * 读之前的新鲜度闸门：过期就等页面刷一次（有超时预算、并发共享、失败冷却）。
+   *
+   * 只给 `<name>.page` / `<name>.row` 用。**写命令不走这里**：写靠 rev + 目标指纹保证
+   * 「写的还是模型看到的那条」—— 先刷新会让「第 3 行」悄悄换成另一个对象。
+   */
+  const refreshIfStale = async (ctx: UIBridgeExecContext): Promise<RefreshOutcome> => {
+    const now = Date.now();
+    const loadedAt = readLoadedAt();
+    if (!isStale(loadedAt, now, freshForMs)) return { refreshed: false, stale: false };
+    // 表此刻读不到（没挂载 / 页面说还在查询）：刷也没意义，让后面的 requireTable 报页面给的原因
+    if (unreadableOf(null)) return { refreshed: false, stale: true };
+
+    const blocked = options.refreshBlockedReason?.() ?? null;
+    if (blocked) return { refreshed: false, stale: true, staleReason: blocked };
+    const refresh = options.refresh;
+    if (!refresh) return { refreshed: false, stale: true, staleReason: REFRESH_NO_HANDLER_REASON };
+
+    /*
+     * 运行态按 view + 表名放模块级：页面状态一变桥对象就重建，
+     * 闭包里的 in-flight / 冷却会跟着丢（原因见 freshness.ts）。
+     */
+    const runtime = refreshRuntimeOf(ctx.view ?? '', name);
+    const decision = decideRefresh({
+      loadedAt,
+      now,
+      freshForMs,
+      inFlight: runtime.inFlight !== undefined,
+      lastAttemptAt: runtime.lastAttemptAt,
+    });
+    if (!decision.go) {
+      if (decision.reason === 'in-flight' && runtime.inFlight) {
+        return settleRefresh(await waitWithin(runtime.inFlight));
+      }
+      if (decision.reason === 'cooldown') {
+        return { refreshed: false, stale: true, staleReason: REFRESH_COOLDOWN_REASON };
+      }
+      return { refreshed: false, stale: false };
+    }
+
+    runtime.lastAttemptAt = now;
+    const pending = Promise.resolve().then(refresh);
+    runtime.inFlight = pending;
+    const clear = () => {
+      if (runtime.inFlight === pending) runtime.inFlight = undefined;
+    };
+    void pending.then(clear, clear);
+    const outcome = settleRefresh(await waitWithin(pending));
+    // 冷却只用来挡住「刚失败过」的重复等待；刷成功了就清掉，否则 freshForMs < 冷却时会被误挡
+    if (outcome.refreshed) runtime.lastAttemptAt = undefined;
+    return outcome;
+  };
+
+  /** 把新鲜度结论并进读命令的 result（新鲜且没刷过就一个字都不多给） */
+  const withFreshness = (
+    result: Record<string, unknown>,
+    outcome: RefreshOutcome,
+  ): Record<string, unknown> => {
+    if (outcome.refreshed) result.refreshed = true;
+    if (outcome.stale) {
+      result.stale = true;
+      if (outcome.staleReason) result.staleReason = outcome.staleReason;
+    }
+    return result;
+  };
 
   /**
    * 这张表此刻读不到的原因；能读返回 null。
@@ -760,6 +898,17 @@ export function createTableBridge(options: TableBridgeOptions): TableBridge {
       summary.readableReason = unreadable;
     }
     if (override?.visible === false) summary.visible = false;
+    /*
+     * 数据过期：读不到时不用标（`tot=0` 本来就是「不知道」，过期无从谈起）。
+     * 时间算术在这里做，模型只拿结论（见 protocol/ui.ts 的 stale 注释）。
+     */
+    if (summary.readable !== false) {
+      const staleness = stalenessOf();
+      if (staleness.stale) {
+        summary.stale = true;
+        if (staleness.staleReason) summary.staleReason = staleness.staleReason;
+      }
+    }
 
     /*
      * 筛选：没筛就省略（省略 = 没筛，与「筛了个空条件」是两回事）。
@@ -953,7 +1102,9 @@ export function createTableBridge(options: TableBridgeOptions): TableBridge {
   };
 
   const handlers: Record<string, UIBridgeHandler> = {
-    [pageCmd]: (params) => {
+    [pageCmd]: async (params, ctx) => {
+      // 过期就先等页面重查一次（写命令不走这条路，见 refreshIfStale 的说明）
+      const freshness = await refreshIfStale(ctx);
       const table = requireTable();
       const info = table.getDisplayInfo();
       const total = info.rowCount;
@@ -1001,18 +1152,21 @@ export function createTableBridge(options: TableBridgeOptions): TableBridge {
        * 不回固定说明：显示值格式、空值省略、截断与 row/fields 用法是全局约定，
        * 已在 ui-operation 技能里写清；每条 page 都重复一遍纯属浪费 token。
        */
-      return {
-        name,
-        offset,
-        limit,
-        total,
-        count: rows.length,
-        hasMore: offset + rows.length < total,
-        sorts: info.sorts,
-        /** 这次真给了哪些列：默认只有关键列，模型据此决定要不要再点几个列或传 "*" */
-        fields,
-        rows,
-      };
+      return withFreshness(
+        {
+          name,
+          offset,
+          limit,
+          total,
+          count: rows.length,
+          hasMore: offset + rows.length < total,
+          sorts: info.sorts,
+          /** 这次真给了哪些列：默认只有关键列，模型据此决定要不要再点几个列或传 "*" */
+          fields,
+          rows,
+        },
+        freshness,
+      );
     },
 
     /*
@@ -1021,14 +1175,15 @@ export function createTableBridge(options: TableBridgeOptions): TableBridge {
      * 传 `fields` 才裁剪；裁剪时不校验字段名 —— 完整记录里有什么字段模型事先并不知道，
      * 校验只会把它挡在门外。拼错的字段名会出现在返回的 `unknownFields` 里，让它自己发现。
      */
-    [rowCmd]: (params) => {
-      const table = requireTable();
+    [rowCmd]: async (params, ctx) => {
       const rowId = toStringOrEmpty(params.rowId).trim();
       if (!rowId) {
         throw new Error(
           `${rowCmd} 需要 rowId：从 ${pageCmd} 的 rows[].rowId 或 ${name} 段的 active.rowId 里取`,
         );
       }
+      const freshness = await refreshIfStale(ctx);
+      const table = requireTable();
       const row = table.getRowByKey(rowId);
       if (!row) {
         throw new Error(
@@ -1055,7 +1210,7 @@ export function createTableBridge(options: TableBridgeOptions): TableBridge {
       }
       if (row.isGroupRow) result.isGroupRow = true;
       if (row.isSummaryRow) result.isSummaryRow = true;
-      return result;
+      return withFreshness(result, freshness);
     },
 
     /*

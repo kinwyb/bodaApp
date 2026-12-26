@@ -80,6 +80,8 @@ export type PrescheduleBridgeContext = {
      * 页面 state 里没有这些信息。
      */
     readTable: () => FilterTableApi | null;
+    /** 预排汇总的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 /**
@@ -169,6 +171,8 @@ export function createPrescheduleBridge(read: () => PrescheduleBridgeContext): U
             Qty: '整单总数量',
             Number: '款式数量（与 Qty 不同：这是一单里这一款的数量）',
         },
+        readLoadedAt: () => read().loadedAt(),
+        refresh: () => read().applyQuery(read().query),
     });
 
     const snapshot = (): UISnapshotData => {

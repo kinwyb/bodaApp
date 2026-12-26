@@ -46,6 +46,7 @@ const ProduceDataPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const isVietnam = userInfo?.OrgID === ORG_VN;
     const columns = useMemo(() => createProduceDataColumns(isVietnam), [isVietnam]);
     const pendingQueryRef = useRef<(() => void) | null>(null);
+    const loadedAtRef = useRef<number | undefined>(undefined);
 
     const settleQuery = useCallback(() => {
         const settle = pendingQueryRef.current;
@@ -63,6 +64,8 @@ const ProduceDataPage: React.FC<ViewPageProps> = ({view, trail}) => {
                 ...(Number.isInteger(machCode) && machCode > 0 ? {MachCode: machCode} : {}),
             }, isVietnam);
             setRows(result);
+            // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
             setActiveRow(null);
         } catch (error) {
             void message.error(ErrorMessage(error, '数据加载失败'));
@@ -143,6 +146,7 @@ const ProduceDataPage: React.FC<ViewPageProps> = ({view, trail}) => {
         activeRow,
         applyQuery,
         readTable: () => tableRef.current,
+        loadedAt: () => loadedAtRef.current,
     }), [view, query, columns, commands, activeRow, applyQuery]);
     const bridge = useMemo(() => createProduceDataBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);

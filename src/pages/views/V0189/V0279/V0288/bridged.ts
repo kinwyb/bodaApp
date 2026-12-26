@@ -43,6 +43,8 @@ export type YupaiCompletedBridgeContext = {
     query: YupaiCompletedQuery;
     applyQuery: (next: YupaiCompletedQuery) => Promise<boolean>;
     readTable: () => FilterTableApi | null;
+    /** 已下单列表的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 function currentQuery(query: YupaiCompletedQuery): UIField[] {
@@ -116,6 +118,11 @@ export function createYupaiCompletedBridge(read: () => YupaiCompletedBridgeConte
             'QRDate',
             'ZHDate',
         ],
+        readLoadedAt: () => read().loadedAt(),
+        refresh: async () => {
+            const ok = await read().applyQuery(read().query);
+            if (!ok) throw new Error('重新查询失败');
+        },
     });
 
     const snapshot = (): UISnapshotData => {

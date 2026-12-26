@@ -111,6 +111,8 @@ export type ProcessPackBridgeContext = {
     historyLandID: () => string;
     /** 当前详情属于哪个工艺包（落地标记，ref） */
     detailLandID: () => string;
+    /** 工艺包列表的加载时刻（ms）；列表数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 const PACKS_UNREADABLE = '工艺包列表还没渲染：用 query.set 查询（款号可留空）';
@@ -159,6 +161,11 @@ export function createProcessPackBridge(getContext: () => ProcessPackBridgeConte
             const designStyleID = toStringOrEmpty(pack.DesignStyleID);
             if (!designStyleID) return true;
             return waitForLanding(() => read().historyLandID(), designStyleID);
+        },
+        readLoadedAt: () => read().loadedAt(),
+        refresh: async () => {
+            const result = await read().applyQuery(read().query?.StyleCode ?? '');
+            if (!result.ok) throw new Error('重新查询工艺包列表失败');
         },
     });
 

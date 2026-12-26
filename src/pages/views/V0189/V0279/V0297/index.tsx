@@ -108,6 +108,7 @@ const MonthSummaryPage: React.FC<ViewPageProps> = ({view, trail}) => {
 
     /** 一次查询的等待者（界面桥的 `query.set` 在等它） */
     const pendingQueryRef = useRef<(() => void) | null>(null);
+    const loadedAtRef = useRef<number | undefined>(undefined);
     const settleQuery = useCallback(() => {
         const settle = pendingQueryRef.current;
         pendingQueryRef.current = null;
@@ -130,6 +131,8 @@ const MonthSummaryPage: React.FC<ViewPageProps> = ({view, trail}) => {
             ]);
             setMonths(monthRows);
             setDepartments(departmentRows);
+            // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
         } catch (error) {
             void message.error(ErrorMessage(error, '数据加载失败'));
         } finally {
@@ -251,7 +254,9 @@ const MonthSummaryPage: React.FC<ViewPageProps> = ({view, trail}) => {
         applyChartScope: setChartScope,
         readMonthTable: () => monthTableRef.current,
         readDepartmentTable: () => departmentTableRef.current,
-    }), [view, query, chartScope, applyQuery]);
+        reload: loadData,
+        loadedAt: () => loadedAtRef.current,
+    }), [view, query, chartScope, applyQuery, loadData]);
 
     const bridge = useMemo(() => createMonthSummaryBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);

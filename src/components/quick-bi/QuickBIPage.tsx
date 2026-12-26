@@ -120,6 +120,7 @@ export const QuickBIPage: React.FC<QuickBIPageProps> = ({view, trail, config}) =
     const [sizes, setSizes] = useState<Array<number | string>>(['100%', 0]);
 
     const pendingQueryRef = useRef<(() => void) | null>(null);
+    const loadedAtRef = useRef<number | undefined>(undefined);
     const settleQuery = useCallback(() => {
         const settle = pendingQueryRef.current;
         pendingQueryRef.current = null;
@@ -190,6 +191,8 @@ export const QuickBIPage: React.FC<QuickBIPageProps> = ({view, trail, config}) =
             if (!result) return;
             setMainColumns(buildMainColumns(result));
             setMainRecords(resultRecords(result));
+            // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
         } catch (error) {
             void message.error(ErrorMessage(error, '查询失败'));
         } finally {
@@ -374,6 +377,7 @@ export const QuickBIPage: React.FC<QuickBIPageProps> = ({view, trail, config}) =
         openDetail: openDetailForBridge,
         readTable: () => tableRef.current,
         readDetailTable: () => detailTableRefs.current[activeTabRef.current] ?? null,
+        loadedAt: () => loadedAtRef.current,
     }), [view, bridgeQuery, orgOptions, mainColumns, detailOpen, detailConfigs, activeTab, activeTabData, detailTarget, commands, applyQuery, openDetailForBridge]);
     const bridge = useMemo(() => createQuickBIBridge(config, () => bridgeContext), [config, bridgeContext]);
     useUIBridgeHost(view, bridge);

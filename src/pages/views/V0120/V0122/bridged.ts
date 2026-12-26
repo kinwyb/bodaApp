@@ -41,6 +41,8 @@ export type ScheduleMaintenanceBridgeContext = {
         value: unknown,
     ) => Promise<ScheduleMutationResult>;
     readScheduleTable: () => FilterTableApi | null;
+    /** 排班数据的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 const GUIDE: UIGuide = {
@@ -171,6 +173,13 @@ export function createScheduleMaintenanceBridge(
             MachineID: '机台号；右侧 machines 表按它汇总',
         },
         waitSelected: (rowId) => waitForActiveRow(read, rowId),
+        readLoadedAt: () => read().loadedAt(),
+        refresh: async () => {
+            const result = await read().reload();
+            if (!result.ok) throw new Error(result.message);
+        },
+        refreshBlockedReason: () =>
+            read().editing ? '正在编辑排班，先退出编辑态再刷新' : null,
     });
     const writer = createFormWriter({
         fields: () => formFieldSpecs(read()),

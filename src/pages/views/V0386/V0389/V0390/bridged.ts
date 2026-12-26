@@ -27,6 +27,8 @@ export type KnitProcessBridgeContext = {
     dyUsers: string[];
     openDetail: (row: KnitProcess) => void;
     waitSelected: (rowId: string) => Promise<boolean>;
+    /** 织造工艺列表的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 const LOADING_REASON = '织造工艺列表正在重新查询，稍等片刻再取数';
@@ -63,6 +65,12 @@ export function createKnitProcessBridge(getContext: () => KnitProcessBridgeConte
         readTable: () => (read().loading ? null : read().readTable()),
         unreadableReason: () => (read().loading ? LOADING_REASON : '织造工艺列表还没有挂载'),
         keyFields: ['StyleCode', 'ProductName', 'ProgramName', 'KnitProcessName', 'Enable'],
+        readLoadedAt: () => read().loadedAt(),
+        refresh: async () => {
+            const ok = await read().applyQuery(read().query);
+            if (!ok) throw new Error('重新查询失败');
+        },
+        refreshBlockedReason: () => (read().loading ? LOADING_REASON : null),
     });
 
     const queryFields = (): UIField[] => {

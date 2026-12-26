@@ -68,6 +68,7 @@ const ScheduleMaintenancePage: React.FC<ViewPageProps> = ({view, trail}) => {
     const activeRowRef = useRef<ScheduleBJ | null>(null);
     const editingRef = useRef(false);
     const querySeqRef = useRef(0);
+    const loadedAtRef = useRef<number | undefined>(undefined);
     const employeeDirectoryRef = useRef<EmployeeDirectory>({});
     const employeeLoadPromiseRef = useRef<Promise<boolean> | null>(null);
     const employeeSavingQueuesRef = useRef(new Map<number, Promise<void>>());
@@ -113,6 +114,8 @@ const ScheduleMaintenancePage: React.FC<ViewPageProps> = ({view, trail}) => {
             const next = result.data ?? [];
             tableRef.current?.getTable()?.cancelEditCell();
             commitRows(next);
+            // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
             updateActiveRow(null);
             return {ok: true, message: `查询成功，共 ${next.length} 条排班记录`, total: next.length};
         } catch (error) {
@@ -328,6 +331,7 @@ const ScheduleMaintenancePage: React.FC<ViewPageProps> = ({view, trail}) => {
         findEmployee,
         writeEmployeeField,
         readScheduleTable: () => tableRef.current,
+        loadedAt: () => loadedAtRef.current,
     }), [
         activeRow,
         applyQuery,

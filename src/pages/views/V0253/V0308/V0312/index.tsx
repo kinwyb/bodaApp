@@ -123,6 +123,7 @@ const SewCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
         readTable: () => page.tableRef.current,
         applyQuery: applyBridgeQuery,
         guide: SEWING_GUIDE,
+        loadedAt: () => page.loadedAt(),
     }), [view, page, commands, applyBridgeQuery]);
     const bridge = useMemo(() => createSewingCapacityBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);

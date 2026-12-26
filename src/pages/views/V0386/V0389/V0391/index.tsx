@@ -43,6 +43,7 @@ const SewProcessListPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const [pageSize, setPageSize] = useState(100);
     const [total, setTotal] = useState(0);
     const [query, setQuery] = useState<SewProcessQuery>(() => toQuery({range: initialRange}));
+    const loadedAtRef = useRef<number | undefined>(undefined);
     /** applyQuery 直接等这次请求落地；useEffect 跳过同一次状态变化，避免重复请求 */
     const skipNextLoadRef = useRef<{query: SewProcessQuery; page: number; pageSize: number} | null>(null);
 
@@ -61,6 +62,8 @@ const SewProcessListPage: React.FC<ViewPageProps> = ({view, trail}) => {
             const res = await sewProcessApi.list(currentQuery, {page: currentPage, pageSize: currentPageSize});
             setRows(res.data ?? []);
             setTotal(res.page?.total ?? res.data?.length ?? 0);
+            // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
             tableRef.current?.clearSelection();
         } catch (error) {
             void message.error(ErrorMessage(error, t('加载缝制工艺失败')));
@@ -118,6 +121,7 @@ const SewProcessListPage: React.FC<ViewPageProps> = ({view, trail}) => {
             readTable: () => tableRef.current,
             applyQuery,
             openDetail,
+            loadedAt: () => loadedAtRef.current,
         }),
         [view, query, columns, applyQuery, openDetail],
     );

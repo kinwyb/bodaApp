@@ -33,6 +33,8 @@ export type SalaryDetailBridgeContext = {
     query: SalaryDetailQuery | null;
     applyQuery: (next: SalaryDetailQuery) => Promise<void>;
     readTable: () => FilterTableApi | null;
+    /** 工资明细的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 function currentQuery(query: SalaryDetailQuery | null): UIField[] {
@@ -67,6 +69,12 @@ export function createSalaryDetailBridge(read: () => SalaryDetailBridgeContext):
             Salary: '计件工资金额；底部统计行求和',
             CpQty: '次品数',
             Discards: '折算废品',
+        },
+        readLoadedAt: () => read().loadedAt(),
+        refresh: async () => {
+            const ctx = read();
+            if (!ctx.query) throw new Error('还没有查询条件：先用 query.set 设置日期范围');
+            await ctx.applyQuery(ctx.query);
         },
     });
     const query = () => currentQuery(read().query);

@@ -53,6 +53,7 @@ export function BonusPerformancePage({
     const [rateOpen, setRateOpen] = useState(false);
     const [rateEmployeeNo, setRateEmployeeNo] = useState('');
     const pendingQueryRef = useRef<(() => void) | null>(null);
+    const loadedAtRef = useRef<number | undefined>(undefined);
     const initialMonth = useMemo(() => now(), []);
 
     const settleQuery = useCallback(() => {
@@ -70,6 +71,8 @@ export function BonusPerformancePage({
                 _rowKey: row.EmployeeNo || `${row.Month}:${index}`,
             }));
             setSummaryRows(nextSummary);
+            // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
             setActiveEmployeeNo(nextSummary[0]?.EmployeeNo ?? '');
             try {
                 const detail = await loadDetail(query.month);
@@ -77,6 +80,7 @@ export function BonusPerformancePage({
                     ...row,
                     _rowKey: `${row.WorkDate}|${row.EmployeeNo}|${index}`,
                 })));
+                loadedAtRef.current = Date.now();
             } catch (error) {
                 setAllDetailRows([]);
                 void message.error(ErrorMessage(error, '明细数据加载失败'));
@@ -126,6 +130,7 @@ export function BonusPerformancePage({
         applyQuery,
         readSummaryTable: () => summaryRef.current,
         readDetailTable: () => detailRef.current,
+        loadedAt: () => loadedAtRef.current,
     }), [view, title, query, applyQuery]);
     const bridge = useMemo(() => createBridge(() => bridgeContext), [bridgeContext, createBridge]);
     useUIBridgeHost(view, bridge);

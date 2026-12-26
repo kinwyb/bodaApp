@@ -42,6 +42,7 @@ const YupaiCancelledPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const [activeRow, setActiveRow] = useState<YupaiOrder | null>(null);
     const activeRowRef = useRef<YupaiOrder | null>(null);
     const [activeRowCount, setActiveRowCount] = useState(0);
+    const loadedAtRef = useRef<number | undefined>(undefined);
 
     const isSuperUser = userInfo?.IsSuperAdmin ?? false;
 
@@ -55,6 +56,8 @@ const YupaiCancelledPage: React.FC<ViewPageProps> = ({view, trail}) => {
                 ? orders
                 : orders.filter((order) => toStringOrEmpty(order.CreateUserNo) === userInfo?.EmpID);
             setDataSource(visibleOrders);
+            // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
         } catch (error) {
             void message.error(ErrorMessage(error, '数据加载失败'));
         } finally {
@@ -118,7 +121,9 @@ const YupaiCancelledPage: React.FC<ViewPageProps> = ({view, trail}) => {
         activeRowCount,
         readTable,
         readActiveRow,
-    }), [activeRow, activeRowCount, commands, readActiveRow, readTable, view]);
+        reload: loadData,
+        loadedAt: () => loadedAtRef.current,
+    }), [activeRow, activeRowCount, commands, loadData, readActiveRow, readTable, view]);
 
     const bridge = useMemo(() => createYupaiCancelledBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);

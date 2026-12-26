@@ -54,6 +54,8 @@ export type MonthProductionBridgeContext = {
     columns: AppColumnDef[];
     applyQuery: (next: MonthProductionQuery) => Promise<void>;
     readTable: () => FilterTableApi | null;
+    /** 月产量数据的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 function currentQuery(ctx: MonthProductionBridgeContext): UIField[] {
@@ -97,6 +99,8 @@ export function createMonthProductionBridge(read: () => MonthProductionBridgeCon
             'YWZZCPRate', 'VNZZCPRate',
         ],
         columnHints: productionColumnHints(),
+        readLoadedAt: () => read().loadedAt(),
+        refresh: () => read().applyQuery(read().query),
     });
 
     const snapshot = (): UISnapshotData => {

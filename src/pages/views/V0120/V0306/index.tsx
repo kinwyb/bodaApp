@@ -37,6 +37,7 @@ const OutStoreBillPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const [addOpen, setAddOpen] = useState(false);
     const [query, setQuery] = useState<OutStoreQuery | null>(null);
     const pendingQueryRef = useRef<(() => void) | null>(null);
+    const loadedAtRef = useRef<number | undefined>(undefined);
     const initialRange = useMemo<[Dayjs, Dayjs]>(() => [now(), now().add(1, 'day')], []);
 
     const settleQuery = useCallback(() => {
@@ -54,6 +55,8 @@ const OutStoreBillPage: React.FC<ViewPageProps> = ({view, trail}) => {
                 EndDate: query.endDate,
             });
             setBills(result.data ?? []);
+            // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
             setDetails([]);
             setSelected(null);
         } catch (error) {
@@ -100,6 +103,7 @@ const OutStoreBillPage: React.FC<ViewPageProps> = ({view, trail}) => {
         selected,
         readBillTable: () => billTableRef.current,
         readDetailTable: () => detailTableRef.current,
+        loadedAt: () => loadedAtRef.current,
     }), [view, query, applyQuery, commands, selected]);
     const bridge = useMemo(() => createOutStoreBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);

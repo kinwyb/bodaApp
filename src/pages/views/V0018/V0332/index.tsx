@@ -55,6 +55,7 @@ const MachineWeekPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);
     const [counts, setCounts] = useState<MachineCounts>({});
     const [loading, setLoading] = useState(false);
+    const loadedAtRef = useRef<number | undefined>(undefined);
 
     /** OrgChanged：当前系统组织变化且新组织在候选里时跟随 */
     useEffect(() => {
@@ -76,6 +77,8 @@ const MachineWeekPage: React.FC<ViewPageProps> = ({view, trail}) => {
             const data = await loadMachineWeek(query.year);
             setRows(data.rows);
             setCounts(data.counts);
+            // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
         } catch (error) {
             void message.error(ErrorMessage(error, t('数据加载失败')));
         } finally {
@@ -113,6 +116,7 @@ const MachineWeekPage: React.FC<ViewPageProps> = ({view, trail}) => {
         columns,
         applyQuery,
         readTable: () => tableRef.current,
+        loadedAt: () => loadedAtRef.current,
     }), [view, bridgeQuery, orgOptions, columns, applyQuery]);
     const bridge = useMemo(() => createMachineWeekBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);

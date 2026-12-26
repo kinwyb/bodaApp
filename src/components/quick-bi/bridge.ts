@@ -77,6 +77,8 @@ export type QuickBIBridgeContext = {
     openDetail: (rowId: string, field: string, tag?: string) => Promise<string>;
     readTable: () => FilterTableApi | null;
     readDetailTable: () => FilterTableApi | null;
+    /** 主表（KPI 月表）的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 function currentQuery(ctx: QuickBIBridgeContext): UIField[] {
@@ -123,6 +125,8 @@ export function createQuickBIBridge(config: QuickBIConfig, read: () => QuickBIBr
             业务单元: '业务单元（纵向合并列）',
             指标: 'KPI 指标名（纵向合并列）；detail.open 按行 + 月份列展开它的明细',
         },
+        readLoadedAt: () => read().loadedAt(),
+        refresh: () => read().applyQuery(read().query),
     });
     const detailBridge = createTableBridge({
         name: 'detail',

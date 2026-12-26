@@ -32,6 +32,7 @@ const SalaryGroupPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const [query, setQuery] = useState<SalaryGroupQuery | null>(null);
     const [loading, setLoading] = useState(false);
     const pendingQueryRef = useRef<(() => void) | null>(null);
+    const loadedAtRef = useRef<number | undefined>(undefined);
     const initialRange = useMemo<[Dayjs, Dayjs]>(() => [now().add(-1, 'day'), now()], []);
 
     const settleQuery = useCallback(() => {
@@ -50,6 +51,8 @@ const SalaryGroupPage: React.FC<ViewPageProps> = ({view, trail}) => {
                 OrderCode: query.orderCode,
             });
             setRows(result.data ?? []);
+            // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
         } catch (error) {
             void message.error(ErrorMessage(error, '数据加载失败'));
         } finally {
@@ -83,6 +86,7 @@ const SalaryGroupPage: React.FC<ViewPageProps> = ({view, trail}) => {
         query,
         applyQuery,
         readTable: () => tableRef.current,
+        loadedAt: () => loadedAtRef.current,
     }), [view, query, applyQuery]);
     const bridge = useMemo(() => createSalaryGroupBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);

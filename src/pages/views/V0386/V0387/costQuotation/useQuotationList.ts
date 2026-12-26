@@ -42,6 +42,7 @@ export function useQuotationList(mode: QuotationMode, view: string, columns: App
 
     /** 请求序号：连点查询 / 翻页时只认最后一次响应 */
     const seqRef = useRef(0);
+    const loadedAtRef = useRef<number | undefined>(undefined);
     /**
      * 桥的 query.set 在等这次查询真正落到表格再回执。
      *
@@ -76,6 +77,8 @@ export function useQuotationList(mode: QuotationMode, view: string, columns: App
             const res = await quotationApi.list(mode, query, {page, pageSize});
             if (seq !== seqRef.current) return;
             setRows(res.data);
+            // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
             setTotal(res.page.total);
             tableRef.current?.clearSelection();
             setActiveRow(null);
@@ -191,6 +194,7 @@ export function useQuotationList(mode: QuotationMode, view: string, columns: App
         applyQuery,
         openDetail,
         openCreate,
+        loadedAt: () => loadedAtRef.current,
     }), [activeRow, applyQuery, columns, commands, loading, mode, openCreate, openDetail, query, view]);
 
     return {

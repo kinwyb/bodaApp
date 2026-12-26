@@ -16,6 +16,8 @@ export type EfficiencyBridgeContext = {
     columns: AppColumnDef[];
     applyQuery: (next: EfficiencyQuery) => Promise<void>;
     readTable: () => FilterTableApi | null;
+    /** 效率报表数据的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 function currentQuery(query: EfficiencyQuery): UIField[] {
@@ -33,6 +35,8 @@ export function createEfficiencyBridge(
         columns: read().columns,
         rowKey: '_rowKey',
         readTable: () => read().readTable(),
+        readLoadedAt: () => read().loadedAt(),
+        refresh: () => read().applyQuery(read().query),
     });
     const query = () => currentQuery(read().query);
     const handlers: Record<string, UIBridgeHandler> = {

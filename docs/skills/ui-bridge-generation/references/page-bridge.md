@@ -85,8 +85,28 @@ export function createXxxBridge(read: () => XxxBridgeContext): UIBridgeHost {
 - `columnHints`：字段业务含义、枚举值、单位、格式。
 - `waitSelected`：页面按钮的 disabled 依赖 React state 时，等选中落地再回执。
 - `unreadableReason`：表在未激活标签页/加载中时说明为什么读不到。
+- `readLoadedAt`：数据加载时刻（`() => loadedAtRef.current`，在数据真正提交到表格之后写 `Date.now()`；失败不更新）。
+- `refresh`：重放当前 query、数据落地后 resolve 的刷新函数；失败要 reject。
+- `freshForMs`：允许的数据年龄，默认 60s。
+- `refreshBlockedReason`：页面忙/脏（编辑中、弹窗未提交）时返回不能刷新的原因，`null` = 可以刷。
 
 一页多表时给每张表不同 `name`。所有表的目录都常驻 `tables[]`，切换标签页只改变 `visible/readable`，不要换成另一份宿主。
+
+### 数据新鲜度
+
+给了 `readLoadedAt` + `refresh` 的表，桥会自动做「读前刷新」：
+
+- 快照里给模型 `stale` / `staleReason`（**只给结论，不给时间戳** —— 模型没有时钟；
+  判定是 `now - loadedAt > freshForMs`，时间算术在桥里）。
+- `<name>.page` / `<name>.row` 读之前若已过期且页面不忙，先 `await refresh()`，成功时
+  result 带 `refreshed: true`；页面忙、超时（4s）、失败（冷却 10s）时带 `stale` + `staleReason`。
+- **写命令一律不刷**：写靠 rev + 目标指纹保证写的是模型看到的那条。
+  读时刷新可能让行号、`total`、选中变化，所以 `refreshed: true` 就是在提醒模型重新确认。
+
+两个页面侧要点：`refresh` 必须 resolve 在**新数据提交到表格之后**（和 `applyQuery` 同一个约定），
+失败要 reject（别 resolve 一个 `{ok: false}`）；`readLoadedAt` 只在成功落地后更新。
+页面用 `data({unreadableReason})` 表达「正在加载」时，记得把同样的条件写进 `refreshBlockedReason`，
+避免读前刷新撞上正在飞的查询。
 
 ## Query
 

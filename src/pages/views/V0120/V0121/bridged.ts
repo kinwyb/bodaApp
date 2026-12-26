@@ -49,6 +49,8 @@ export type OrderInfoBridgeContext = {
     resolveMo: (mo: string) => Promise<ProductionMonitorOrder | null>;
     isShiftReady: (date: unknown) => boolean;
     shiftOptions: (date: unknown) => string[];
+    /** 订单数据的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 const GUIDE: UIGuide = {
@@ -284,6 +286,17 @@ export function createOrderInfoBridge(read: () => OrderInfoBridgeContext): UIBri
         keyFields: KEY_FIELDS,
         columnHints: COLUMN_HINTS,
         waitSelected: (rowId) => waitForActiveRow(read, rowId),
+        readLoadedAt: () => read().loadedAt(),
+        refresh: async () => {
+            const result = await read().applyQuery(read().query);
+            if (!result.ok) throw new Error(result.message);
+        },
+        refreshBlockedReason: () => {
+            const ctx = read();
+            if (ctx.dirtyCount > 0) return '有未保存的修改，先保存或放弃再刷新';
+            if (ctx.editing) return '正在编辑订单信息，先退出编辑态再刷新';
+            return null;
+        },
     });
 
     const writer = createFormWriter({

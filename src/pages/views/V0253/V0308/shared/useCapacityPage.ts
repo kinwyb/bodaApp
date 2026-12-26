@@ -92,6 +92,7 @@ export function useCapacityPage(
     const loadedContextRef = useRef<CapacityLoadedContext | null>(null);
     const initializedRef = useRef(false);
     const pendingQueryRef = useRef<(() => void) | null>(null);
+    const loadedAtRef = useRef<number | undefined>(undefined);
 
     const settleQuery = useCallback(() => {
         const settle = pendingQueryRef.current;
@@ -162,6 +163,8 @@ export function useCapacityPage(
                 changes,
                 loads,
             });
+            // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
             const next = {orgId: query.orgId, workPlace: query.workPlace};
             loadedContextRef.current = next;
             setLoadedContext(next);
@@ -183,6 +186,7 @@ export function useCapacityPage(
             };
             const loads = await loadCapacityLoads(config, query.orderCode);
             setData((current) => ({...current, loads}));
+            loadedAtRef.current = Date.now();
         } catch (error) {
             void message.error(ErrorMessage(error, t('数据加载失败')));
         } finally {
@@ -317,6 +321,7 @@ export function useCapacityPage(
         setOrderCode,
         setShowRate,
         applyQuery,
+        loadedAt: () => loadedAtRef.current,
         runQuery,
         toWeekTarget: (info: GridTableCellInfo): CapacityWeekDetailTarget | null => {
             const fieldName = info.field ?? '';

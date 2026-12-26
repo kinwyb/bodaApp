@@ -68,6 +68,7 @@ const ProcessPackPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const selectedPackRef = useRef<ProcessPack | null>(null);
     /** 列表请求序号：快速改款号时只认最后一次 */
     const packsSeqRef = useRef(0);
+    const loadedAtRef = useRef<number | undefined>(undefined);
     /** 查询落地后要不要自动选中第一行（翻页不选） */
     const autoSelectPackRef = useRef(false);
     /** 桥的 query.set 等这次请求落地再回执 */
@@ -143,6 +144,8 @@ const ProcessPackPage: React.FC<ViewPageProps> = ({view, trail}) => {
             const rows = result.data ?? [];
             snapshot = {ok: true, rows: rows.length};
             setPacks(rows);
+            // 工艺包列表真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
             setPage(1);
             resetDownstream();
             autoSelectPackRef.current = true;
@@ -382,6 +385,7 @@ const ProcessPackPage: React.FC<ViewPageProps> = ({view, trail}) => {
         setActiveTab: (tab: DetailTab) => handleActiveTabChange(tab),
         historyLandID: () => historyLandIDRef.current,
         detailLandID: () => detailLandIDRef.current,
+        loadedAt: () => loadedAtRef.current,
     }), [view, query, applyQuery, detail, activeTab, handleActiveTabChange]);
 
     const bridge = useMemo(() => createProcessPackBridge(() => bridgeContext), [bridgeContext]);

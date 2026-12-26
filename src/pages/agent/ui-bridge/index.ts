@@ -34,6 +34,7 @@ export {
 export { bridgedViewPaths, isBridgedView } from './bridged';
 export { createTableBridge, toUIColumns } from './table';
 export type { TableBridge, TableBridgeOptions, TableReadApi } from './table';
+export { DEFAULT_FRESH_MS, REFRESH_COOLDOWN_MS, REFRESH_TIMEOUT_MS } from './freshness';
 export { registerConfirmDialog, withConfirmDialogBridge } from './confirm-dialog';
 export type {
   ConfirmDialogDescription,

@@ -22,6 +22,8 @@ export type CapacityBridgeContext = {
     readTable: () => TableReadApi | null;
     applyQuery: (next: Partial<CapacityBridgeQuery>) => Promise<void>;
     guide: UIGuide;
+    /** 产能负荷数据的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 export function createCapacityBridge(read: () => CapacityBridgeContext): UIBridgeHost {
@@ -38,6 +40,8 @@ export function createCapacityBridge(read: () => CapacityBridgeContext): UIBridg
             ErrY: '预排异常负荷（累计工时）',
             ErrZ: '正式异常负荷（累计工时）',
         },
+        readLoadedAt: () => read().loadedAt(),
+        refresh: () => read().applyQuery({}),
     });
 
     const snapshot = (): UISnapshotData => {

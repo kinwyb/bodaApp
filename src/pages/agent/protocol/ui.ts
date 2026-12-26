@@ -41,8 +41,11 @@ import { KIND, UI_TYPE, newEnvelope } from './envelope';
  *   - 页面级 `query` = **数据查询**。业务层负责，改完重新请求（`query.set`），一次可能刷新整页；
  *   - 表级 `filters` = **表上的筛选**。桥**自动**对接 `FilterTable`（读 `getFilters`、
  *     写 `setFilters`），页面**不用为它写任何代码** —— 列上配了 `filterType` 就有。
+ * - v8：表上增加**数据新鲜度** `stale` / `staleReason`。
+ *   时间算术留在桥里（模型没有时钟，`ts` 也不发给它），只给它结论；
+ *   读 `data.page` / `data.row` 前桥会按 `now - loadedAt > T` 自动重查。
  */
-export const UI_SNAPSHOT_VERSION = 7;
+export const UI_SNAPSHOT_VERSION = 8;
 
 /**
  * 命令参数的类型。
@@ -291,6 +294,20 @@ export type UIDataSummary = {
   total: number;
   /** 已加载条数（纯前端列表等于 total；服务端分页时会小于 total） */
   loaded: number;
+  /**
+   * 这份数据**已经过期**：加载时刻距现在超过了页面允许的年龄 T（判定由桥做，见
+   * `ui-bridge/freshness.ts`）。省略 = 新鲜（绝大多数情况）。
+   *
+   * 为什么只有结论、没有时间戳：模型没有时钟，快照的 `ts` 也不发给它 ——
+   * 给它 epoch 只会让它做不可靠的减法/换时区。要「数据截至几点」由桥格式化成可读文本再说。
+   *
+   * 读到 `stale: true` 时：要最新数据照常取数（`<name>.page` / `<name>.row` 读之前桥会自动
+   * 刷新，成功时 result 带 `refreshed: true`）；不需要最新数据可以直接用，但要向用户说明
+   * 数据可能已过期。带 `staleReason` 说明桥**没法自动刷**（页面正在编辑、刷新超时/失败…）。
+   */
+  stale?: boolean;
+  /** `stale` 为 true 且没法自动刷新的原因（页面忙、刷新失败…）；能刷时不出现 */
+  staleReason?: string;
   columns: UIColumn[];
   /**
    * 这张表此刻的筛选条件（只有 `field` + 当前值，**不含 title / 类型 / 候选项** ——
@@ -483,6 +500,13 @@ export type UITablePatch = {
   readable?: boolean;
   readableReason?: string;
   visible?: boolean;
+  /**
+   * 数据是否过期（见 `UIDataSummary` 同名字段）。同样是**当前值**而不是变化量：
+   * 过期、以及刷新后恢复新鲜，都必须如实出现（编码成 `st-` / `st+`）。
+   */
+  stale?: boolean;
+  /** 没法自动刷新的原因；恢复新鲜后应被清掉（编码成 `stR=`，`st+` 表示作废） */
+  staleReason?: string;
   /** 底部统计行的显示行号；null = 没有统计行 */
   summaryRow?: number | null;
   /** 激活行的显示行号（0 起，与 `<name>.page` 的 offset 同一套坐标）；null = 没有激活行 */

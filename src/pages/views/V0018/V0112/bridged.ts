@@ -47,6 +47,8 @@ export type BIReportBridgeContext = {
     /** 结果表的列目录（随报表变化） */
     tableColumns: ColumnsDefine;
     tableLoading: boolean;
+    /** 报表结果的加载时刻（ms）；查询落地后更新，供界面桥判定 stale */
+    tableLoadedAt?: number;
     /** 查询确认框是否已弹出（弹出期间拒绝重复提交） */
     confirming: boolean;
     readTable: () => GridTableApi | null;
@@ -193,6 +195,12 @@ export function createBIReportBridge(read: () => BIReportBridgeContext): UIBridg
         columns: read().tableColumns,
         rowKey: BI_REPORT_ROW_KEY,
         readTable: () => read().readTable(),
+        readLoadedAt: () => read().tableLoadedAt,
+        /*
+         * 本页重新查询必须走 report.query（waitConfirm，用户确认后才查库）——
+         * 读前自动刷新会绕过那道确认闸，所以只标 stale、不自动刷。
+         */
+        refreshBlockedReason: () => '本页查询需要用户确认：用 report.query 重新查询',
     });
 
     const handlers: Record<string, UIBridgeHandler> = {

@@ -53,6 +53,8 @@ export type MachineWeekBridgeContext = {
     columns: AppColumnDef[];
     applyQuery: (next: MachineWeekQuery) => Promise<void>;
     readTable: () => FilterTableApi | null;
+    /** 机台周数据的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 function currentQuery(ctx: MachineWeekBridgeContext): UIField[] {
@@ -112,6 +114,8 @@ export function createMachineWeekBridge(read: () => MachineWeekBridgeContext): U
             'YWMZUtilizationRate12', 'VNMZUtilizationRate12',
         ],
         columnHints: machineColumnHints(),
+        readLoadedAt: () => read().loadedAt(),
+        refresh: () => read().applyQuery(read().query),
     });
 
     const snapshot = (): UISnapshotData => {

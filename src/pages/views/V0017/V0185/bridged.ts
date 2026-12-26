@@ -47,6 +47,8 @@ export type MenuBridgeContext = {
     save: () => Promise<MenuActionResult>;
     move: (direction: 'up' | 'down') => Promise<MenuActionResult>;
     reload: () => Promise<void>;
+    /** 功能树数据的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 const GUIDE: UIGuide = {
@@ -219,6 +221,14 @@ export function createMenuBridge(read: () => MenuBridgeContext): UIBridgeHost {
         keyFields: MENU_KEY_FIELDS,
         columnHints: MENU_COLUMN_HINTS,
         waitSelected: (rowId) => waitForSelection(read, rowId),
+        readLoadedAt: () => read().loadedAt(),
+        refresh: () => read().reload(),
+        refreshBlockedReason: () => {
+            const ctx = read();
+            if (ctx.saving) return '正在保存，稍后再刷新';
+            if (ctx.dirty) return '表单有未保存的修改，先保存或取消再刷新';
+            return null;
+        },
     });
 
     const writer = createFormWriter({

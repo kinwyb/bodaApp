@@ -98,6 +98,7 @@ const ProcessPackBomMatrixPage: React.FC<ViewPageProps> = ({view, trail}) => {
 
     /** 一次列表请求的等待者（query.set 等请求落地再回执） */
     const pendingListRef = useRef<((result: PackListResult) => void) | null>(null);
+    const loadedAtRef = useRef<number | undefined>(undefined);
     const settleList = useCallback((result: PackListResult) => {
         const settle = pendingListRef.current;
         pendingListRef.current = null;
@@ -129,6 +130,8 @@ const ProcessPackBomMatrixPage: React.FC<ViewPageProps> = ({view, trail}) => {
             currentPackIDRef.current = '';
             currentMaterialKeyRef.current = '';
             setPacks(rows);
+            // 工艺包列表真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
         } catch (err) {
             snapshot = {ok: false, rows: 0};
             void message.error(ErrorMessage(err, t('数据加载失败')));
@@ -357,6 +360,7 @@ const ProcessPackBomMatrixPage: React.FC<ViewPageProps> = ({view, trail}) => {
         readTable,
         materialsLandID: () => materialsLandIDRef.current,
         matrixLandID: () => matrixLandIDRef.current,
+        loadedAt: () => loadedAtRef.current,
         commands,
     }), [view, query, reloadList, focusedBom, activeKey, readTable, commands]);
 

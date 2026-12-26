@@ -52,6 +52,8 @@ export type YupaiCompleteGroupBridgeContext = {
     query: YupaiCompleteGroupQuery;
     applyQuery: (next: YupaiCompleteGroupQuery) => Promise<void>;
     readTable: () => FilterTableApi | null;
+    /** 已下单汇总的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 function currentQuery(query: YupaiCompleteGroupQuery): UIField[] {
@@ -128,6 +130,8 @@ export function createYupaiCompleteGroupBridge(read: () => YupaiCompleteGroupBri
             USDMoney: '美元金额；人民币合同为 0（界面显示为空）',
             NoSendNum: '欠发货数 = NC合同下单数 - 发货数',
         },
+        readLoadedAt: () => read().loadedAt(),
+        refresh: () => read().applyQuery(read().query),
     });
 
     const snapshot = (): UISnapshotData => {

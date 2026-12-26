@@ -11,6 +11,8 @@ export type SewProcessBridgeContext = {
     columns: AppColumnDef[];
     readTable: () => FilterTableApi | null;
     applyQuery: (next: SewProcessQuery) => Promise<void>;
+    /** 缝制工艺列表的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
     openDetail: (row: SewProcess) => void;
 };
 
@@ -77,6 +79,8 @@ export function createSewProcessBridge(read: () => SewProcessBridgeContext): UIB
             SewProcessName: '缝制工艺名称',
             SewProcessID: '缝制工艺主键；行数据里的 rowId 就是它',
         },
+        readLoadedAt: () => read().loadedAt(),
+        refresh: () => read().applyQuery(read().query),
     });
 
     const setQuery: UIBridgeHandler = async (params) => {

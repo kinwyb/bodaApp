@@ -94,6 +94,8 @@ const YupaiOrderPage: React.FC<ViewPageProps> = ({view, trail}) => {
                 // http 直返的形状里没有它们
                 const res = await yupaiService.list();
                 setDataSource(res.data ?? []);
+                // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+                loadedAtRef.current = Date.now();
             } catch (error) {
                 void message.error(error instanceof ApiError ? error.message : '加载预订单失败');
             } finally {
@@ -391,6 +393,7 @@ const YupaiOrderPage: React.FC<ViewPageProps> = ({view, trail}) => {
 
     /** 读激活行的最新值（走 ref；与 readTable 同一条「交给桥自己来读」的路子） */
     const readActiveRow = useCallback(() => activeRowRef.current, []);
+    const loadedAtRef = useRef<number | undefined>(undefined);
 
     /** 交给桥的状态与能力快照：桥通过取值函数读它，不直接持有 */
     const bridgeContext = useMemo<YupaiOrderBridgeContext>(
@@ -401,6 +404,8 @@ const YupaiOrderPage: React.FC<ViewPageProps> = ({view, trail}) => {
             activeRowCount,
             readTable,
             readActiveRow,
+            reload,
+            loadedAt: () => loadedAtRef.current,
         }),
         [
             view,
@@ -409,6 +414,7 @@ const YupaiOrderPage: React.FC<ViewPageProps> = ({view, trail}) => {
             activeRowCount,
             readTable,
             readActiveRow,
+            reload,
         ],
     );
 

@@ -146,6 +146,8 @@ export type BomMatrixBridgeContext = {
      * 桥要用它算页数、写回执。
      */
     reloadList: (query: packBomMatrixListReq, page: number) => Promise<MatrixListResult>;
+    /** 主表（包装 BOM 列表）的加载时刻（ms）；列表数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
     /**
      * 页面顶部命令条（新增 / 编辑 / 复制 / 发布 / 工艺矩阵 / 删除 / 刷新）。
      *
@@ -365,6 +367,12 @@ export function createBomMatrixBridge(read: () => BomMatrixBridgeContext): UIBri
         columnHints: LIST_COLUMN_HINTS,
         // 选中 = 让下方换成这个矩阵的明细：不等详情落地就回执，接下来的 items.page 会取到上一份矩阵
         waitSelected: (rowId) => waitForMatrixDetail(read, rowId),
+        readLoadedAt: () => read().loadedAt(),
+        refresh: async () => {
+            const ctx = read();
+            const result = await ctx.reloadList(ctx.query, ctx.page);
+            if (!result.ok) throw new Error('重新查询列表失败');
+        },
     });
 
     /** 三张明细表的读能力：name 是命令前缀，也是快照里的定位键 */

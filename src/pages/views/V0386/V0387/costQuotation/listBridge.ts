@@ -26,6 +26,8 @@ export type QuotationListBridgeContext = {
     applyQuery: (next: QuotationQuery) => Promise<boolean>;
     openDetail: (row: DesignCostList) => void;
     openCreate: (kind: 'custom' | 'copy') => void;
+    /** 报价列表的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 const LOADING_REASON = '报价列表正在重新查询，稍等片刻再取数';
@@ -66,6 +68,12 @@ export function createQuotationListBridge(
         unreadableReason: () => (read().loading ? LOADING_REASON : '报价列表还没有挂载'),
         keyFields: ['StyleCode', 'ProductName', 'OrderCode', 'CheckUser', 'DesignStyleID'],
         waitSelected: (rowId) => waitSelected(read, rowId),
+        readLoadedAt: () => read().loadedAt(),
+        refresh: async () => {
+            const ok = await read().applyQuery(read().query);
+            if (!ok) throw new Error('重新查询报价列表失败');
+        },
+        refreshBlockedReason: () => (read().loading ? LOADING_REASON : null),
     });
 
     const queryFields = (): UIField[] => {

@@ -117,6 +117,7 @@ const NCPackBomMatrixPage: React.FC<ViewPageProps> = ({view, trail}) => {
      */
     const currentMatrixIDRef = useRef<string>('');
     const loadingMatrixIDRef = useRef<string>('');
+    const loadedAtRef = useRef<number | undefined>(undefined);
 
     const loadMatrix = useCallback(async (matrixID?: string) => {
         if (!matrixID || matrixID === currentMatrixIDRef.current || matrixID === loadingMatrixIDRef.current) {
@@ -183,6 +184,8 @@ const NCPackBomMatrixPage: React.FC<ViewPageProps> = ({view, trail}) => {
             setSelectedMatrix(null);
             setDatas(rows);
             setTotalRows(snapshot.total)
+            // 列表数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
         } catch (err) {
             // 失败要如实说：桥不能拿 rows:0 当成「没有匹配数据」回给模型
             snapshot = {ok: false, page, rows: 0, total: 0};
@@ -385,6 +388,7 @@ const NCPackBomMatrixPage: React.FC<ViewPageProps> = ({view, trail}) => {
             query, page, pageSize: PAGE_SIZE, totalRows,
             readListTable: () => tableRef.current,
             reloadList,
+            loadedAt: () => loadedAtRef.current,
             commands,
         }),
         [view, bomMatrix, activeKey, readTable, isReady, query, page, totalRows, reloadList, commands],

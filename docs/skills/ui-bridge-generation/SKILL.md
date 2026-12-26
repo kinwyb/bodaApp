@@ -58,6 +58,8 @@ description: 为 bodaWay 页面生成、补全或审查 bridged.ts 界面桥。�
 - 纯确认的 `waitConfirm` 命令提供 `execute` + `describeApproval`，并在宿主上暴露 `approval(actionId, params)`；有 `params` 改变目标时要按参数解析 target；
 - 业务事件；
 - 必要时给 `visible`、`readable`、`active`、`selection` 覆盖值；
+- 数据新鲜度（可选）：给 `createTableBridge` 传 `readLoadedAt` + `refresh`（忙/脏时再给 `refreshBlockedReason`），
+  读前会自动判断是否过期并重查 —— 详见 `references/page-bridge.md` 的「数据新鲜度」；
 - 页面结构真正依赖异步数据时才给 `ready()`。
 
 ### 3. 接入页面

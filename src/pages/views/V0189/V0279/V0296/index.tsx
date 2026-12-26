@@ -28,11 +28,15 @@ const DeliverPlanPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const tableRef = useRef<FilterTableApi | null>(null);
     const [rows, setRows] = useState<YupaiOrderCompleteDeliverPlanRow[]>([]);
     const [loading, setLoading] = useState(false);
+    const loadedAtRef = useRef<number | undefined>(undefined);
 
     const loadData = useCallback(async () => {
         setLoading(true);
         try {
-            setRows(await yupaiService.completeDeliverPlan());
+            const next = await yupaiService.completeDeliverPlan();
+            setRows(next);
+            // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
         } catch (error) {
             void message.error(ErrorMessage(error, '数据加载失败'));
         } finally {
@@ -56,7 +60,9 @@ const DeliverPlanPage: React.FC<ViewPageProps> = ({view, trail}) => {
         view,
         readTable: () => tableRef.current,
         commands,
-    }), [view, commands]);
+        reload: loadData,
+        loadedAt: () => loadedAtRef.current,
+    }), [view, commands, loadData]);
     const bridge = useMemo(() => createDeliverPlanBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);
 

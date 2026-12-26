@@ -33,6 +33,10 @@ export type YupaiCancelledBridgeContext = {
     activeRowCount: number;
     readTable: () => FilterTableApi | null;
     readActiveRow: () => YupaiOrder | null;
+    /** 按当前条件重新加载（命令条「刷新」走的同一个入口） */
+    reload: () => Promise<void>;
+    /** 预排取消列表的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 async function waitForActiveRow(
@@ -69,6 +73,8 @@ export function createYupaiCancelledBridge(read: () => YupaiCancelledBridgeConte
             'DelUser',
         ],
         waitSelected: (rowId) => waitForActiveRow(() => read().readActiveRow(), rowId),
+        readLoadedAt: () => read().loadedAt(),
+        refresh: () => read().reload(),
     });
 
     const snapshot = (): UISnapshotData => {

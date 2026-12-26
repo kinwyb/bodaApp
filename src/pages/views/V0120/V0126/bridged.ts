@@ -21,6 +21,8 @@ export type ProduceDataBridgeContext = {
     activeRow: MisProduceDataRow | null;
     applyQuery: (next: ProduceDataQuery) => Promise<void>;
     readTable: () => FilterTableApi | null;
+    /** 产量数据的加载时刻（ms）；数据真正提交到表格后才更新 */
+    loadedAt: () => number | undefined;
 };
 
 const GUIDE: UIGuide = {
@@ -56,6 +58,8 @@ export function createProduceDataBridge(read: () => ProduceDataBridgeContext): U
             Qty: '挡车产量',
             CheckQty: '越南为入库数量，其它组织为检验数量',
         },
+        readLoadedAt: () => read().loadedAt(),
+        refresh: () => read().applyQuery(read().query),
     });
     const handlers: Record<string, UIBridgeHandler> = {
         ...tableBridge.handlers,

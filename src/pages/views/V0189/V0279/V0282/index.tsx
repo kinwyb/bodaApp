@@ -84,6 +84,7 @@ const PrescheduleSummaryPage: React.FC<ViewPageProps> = ({view, trail}) => {
      * 请求真的回来 —— 否则回执补丁里的行数还是旧值，模型会以为查询没生效。
      */
     const pendingQueryRef = useRef<(() => void) | null>(null);
+    const loadedAtRef = useRef<number | undefined>(undefined);
     const settleQuery = useCallback(() => {
         const settle = pendingQueryRef.current;
         pendingQueryRef.current = null;
@@ -93,7 +94,10 @@ const PrescheduleSummaryPage: React.FC<ViewPageProps> = ({view, trail}) => {
     const loadData = useCallback(async () => {
         setLoading(true);
         try {
-            setOrders(await yupaiService.groupQuery(query.startDate, query.endDate, query.dateType));
+            const rows = await yupaiService.groupQuery(query.startDate, query.endDate, query.dateType);
+            setOrders(rows);
+            // 数据真正提交到表格之后才记加载时刻（失败不更新），供桥判定 stale
+            loadedAtRef.current = Date.now();
         } catch (error) {
             void message.error(ErrorMessage(error, '数据加载失败'));
         } finally {
@@ -162,6 +166,7 @@ const PrescheduleSummaryPage: React.FC<ViewPageProps> = ({view, trail}) => {
         query,
         applyQuery,
         readTable: () => tableRef.current,
+        loadedAt: () => loadedAtRef.current,
     }), [view, query, applyQuery]);
 
     /**

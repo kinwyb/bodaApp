@@ -122,6 +122,7 @@ const KnitCapacityPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
         readTable: () => page.tableRef.current,
         applyQuery: applyBridgeQuery,
         guide: WEAVING_GUIDE,
+        loadedAt: () => page.loadedAt(),
     }), [view, page, commands, applyBridgeQuery]);
     const bridge = useMemo(() => createWeavingCapacityBridge(() => bridgeContext), [bridgeContext]);
     useUIBridgeHost(view, bridge);

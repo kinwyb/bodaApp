@@ -25,6 +25,7 @@
 - [ ] 关键字段有 `columnHints`。
 - [ ] 依赖选中态的业务按钮配置了 `waitSelected` 或等价等待。
 - [ ] enum 过滤依赖 `.filter.options`，不把候选值塞进快照。
+- [ ] 接了数据新鲜度：`readLoadedAt` 在数据落地后写、失败不更新；`refresh` 重放当前 query，落地后 resolve、失败 reject；忙/脏时 `refreshBlockedReason` 给原因。
 
 ## 命令
 
@@ -70,5 +71,6 @@
 - [ ] 开发环境打开页面，`ui_observe` 能看到 guide/query/tables/actions。
 - [ ] 读取一条表格数据，确认行号与屏幕顺序一致。
 - [ ] 执行一个纯读命令、一个状态变化命令，确认回执档位合理。
+- [ ] 等超过 `freshForMs` 后取数：`data.page` 前应自动刷新（result 带 `refreshed: true`）；页面忙时返回 `stale` + `staleReason`。
 - [ ] 分身模式执行一个纯确认命令：应出审批框；允许后执行、拒绝不执行；审批期间改选中应作废。
 - [ ] 如果接了弹窗，打开后确认页面层被 form 层覆盖，关闭后恢复。
