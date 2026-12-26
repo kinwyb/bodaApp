@@ -1,4 +1,13 @@
-import React, {Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
+import React, {
+    Suspense,
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+    useSyncExternalStore
+} from 'react';
 import type {MenuProps} from 'antd';
 import {Avatar, Badge, Button, Dropdown, Input, Layout, Menu, Spin, Tag, theme, Tooltip, Typography} from 'antd';
 import {
@@ -39,12 +48,7 @@ import {useFilesDock} from '../store/files-dock-context';
 import {buildTabKey, instanceOfParams, sameParams} from '../store/tab-key';
 import {TabActiveContext} from '../store/tab-active-context';
 import {TabTitleContext, type TabTitleScope} from '../store/tab-title-context';
-import {
-    clearTabSnapshot,
-    readTabSnapshot,
-    writeTabSnapshot,
-    type TabSnapshotMeta,
-} from '../store/tab-snapshot';
+import {clearTabSnapshot, readTabSnapshot, type TabSnapshotMeta, writeTabSnapshot,} from '../store/tab-snapshot';
 import type {DesktopMenu} from '../api';
 import {getHttpTraceEnabled, setActiveView, subscribeHttpTrace} from '../api/http-trace';
 import {filterAvailableMenuTree} from '../services';
@@ -750,7 +754,7 @@ const MainLayout: React.FC<{
     useEffect(() => {
         const active = openTabs.find((tab) => tab.key === activeTab);
         const title = active ? displayTitle(active, t) : '';
-        document.title = title ? `${title} - bodaWay` : 'bodaWay';
+        document.title = title ? `${title} - AI Worker` : 'AI Worker';
     }, [openTabs, activeTab, t]);
 
 
@@ -781,7 +785,7 @@ const MainLayout: React.FC<{
                         flex: '0 0 auto',
                     }}
                 >
-                    {collapsed ? 'AM' : 'AI MES'}
+                    {collapsed ? 'AW' : 'AI数字员工'}
                 </div>
                 <div className="main-sider-menu">
                     {menuLoading ? (
