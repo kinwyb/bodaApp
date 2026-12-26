@@ -46,6 +46,7 @@ import ContextTabs, {type ContextTabsHandle} from '../components/context-tabs';
 import WorkbenchFilePanel from './WorkbenchFilePanel';
 import {useFilesDock} from '../store/files-dock-context';
 import {buildTabKey, instanceOfParams, sameParams} from '../store/tab-key';
+import {tabsToRecycle} from '../store/tab-limit';
 import {TabActiveContext} from '../store/tab-active-context';
 import {TabTitleContext, type TabTitleScope} from '../store/tab-title-context';
 import {clearTabSnapshot, readTabSnapshot, type TabSnapshotMeta, writeTabSnapshot,} from '../store/tab-snapshot';
@@ -113,6 +114,10 @@ const HttpLogPanel = React.lazy(() => import('./HttpLogPanel'));
 const HOME_TAB: TabMeta = {key: 'dashboard', view: '', label: '工作台', trail: []};
 /** 文件浏览：主界面内置页签（不在菜单树里）；可被工作台固定到右栏 */
 const FILES_TAB: TabMeta = {key: 'files', view: '__files__', label: '文件浏览', trail: []};
+
+/** 固定页签不参与页签上限计数，也不可关闭 */
+const isClosableTab = (tab: TabMeta): boolean =>
+    tab.key !== HOME_TAB.key && tab.key !== FILES_TAB.key;
 
 /**
  * 主界面变窄时自动收起左侧菜单（220px → 80px），把空间让给内容区。
@@ -582,6 +587,28 @@ const MainLayout: React.FC<{
     );
 
     /**
+     * ui_navigate 打开页面前的页签回收。
+     *
+     * 只挂在 agent 的工作台宿主上，用户点菜单/页面里 openView 都不经过这里：
+     * 长期运行的 agent 不断开新页签会让 keep-alive 的页面实例无限累积，
+     * 到上限后先关掉旧业务页签（当前激活页与目标页除外）。
+     */
+    const recycleTabs = useCallback(
+        (view: string, params?: Record<string, unknown>) => {
+            const handle = tabsRef.current;
+            if (!handle) return;
+            const targetKey = buildTabKey(view, instanceOfParams(params));
+            const closing = tabsToRecycle(
+                handle.getTabs().filter(isClosableTab),
+                targetKey,
+                handle.getActiveKey(),
+            );
+            if (closing.length > 0) handle.closeTabs(closing);
+        },
+        [],
+    );
+
+    /**
      * 暴露给业务页面的跳转能力，见 store/tabs.tsx。
      * 页面只依赖「传 View + 参数」这个抽象，不关心底层的标签页状态怎么存 ——
      * 所以将来若把标签页改成 URL 驱动，只需换掉这里的实现，页面代码不用动。
@@ -634,6 +661,7 @@ const MainLayout: React.FC<{
         navigation: () => navItems,
         // 菜单里有没有这一项（不论接没接桥）：桥用它把 navigate 的失败原因说准
         canOpen: (view) => menuMetaMap.has(view),
+        recycleTabs,
         openView: (view, params) => tabsApi.openView(view, params),
     });
 
@@ -900,7 +928,7 @@ const MainLayout: React.FC<{
                                 className="main-tabs"
                                 initialTabs={initialTabs.tabs}
                                 initialActiveKey={initialTabs.activeKey}
-                                isClosable={(tab) => tab.key !== HOME_TAB.key && tab.key !== FILES_TAB.key}
+                                isClosable={isClosableTab}
                                 hiddenKeys={filesHiddenKeys}
                                 renderLabel={(tab) => displayTitle(tab, t)}
                                 renderContent={renderTabContent}

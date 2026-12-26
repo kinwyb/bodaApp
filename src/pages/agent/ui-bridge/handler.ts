@@ -907,6 +907,9 @@ async function runNavigate(
     );
   }
 
+  // 长期运行的 agent 会不断开新页签（keep-alive 让页面实例常驻内存）：
+  // 导航前先回收旧业务页签；只走 ui_navigate，用户手动开页面不会触发
+  workbench.recycleTabs?.(view);
   workbench.openView(view);
   if (!(await waitForReady(view, NAVIGATE_TIMEOUT_MS))) {
     /*

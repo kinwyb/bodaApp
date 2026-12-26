@@ -132,6 +132,14 @@ export type UIWorkbenchHost = {
   canOpen?: (view: string) => boolean;
   /** 打开或激活一个页面，等价于点左侧菜单 */
   openView: (view: string, params?: Record<string, unknown>) => void;
+  /**
+   * 回收旧业务页签（当前激活页签与即将打开的目标页签除外）。
+   *
+   * 由 ui_navigate 打开页面前调用：长期运行的 agent 会不断开新页签（keep-alive
+   * 让页面实例常驻内存），到上限后先回收旧的。只走 agent 导航这条路，
+   * 用户手动打开页面不会触发；工作台、文件浏览等固定页签不参与。
+   */
+  recycleTabs?: (view: string, params?: Record<string, unknown>) => void;
 };
 
 /**
