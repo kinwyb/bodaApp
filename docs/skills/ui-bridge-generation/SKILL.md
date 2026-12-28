@@ -31,7 +31,7 @@ description: 为 bodaWay 页面生成、补全或审查 bridged.ts 界面桥。�
 - **宿主存 getter**。页面传入 `read: () => context`，桥在被调用那一刻读取最新 state、ref、命令和表单。不要在创建 bridge 时把 state 拷成一份。
 - **快照是目录，不是数据**。表格只给 `name/rowKey/columns/total/sorts/filters/selection`；行数据用 `<表名>.page` 或 `<表名>.row` 按需取。
 - **动作只能有一个来源**。页面命令来自 `CommandItem`，表格命令来自 `createTableBridge`，字段命令来自 `createFormWriteActions`。不要另写一份平行命令表。
-- **确认动作拆成“弹窗入口 + execute”**。`waitConfirm` 命令若要支持分身审批，`CommandItem` 必须同时提供 `execute()`（纯执行，不含弹窗）和 `describeApproval()`（从当前真实选中行/表单合成标题、摘要、target）；页面桥用 `approval(actionId, params)` 暴露它。分身模式下桥回 `pendingApproval`，用户允许后直接走 `execute`，不再弹页面框。需要输入内容（删除原因、订单号）的确认框不迁移。
+- **确认动作拆成“弹窗入口 + execute”**。`waitConfirm` 命令若要支持分身审批，`CommandItem` 必须同时提供 `execute()`（纯执行，不含弹窗）和 `describeApproval()`（从当前真实选中行/表单合成标题、摘要、target）；页面桥用 `approval(actionId, params)` 暴露它。分身模式下桥回 `pendingApproval`，用户允许后直接走 `execute`，不再弹页面框。需要输入内容（删除原因、订单号）的确认框不迁移；非分身模式下可经 `onClick(params)` 把 agent 传来的值预填进确认框，确认仍由用户手动点。
 - **弹窗优先套通用桥**。普通单表单弹窗用 `createDialogFormBridge`，表格 / 明细弹窗用 `createDialogRowsBridge`；只有上传、穿梭框、逐行按钮等交互确实不匹配时，才在页面私有目录手写 `UIDialogHost`。
 - **页面不处理协议细节**。rev、结构指纹、full/patch/result、事件抑制、弹窗覆盖都由公共桥处理。页面只描述当前视野和命令语义。
 - **异步查询等新数据落地再回执**。`query.set` 的回执补丁从**表格**读行数，不是从接口返回值读；只 `setState` 就返回，会把上一次查询的行数当成新条件的结果。刷新期间表格必须 `readable:false`，不能让 `data.page` 读到旧行。

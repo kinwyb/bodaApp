@@ -9,6 +9,8 @@ import {createPageTranslator} from '@/i18n';
 
 const t = createPageTranslator("V0189_V0279_V0280");
 
+/** 非分身模式下由 agent 从对话里带进来的订单号（只用于预填确认框） */
+const COPY_ORDER_CODE_PARAM = 'orderCode';
 
 /**
  * 已下订单复制：先按订单号把订单查出来，再打开一份「复制」表单。
@@ -28,9 +30,20 @@ export const copyOrderedCommand: YupaiOrderCommandFactory = ({message, modal, op
     icon: <CopyOutlined/>,
     // 点下去只弹「输入订单号」的确认框，表单在弹窗关闭后才打开：agent 调它只会收到「已触发、等用户确认」
     waitConfirm: true,
-    onClick: () => {
+    params: [{
+        name: COPY_ORDER_CODE_PARAM,
+        type: 'text',
+        hint: '用户已给出要复制的订单号时传入，会预填到确认框；用户没给就不要编，留给用户在弹窗里填',
+    }],
+    onClick: (params) => {
+        /*
+         * 非分身模式：桥把 ui_act 的 params 交给 onClick，用户已在对话里给过的订单号
+         * 直接预填进输入框，省得再敲一遍。查询仍由用户在弹窗里手动点。
+         */
+        const rawOrderCode = params?.[COPY_ORDER_CODE_PARAM];
+        const presetOrderCode = typeof rawOrderCode === 'string' ? rawOrderCode.trim() : '';
         // confirm 是命令式弹窗，外部拿不到输入框的 state，用闭包变量带出输入值（同 delete 的删除原因）
-        let orderCode = '';
+        let orderCode = presetOrderCode;
         /**
          * 校验通过的订单。
          *
@@ -49,7 +62,8 @@ export const copyOrderedCommand: YupaiOrderCommandFactory = ({message, modal, op
                 label: '订单号',
                 type: 'text',
                 required: true,
-                hint: '用户输入；查询通过后才会打开复制表单，agent 不能代填或代点查询',
+                value: presetOrderCode || undefined,
+                hint: '用户必须在弹窗里确认查询，对话里给出的订单号会预填、可修改；查询通过后才会打开复制表单，agent 不能代点查询',
             }],
         });
         modal.confirm({
@@ -60,6 +74,7 @@ export const copyOrderedCommand: YupaiOrderCommandFactory = ({message, modal, op
                     <Input
                         autoFocus
                         allowClear
+                        defaultValue={presetOrderCode}
                         placeholder={t("请输入要复制的订单号")}
                         onChange={(event) => {
                             orderCode = event.target.value;

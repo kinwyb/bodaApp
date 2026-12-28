@@ -41,7 +41,8 @@ export const deleteCommand: YupaiOrderCommandFactory = ({message, modal, getSele
         key: 'cancel',
         label: t("取消"),
         icon: <CloseOutlined/>,
-        // 真人点击仍走页面确认框；分身模式审批通过后由桥直接调 execute
+        // 真人点击仍走页面确认框；分身模式审批通过后由桥直接调 execute；
+        // 非分身模式下 agent 传来的 params 用来预填确认框（用户仍要手动点确认）
         waitConfirm: true,
         disabled: !hasSelection,
         menuCode:'B956B76C-387B-4898-8B19-D457DDCB51C0',
@@ -51,12 +52,17 @@ export const deleteCommand: YupaiOrderCommandFactory = ({message, modal, getSele
             required: true,
             hint: '删除原因，必须来自用户明确给出的原因；不能由模型自行编造',
         }],
-        onClick: () => {
+        onClick: (params) => {
             const targets = getSelectedRows();
             if (targets.length < 1) {
                 message.warning(t("请选择至少一条数据")).then();
                 return;
             }
+            /*
+             * 非分身模式：用户已在对话里说过原因，桥把 ui_act 的 params 交给 onClick，
+             * 这里把原因预填进输入框，省得用户再敲一遍。确认仍由用户在弹窗里手动点。
+             */
+            const presetReason = readCancelReason(params);
             const title = targets.length > 1
                 ? '确定删除选中的订单'
                 : `确认删除订单: ${targets[0].OrderCode} 款式: ${targets[0].StyleCode} ？`;
@@ -77,11 +83,12 @@ export const deleteCommand: YupaiOrderCommandFactory = ({message, modal, getSele
                     label: '删除原因',
                     type: 'textarea',
                     required: true,
-                    hint: '用户必须在弹窗里填写，最多 200 字；agent 不能代填或代点确认',
+                    value: presetReason || undefined,
+                    hint: '用户必须在弹窗里确认，最多 200 字；对话里给出的原因会预填、可修改；agent 不能代点确认',
                 }],
             });
             // 删除原因：confirm 是命令式调用，外部拿不到输入框的 state，用闭包变量带出提交值
-            let memo = '';
+            let memo = presetReason;
             modal.confirm({
                 icon: <ExclamationCircleOutlined/>,
                 title,
@@ -93,6 +100,7 @@ export const deleteCommand: YupaiOrderCommandFactory = ({message, modal, getSele
                             autoFocus
                             maxLength={200}
                             showCount
+                            defaultValue={presetReason}
                             placeholder={t("请填写删除原因")}
                             onChange={(event) => {
                                 memo = event.target.value;

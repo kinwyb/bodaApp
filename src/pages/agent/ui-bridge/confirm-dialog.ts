@@ -5,7 +5,8 @@
  * `ui_observe` 仍会返回下面的列表页快照，模型只能反复 observe，看不出“现在有一个确认框”。
  *
  * 页面在弹窗打开时登记一份描述，`composeSnapshot` 就会像普通弹窗一样切到 `form` 段，
- * 并把 `mode` 标成 `confirm`。确认框没有 `form.*` 命令：输入与确认仍由用户在界面上完成。
+ * 并把 `mode` 标成 `confirm`。确认框没有 `form.*` 命令：输入与确认仍由用户在界面上完成
+ * （非分身模式下 agent 的 `ui_act.params` 可由页面预填成初始值，但不会代点确认）。
  */
 
 import type { App } from 'antd';
@@ -19,7 +20,12 @@ export type ConfirmDialogField = {
   id?: string;
   label: string;
   type?: 'text' | 'textarea';
-  /** 打开弹窗时的初始值（大多数确认框为空） */
+  /**
+   * 打开弹窗时的初始值（大多数确认框为空）。
+   *
+   * 非分身模式下页面可把 agent 传入的 `ui_act.params` 预填到这里省掉用户重复输入；
+   * 确认仍由用户自己点，确认框不提供代填 / 代点命令。
+   */
   value?: string;
   required?: boolean;
   hint?: string;

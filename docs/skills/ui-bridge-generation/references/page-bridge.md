@@ -176,6 +176,7 @@ actions: ctx.commands.map((item) => ({
     group: 'toolbar',
     danger: item.danger,
     waitConfirm: item.waitConfirm,
+    params: item.params,
     disabled: item.disabled,
     disabledReason: item.disabled ? '需要先选中一行：用 data.select 传 rowId' : undefined,
 }))
@@ -213,13 +214,15 @@ return {
 return {
     snapshot,
     handlers,
-    approval: (actionId, params) => approvalForCommand(read().commands, actionId),
+    approval: (actionId, params) => approvalForCommand(read().commands, actionId, params),
 };
 ```
 
 - `describeApproval` 必须从当前真实选中行/表单取值，不能写死，也不能让模型生成；返回 `null` 表示这次不迁移，桥继续走页面确认框。
 - 有 `params` 会改变目标时，`approval` 自己按参数解析 target，不能只看当前激活行。
 - 需要用户输入（删除原因、订单号）的确认框继续只用 `waitConfirm + onClick`，不要提供 `describeApproval`。
+  非分身模式下桥会把 `ui_act.params` 交给 `onClick(params)`：页面可把它预填进确认框
+  （`defaultValue` + `registerConfirmDialog` 的 `fields[].value`），但确认仍必须由用户手动点。
 - 只读查询确认（如 `report.query`）保持旧路径，用 `waitConfirm + autoFollow` 上报终态。
 
 分身模式下，首次 `ui_act` 回 `pendingApproval`；用户允许后后端带 `confirmToken` 重发，桥校验 `rev/params/target` 未变才调 `execute`，拒绝则不执行。页面不要用 `action.outcome` 伪造审批结果。

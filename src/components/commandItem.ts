@@ -22,7 +22,8 @@ export function approvalForCommand(
  * 执行一条命令按钮。
  *
  * - 审批放行：直接走 `execute`，跳过确认弹窗；
- * - 真人点击 / 未迁移：走 `onClick`，保持原有确认体验；
+ * - 真人点击 / 未迁移：走 `onClick`，保持原有确认体验；非分身模式下把 agent 的
+ *   `params` 一并交给它，带输入的确认框据此预填（确认仍由用户手动点）；
  * - 旧 `waitConfirm` 路径：回执明确“只是弹了框、尚未生效”。
  */
 export function runCommandItem(
@@ -34,9 +35,17 @@ export function runCommandItem(
     if (!item.execute) throw new Error(`命令「${item.label}」已审批但缺少执行入口`);
     return item.execute(ctx.params);
   }
-  item.onClick?.();
+  item.onClick?.(ctx?.params);
   if (item.waitConfirm && !ctx?.approved) {
+    /*
+     * 非分身模式下用户要在页面确认框里自己点确认（这是硬性要求），但对话里已经给过的
+     * 输入值会带进弹窗预填，所以回执里告诉模型别再让用户重填一遍。
+     */
+    const preset = ctx?.params && Object.keys(ctx.params).length > 0
+      ? '本次传入的参数已带入确认框，用户可直接确认或修改；'
+      : '';
     return `「${item.label}」已触发，但还没有生效：界面上弹出了确认框，用户点「确认」之后才会执行。`
+      + preset
       + '不要重复调用这条命令；结果以稍后重新 ui_observe / 读表格为准';
   }
   return `已执行：${item.label}`;

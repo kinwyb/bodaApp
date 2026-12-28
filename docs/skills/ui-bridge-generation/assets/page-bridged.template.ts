@@ -62,6 +62,7 @@ export function createXxxBridge(read: () => XxxBridgeContext): UIBridgeHost {
                     group: 'toolbar' as const,
                     danger: item.danger,
                     waitConfirm: item.waitConfirm,
+                    params: item.params,
                     disabled: item.disabled,
                     disabledReason: item.disabled
                         ? '需要先选中一行：用 data.select 传 rowId'
@@ -100,13 +101,14 @@ export function createXxxBridge(read: () => XxxBridgeContext): UIBridgeHost {
 
     for (const item of read().commands) {
         if (!item.onClick) continue;
-        handlers[item.key] = (_params, execCtx) => {
+        handlers[item.key] = (params, execCtx) => {
             const latest = read().commands.find((command) => command.key === item.key);
             if (!latest || latest.disabled) {
                 return `「${latest?.label ?? item.label}」当前不可用：请先满足界面上的前置条件`;
             }
-            // 纯确认命令：CommandItem 提供 execute + describeApproval 后，分身模式会走审批
-            return runCommandItem(latest, execCtx);
+            // 纯确认命令：CommandItem 提供 execute + describeApproval 后，分身模式会走审批；
+            // params 原样透传：分身审批摘要与非分身模式下的确认框预填都读它
+            return runCommandItem(latest, {...execCtx, params});
         };
     }
 
@@ -115,6 +117,6 @@ export function createXxxBridge(read: () => XxxBridgeContext): UIBridgeHost {
         handlers,
         // 需要输入内容（删除原因、订单号）的命令不要提供 describeApproval；
         // 有 params 会改变目标时，按 params 解析 target，不能只看当前激活行
-        approval: (actionId) => approvalForCommand(read().commands, actionId),
+        approval: (actionId, params) => approvalForCommand(read().commands, actionId, params),
     };
 }

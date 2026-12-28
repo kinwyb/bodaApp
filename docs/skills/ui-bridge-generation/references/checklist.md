@@ -35,7 +35,7 @@
 - [ ] 纯确认的 waitConfirm 命令提供 `execute` 与 `describeApproval`，宿主暴露 `approval(actionId, params)`。
 - [ ] 审批摘要来自当前真实选中行/表单；审批期间目标变化会让令牌作废。
 - [ ] 分身审批通过后直接走 `execute`，不再弹页面确认框。
-- [ ] 需要填原因/订单号的确认框和只读查询确认没有被误迁移。
+- [ ] 需要填原因/订单号的确认框和只读查询确认没有被误迁移；非分身模式下用 `onClick(params)` 预填输入（确认仍由用户手动点）。
 - [ ] 未迁移的 waitConfirm 命令仍只触发确认框，回执不说“已完成”。
 - [ ] 纯读命令按需标 `returns: 'result'`，其它命令没有乱写档位。
 - [ ] handler 执行时从 getter 取最新 command/state。

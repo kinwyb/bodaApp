@@ -32,7 +32,14 @@ export interface CommandItem {
   waitConfirm?: boolean;
   /** 是否在该按钮前插入竖分割线 */
   dividerBefore?: boolean;
-  onClick?: () => void;
+  /**
+   * 点击入口。
+   *
+   * `params` 只由界面桥在 agent 执行 `ui_act` 时传入（真人点击时为空）：
+   * 需要用户在确认框里补填内容的命令，可以把对话里已经给过的值预填进输入框；
+   * 确认仍由用户在弹窗上手动点，桥不会代点。
+   */
+  onClick?: (params?: Record<string, unknown>) => void;
   /**
    * 确认动作的纯执行入口（不含确认弹窗）。
    *
@@ -51,7 +58,8 @@ export interface CommandItem {
    * 命令参数说明（会原样进入快照的 `actions[].params`）。
    *
    * 需要模型传值的确认动作在这里声明参数，例如取消订单的 `reason`；
-   * 参数由 `ui_act` 的 `params` 传入，审批摘要展示、执行时再用同一份值。
+   * 参数由 `ui_act` 的 `params` 传入：审批摘要展示、执行，以及非分身模式下的确认框预填，
+   * 都用同一份值。
    */
   params?: UIActionParam[];
   /**
@@ -143,7 +151,8 @@ export const CommandBar: React.FC<CommandBarProps> = ({ view, items, className }
       icon: item.icon,
       danger: item.danger,
       disabled: item.disabled,
-      onClick: item.onClick,
+      // 不透传 React 的点击事件：onClick 的参数约定是 agent 的 ui_act.params
+      onClick: () => item.onClick?.(),
     };
     parts.push(
       menuCode ? (

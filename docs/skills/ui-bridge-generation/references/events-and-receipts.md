@@ -22,7 +22,8 @@
 删除、发布、复制等“先弹确认框”的命令：
 
 1. action 标 `waitConfirm: true`；
-2. handler 只触发界面动作；
+2. handler 只触发界面动作；命令声明了 `params` 时，把 `ui_act.params` 经 `runCommandItem` 传给
+   `onClick(params)`，确认框据此预填用户已在对话里给过的值（确认仍由用户手动点）；
 3. 回执明确“已触发、尚未生效，等用户确认”；
 4. 用户最终确认/取消/失败通过 `action.outcome` 立即事件上报；
 5. 不要重复执行，也不要假装动作已经完成。
