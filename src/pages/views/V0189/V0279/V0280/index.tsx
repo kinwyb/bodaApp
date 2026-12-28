@@ -17,7 +17,7 @@ import {emitActiveUIEvent, useUIBridgeHost, withConfirmDialogBridge} from '@/pag
 import type {ViewPageProps} from '@/pages/types';
 import {useTabs} from '@/store/tabs';
 import {yupaiService} from '@/services/yupai.ts';
-import {isBlank} from '@/utils';
+import {isBlank, toStringOrEmpty} from '@/utils';
 import {createYupaiOrderBridge, type YupaiOrderBridgeContext} from './bridged';
 import {COLUMNS} from './columns';
 import YupaiOrderEdit from './models/yupaiOrderEdit';
@@ -49,14 +49,22 @@ const t = createPageTranslator("V0189_V0279_V0280");
  * 「本页接入了界面桥」的标记**，工作台的导航清单靠它判定。所以本文件里没有任何桥的细节，
  * 只有「把当前状态交出去」这一句。
  */
-const YupaiOrderPage: React.FC<ViewPageProps> = ({view, trail}) => {
+const YupaiOrderPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
     const {message, modal} = App.useApp();
     /** 确认框打开时让 ui_observe 返回弹窗描述，而不是重复返回列表页快照 */
     const bridgedModal = useMemo(() => withConfirmDialogBridge(modal), [modal]);
     const {openView} = useTabs();
     const [dataSource, setDataSource] = useState<YupaiOrder[]>([]);
     const [loading, setLoading] = useState(false);
-    const [filters, setFilters] = useState<FilterModel>({});
+    /**
+     * 从订单计划节点（V0253_V0311「查看预排」）等页面跳进来时带 orderCode，
+     * 对应旧客户端 `ShowNotification`：把订单号填进订单号列的自动筛选。
+     * 注意 `OrderCode` 的 `filterType` 是 text，条件要用 `text`（不是 `values`）。
+     */
+    const initialOrderCode = toStringOrEmpty(params?.orderCode).trim();
+    const [filters, setFilters] = useState<FilterModel>((): FilterModel => (
+        initialOrderCode ? {OrderCode: {text: initialOrderCode}} : {}
+    ));
     /** 选中的行数：只用来驱动按钮 disabled，行数据本身一律向表格要（见 getActiveRows） */
     const [activeRowCount, setActiveRowCount] = useState(0);
     /**

@@ -71,7 +71,8 @@ const YupaiCompletedPage: React.FC<ViewPageProps> = ({view, trail, params}) => {
      */
     const initialOrderCode = toStringOrEmpty(params?.orderCode);
     const initialFilters: FilterModel = {};
-    if (initialOrderCode) initialFilters.OrderCode = {values: [initialOrderCode]};
+    // `OrderCode` 的 filterType 是 text，条件用 `text`（写成 values 标签会显示、但实际不筛）
+    if (initialOrderCode) initialFilters.OrderCode = {text: initialOrderCode};
     const [filters, setFilters] = useState<FilterModel>(initialFilters);
 
     const loadData = useCallback(async () => {
