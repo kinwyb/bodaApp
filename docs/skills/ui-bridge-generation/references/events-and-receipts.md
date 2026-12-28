@@ -61,6 +61,9 @@ events: [{
 
 在真实点击/选择回调里调用 `emitActiveUIEvent(...)`。不要在渲染、`ui_act` handler 或快照生成时上报。
 
+事件声明按「当前弹窗优先、页面兜底」查找：确认框（`registerConfirmDialog` / `withConfirmDialogBridge`）
+只提供快照，不声明事件，不能因为它打开了就查不到页面声明的 `action.outcome`。
+
 普通事件使用 `delivery: 'batch'` 默认值，按 `mergeBy` 合并；确认框终态使用：
 
 ```ts
@@ -76,6 +79,9 @@ events: [{
 ```
 
 `delivery: 'immediate'` 必须配 `waitConfirmFor`，否则公共桥拒绝发送。
+
+`immediate` 表示确认 / 取消终态立即单条发送，不参与普通事件缓冲（不等阈值）；命中
+`waitConfirmFor` 的 waitConfirm 上下文时顺手认领它，声明了 `autoFollow` 的上下文即使界面联动关闭也发这一条。
 
 已迁移到分身审批的命令不需要 `action.outcome`；它继续服务真人点击与旧 `waitConfirm` 路径。
 

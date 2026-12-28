@@ -350,27 +350,22 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
       const hasHumanMessage = conversation.messages.some((message) => message.role === 'user');
       if (!hasHumanMessage) return;
 
+      /*
+       * waitConfirm 弹窗的终态（确认 / 取消，delivery: 'immediate'）立即发送，不进普通事件缓冲：
+       * 用户点完就是最终结果，等累计到阈值或下一条消息才发没有意义。
+       * 界面联动关闭时仍受开关约束，只有声明了 autoFollow 的确认上下文例外。
+       */
       const actionId = String(notice.payload?.actionId ?? '').trim();
-      const waitConfirmFor = definition.waitConfirmFor;
-      const expectsAction =
-        definition.delivery === 'immediate' &&
-        (Array.isArray(waitConfirmFor)
-          ? waitConfirmFor.includes(actionId)
-          : waitConfirmFor === actionId);
-      if (expectsAction && actionId) {
+      if (definition.delivery === 'immediate') {
         const pending = consumeWaitConfirm(notice.view, actionId);
-        if (pending) {
+        if (conversation.uiFollow || pending?.autoFollow) {
           // 确认终态只发这一条，不占用也不清空普通事件缓冲。
-          // 声明了 autoFollow 的终态自带一次性联动：用户没开界面联动也上报；
-          // 其余终态仍受手动开关约束。
-          if (pending.autoFollow || conversation.uiFollow) {
-            sendUIEventBatch([notice], conversation);
-          }
-          return;
+          sendUIEventBatch([notice], conversation);
         }
+        return;
       }
 
-      // 普通事件（含用户手动点同一按钮产生的终态）仍受手动开关约束。
+      // 普通事件：受界面联动开关约束，按 mergeBy 合并，达到阈值或随用户下一条消息一起发送。
       if (!conversation.uiFollow) return;
       uiEventBufferRef.current = mergeUIEvent(uiEventBufferRef.current, notice, definition);
       flushAutoBatch();

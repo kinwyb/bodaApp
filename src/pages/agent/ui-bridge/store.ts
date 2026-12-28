@@ -18,6 +18,7 @@ import type { UIEventDefinition, UIBridgeHost, UIDialogHost, UIWorkbenchHost } f
 import type { UIEventNotice, UISnapshotPatch } from '../protocol';
 import { isDebugEnv } from '@/utils';
 import { clearRefreshRuntimes } from './freshness';
+import { findUIEventDefinition, hasWaitConfirmAutoFollow } from './event-definition';
 
 /** 锚点：结构指纹（决定 full / patch）、变化段指纹（决定 patch / result）、以及上次那份全量投影（做逐条 diff） */
 export type SnapshotAnchor = {
@@ -217,20 +218,19 @@ export function setUIEventCaptureEnabled(enabled: boolean): void {
   }
 }
 
-/** 当前弹窗优先、页面兜底，查找事件声明 */
+/**
+ * 当前弹窗优先、页面兜底，查找事件声明。
+ *
+ * 弹窗宿主（尤其是确认框）通常不声明事件，不能只查「当前视野」那一个宿主，
+ * 否则弹窗一打开就把页面声明的 action.outcome 等事件全挡掉。
+ */
 export function getUIEventDefinition(view: string, event: string): UIEventDefinition | null {
-  const host = getDialogHost(view) ?? getPageHost(view);
-  return host?.events?.find((item) => item.id === event) ?? null;
+  return findUIEventDefinition([getDialogHost(view), getPageHost(view)], event);
 }
 
 /** 这条 waitConfirm 命令的终态事件是否声明了自动联动（当前弹窗优先、页面兜底） */
 export function waitConfirmAutoFollow(view: string, actionId: string): boolean {
-  const host = getDialogHost(view) ?? getPageHost(view);
-  return (host?.events ?? []).some((item) => {
-    if (item.delivery !== 'immediate' || item.autoFollow !== true) return false;
-    const targets = item.waitConfirmFor;
-    return Array.isArray(targets) ? targets.includes(actionId) : targets === actionId;
-  });
+  return hasWaitConfirmAutoFollow([getDialogHost(view), getPageHost(view)], actionId);
 }
 
 function validatePayload(

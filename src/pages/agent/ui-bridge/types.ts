@@ -19,10 +19,14 @@ export type UIEventDefinition = {
   hint?: string;
   /** 载荷字段说明；required 字段会在发送前校验 */
   payload?: UIActionParam[];
-  /** 默认 batch；immediate 只用于 waitConfirm 动作的终态结果 */
+  /**
+   * 默认 batch（按 mergeBy 合并，达到阈值或随下一条用户消息发送）；
+   * immediate 只用于确认框终态：确认 / 取消立即单条发送，不进普通缓冲。
+   */
   delivery?: 'batch' | 'immediate';
   /**
-   * 命中该 action 的 waitConfirm 上下文时才允许即时发送。
+   * 这条终态事件覆盖哪些确认命令：用于认领 agent 留下的 waitConfirm 上下文
+   * （autoFollow 也按它判断）。
    * 支持一个终态事件覆盖多条需要确认的命令。
    */
   waitConfirmFor?: string | string[];
