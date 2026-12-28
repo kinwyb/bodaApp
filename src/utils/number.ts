@@ -7,11 +7,24 @@
  * 于是拿着 NaN 一路算下去，最后写回表格或提交给后端。
  */
 
+import {isBlank} from './blank';
+
 /** 归一化成 number：不存在、空值、转不成数字的一律当 0（参与计算时用） */
 export function toNumberOrZero(value: unknown): number {
   if (value === null || value === undefined || value === '') return 0;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : 0;
+}
+
+/**
+ * 数值 → 最多 `digits` 位小数的文本，去掉末尾多余的 0。
+ *
+ * 对应旧客户端 `DisplayFormat` 的 `{0:0.##}` / `{0:0.#}`；空值给空串，
+ * 不把 `NaN` 显示到表格里。
+ */
+export function formatNumber(value: unknown, digits = 2): string {
+  if (isBlank(value)) return '';
+  return String(roundTo(toNumberOrZero(value), digits));
 }
 
 /**

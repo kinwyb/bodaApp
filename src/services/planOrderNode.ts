@@ -13,12 +13,12 @@ import {
 } from '@/utils';
 
 /**
- * 订单计划节点（旧客户端 `Views/V0253/V0311.cs` 与
+ * 订单计划节点（旧客户端 `Views/V0253/V0311.cs`、`Views/V0253/V0325.cs` 与
  * `Views/Dialog/V0311/PlanOrderNodeChangeLogForm.cs`）。
  *
- * 旧客户端这两个窗体都直接查 transitDB 的 PlanOrderNode / PlanOrderNodeLog，
- * 没有对应的 HTTP 列表接口；这里把 SQL、行转换与派生列计算集中到 service，
- * 页面和界面桥只拿业务行。
+ * 旧客户端这些窗体都直接查 transitDB 的 PlanOrderNode / PlanOrderNodeBatch /
+ * PlanOrderNodeLog，没有对应的 HTTP 列表接口；这里把 SQL、行转换与派生列计算集中到
+ * service，页面和界面桥只拿业务行。
  */
 
 /** 缝制产线分组候选（旧客户端 `PlanConfig.SewGroups`） */
@@ -330,4 +330,213 @@ WHERE a.PlanOrderNodeID = ? ORDER BY A.LogTime DESC
             _rowKey: `log-${index}`,
         })),
     ];
+}
+
+/* ────────────────────────── 订单计划节点(分批) V0325 ────────────────────────── */
+
+/** 旧客户端 `filterErrMsg`：加载后把这条异常消息的行直接滤掉 */
+const PLAN_ORDER_NODE_BATCH_FILTER_ERR_MSG = '计划订单节点数据不存在';
+
+/**
+ * V0325 可编辑的计划日期列。
+ *
+ * 旧客户端构造函数里把所有列的 `AllowEdit` 设成 `FieldName.Contains("Real")`，
+ * 也就是只有下面 6 个来自 `PlanOrderNodeSet` 的计划日期可以改。
+ */
+export const PLAN_ORDER_NODE_BATCH_REAL_DATE_FIELDS = [
+    'RealKnitStartDate',
+    'RealKnitEndDate',
+    'RealDyeStartDate',
+    'RealDyeEndDate',
+    'RealSewStartDate',
+    'RealSewEndDate',
+] as const;
+
+export type PlanOrderNodeBatchRow = Record<string, unknown> & {
+    PlanOrderNodeBatchID: string;
+    ProjectCode: string;
+    OrderCode: string;
+    ProjectType: number;
+    /** 派生：1 正式单，2 预排，其余 下单(无计划单) */
+    ProjectTypeName: string;
+    StyleCode: string;
+    ProductCode: string;
+    ProductName: string;
+    Color: string;
+    Size: string;
+    StartDate: string;
+    EndDate: string;
+    Qty: number;
+    KnitWt: number;
+    DyeWg: number;
+    SewWt: number;
+    /** 派生：SewWt / SewRate * Qty / 3600（旧客户端 UnboundExpression） */
+    colFZTotalHour: number;
+    KnitStartDate: string;
+    RealKnitStartDate: string;
+    KnitEndDate: string;
+    RealKnitEndDate: string;
+    KnitRate: number;
+    KnitDays: number;
+    DyeStartDate: string;
+    RealDyeStartDate: string;
+    DyeEndDate: string;
+    RealDyeEndDate: string;
+    DyeRate: number;
+    DyeDays: number;
+    SewStartDate: string;
+    RealSewStartDate: string;
+    SewEndDate: string;
+    RealSewEndDate: string;
+    SewRate: number;
+    SewDays: number;
+    SewGroup: string;
+    OrgID: string;
+    IsErr: number;
+    /** 派生：IsErr=1 */
+    ErrChecked: boolean;
+    ErrMsg: string;
+    /** 旧客户端 Designer 的 FieldName 是 UpdateTime；表里没有时退回 CreateTime */
+    UpdateTime: string;
+    /** 派生：组织 ID → 组织名 */
+    OrgName: string;
+    /** 派生：EndDate - StartDate + 1（天，旧客户端 V0325 的口径） */
+    OrderDays: number;
+};
+
+/** 按当前字段重算 V0325 的派生列（旧客户端的属性 getter + UnboundExpression） */
+export function applyPlanOrderNodeBatchDerived(
+    row: PlanOrderNodeBatchRow,
+): PlanOrderNodeBatchRow {
+    const start = toDayjs(row.StartDate);
+    const end = toDayjs(row.EndDate);
+    const days = start && end ? end.startOf('day').diff(start.startOf('day'), 'day') : 0;
+    const sewRate = toNumberOrZero(row.SewRate);
+    return {
+        ...row,
+        OrderDays: days + 1,
+        colFZTotalHour: sewRate > 0 ? row.SewWt / sewRate * row.Qty / 3600 : 0,
+    };
+}
+
+/** SQL 行 → V0325 业务行 + 派生列 */
+function toPlanOrderNodeBatchRow(raw: Record<string, unknown>): PlanOrderNodeBatchRow {
+    const projectType = toNumberOrZero(raw.ProjectType);
+    const isErr = toNumberOrZero(raw.IsErr);
+    const orgId = toStringOrEmpty(raw.OrgID);
+    const row: PlanOrderNodeBatchRow = {
+        PlanOrderNodeBatchID: toStringOrEmpty(raw.PlanOrderNodeBatchID),
+        ProjectCode: toStringOrEmpty(raw.ProjectCode),
+        OrderCode: toStringOrEmpty(raw.OrderCode),
+        ProjectType: projectType,
+        ProjectTypeName: projectType === 1
+            ? '正式单'
+            : projectType === 2
+                ? '预排'
+                : '下单(无计划单)',
+        StyleCode: toStringOrEmpty(raw.StyleCode),
+        ProductCode: toStringOrEmpty(raw.ProductCode),
+        ProductName: toStringOrEmpty(raw.ProductName),
+        Color: toStringOrEmpty(raw.Color),
+        Size: toStringOrEmpty(raw.Size),
+        StartDate: formatDate(raw.StartDate),
+        EndDate: formatDate(raw.EndDate),
+        Qty: toNumberOrZero(raw.Qty),
+        KnitWt: toNumberOrZero(raw.KnitWt),
+        DyeWg: toNumberOrZero(raw.DyeWg),
+        SewWt: toNumberOrZero(raw.SewWt),
+        colFZTotalHour: 0,
+        KnitStartDate: formatDate(raw.KnitStartDate),
+        RealKnitStartDate: formatDate(raw.RealKnitStartDate),
+        KnitEndDate: formatDate(raw.KnitEndDate),
+        RealKnitEndDate: formatDate(raw.RealKnitEndDate),
+        KnitRate: toNumberOrZero(raw.KnitRate),
+        KnitDays: toNumberOrZero(raw.KnitDays),
+        DyeStartDate: formatDate(raw.DyeStartDate),
+        RealDyeStartDate: formatDate(raw.RealDyeStartDate),
+        DyeEndDate: formatDate(raw.DyeEndDate),
+        RealDyeEndDate: formatDate(raw.RealDyeEndDate),
+        DyeRate: toNumberOrZero(raw.DyeRate),
+        DyeDays: toNumberOrZero(raw.DyeDays),
+        SewStartDate: formatDate(raw.SewStartDate),
+        RealSewStartDate: formatDate(raw.RealSewStartDate),
+        SewEndDate: formatDate(raw.SewEndDate),
+        RealSewEndDate: formatDate(raw.RealSewEndDate),
+        SewRate: toNumberOrZero(raw.SewRate),
+        SewDays: toNumberOrZero(raw.SewDays),
+        SewGroup: toStringOrEmpty(raw.SewGroup),
+        OrgID: orgId,
+        IsErr: isErr,
+        ErrChecked: isErr === 1,
+        ErrMsg: toStringOrEmpty(raw.ErrMsg),
+        UpdateTime: formatDateTime(raw.UpdateTime) || formatDateTime(raw.CreateTime),
+        OrgName: ORG_NAME(orgId),
+        OrderDays: 0,
+    };
+    return applyPlanOrderNodeBatchDerived(row);
+}
+
+/**
+ * 订单计划节点(分批)列表（旧客户端 `V0325.loadData` 的 SQL）。
+ *
+ * `orgId` 为空表示不按组织过滤（旧客户端组织下拉的「全部」）。
+ */
+export async function loadPlanOrderNodeBatchRows(
+    orgId: string,
+): Promise<PlanOrderNodeBatchRow[]> {
+    const args = [ENV];
+    let sql = `
+SELECT a.*,s.KnitStartDate as RealKnitStartDate,s.KnitEndDate as RealKnitEndDate,
+       s.DyeStartDate as RealDyeStartDate,s.DyeEndDate as RealDyeEndDate,
+       s.SewStartDate as RealSewStartDate,s.SewEndDate as RealSewEndDate
+  FROM [transitDB].dbo.PlanOrderNodeBatch a
+  LEFT JOIN [transitDB].dbo.PlanOrderNodeSet s
+    ON s.OrderCode = a.OrderCode
+   AND s.StyleCode = a.StyleCode
+   AND s.POEndDate = a.EndDate
+   AND s.OrgID = a.OrgID
+   AND s.Color = a.Color
+   AND s.Size = a.Size
+ WHERE a.IsDel = 0 AND a.Env = ?`;
+    if (!isBlank(orgId)) {
+        sql += ' AND a.OrgID = ?';
+        args.push(orgId);
+    }
+    sql += ' ORDER BY IsErr DESC,ProjectType,a.OrderCode,a.StyleCode';
+
+    const result = await sqlApi.query({SQL: sql, Args: args});
+    return (result.data?.DataVals ?? [])
+        .filter((raw) => toStringOrEmpty(raw.ErrMsg) !== PLAN_ORDER_NODE_BATCH_FILTER_ERR_MSG)
+        .map((raw) => toPlanOrderNodeBatchRow(raw));
+}
+
+/**
+ * 保存 V0325 的计划日期（旧客户端 `dataView1_RowUpdated` 调存储过程）。
+ *
+ * 六个 Real* 日期无论这次改了哪一格都整组提交，空值传空串；
+ * 存储过程报错时由 `sqlApi.procedure` 抛出。
+ */
+export async function savePlanOrderNodeBatchPlanDate(
+    row: PlanOrderNodeBatchRow,
+    user: {EmpID?: string; EmpName?: string} | null,
+): Promise<void> {
+    await sqlApi.procedure({
+        ProcedureName: '[transitDB].dbo.PlanOrderNodeSetPlanDate',
+        Args: {
+            orderCode: toStringOrEmpty(row.OrderCode),
+            styleCode: toStringOrEmpty(row.StyleCode),
+            orgID: toStringOrEmpty(row.OrgID),
+            poEndDate: formatDate(row.EndDate),
+            color: toStringOrEmpty(row.Color),
+            size: toStringOrEmpty(row.Size),
+            userNo: toStringOrEmpty(user?.EmpID),
+            user: toStringOrEmpty(user?.EmpName),
+            knitStartDate: formatDate(row.RealKnitStartDate),
+            knitEndDate: formatDate(row.RealKnitEndDate),
+            dyeStartDate: formatDate(row.RealDyeStartDate),
+            dyeEndDate: formatDate(row.RealDyeEndDate),
+            sewStartDate: formatDate(row.RealSewStartDate),
+            sewEndDate: formatDate(row.RealSewEndDate),
+        },
+    });
 }

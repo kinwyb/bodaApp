@@ -27,6 +27,8 @@ type Props = {
     view: string;
     projectCode: string;
     currentOrgId: string;
+    /** 弹窗标题；不传沿用 V0308_V0312 的「缝制订单详情 - 项目号」 */
+    title?: string;
     onClose: () => void;
 };
 
@@ -35,6 +37,7 @@ export function PlanLoadSewOrderDetailModal({
     view,
     projectCode,
     currentOrgId,
+    title,
     onClose,
 }: Props): React.ReactElement {
     const {message} = App.useApp();
@@ -114,7 +117,7 @@ export function PlanLoadSewOrderDetailModal({
                 open={open}
                 view={view}
                 dialogId="planLoadSewOrderDetail"
-                title={`缝制订单详情 - ${projectCode}`}
+                title={title ?? `缝制订单详情 - ${projectCode}`}
                 columns={PLAN_LOAD_ORDER_DETAIL_COLUMNS}
                 rows={rows}
                 loading={loading}

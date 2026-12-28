@@ -1,5 +1,5 @@
 import type {AppColumnDef, AppColumnLeafDef} from '@/components/grid-table';
-import {isBlank, roundTo, toNumberOrZero} from '@/utils';
+import {formatNumber} from '@/utils';
 
 /**
  * 订单计划节点列定义（页面与界面桥共用一份）。
@@ -13,12 +13,6 @@ import {isBlank, roundTo, toNumberOrZero} from '@/utils';
  */
 
 const DATE_WIDTH = 120;
-
-/** 旧客户端 DisplayFormat `{0:0.##}` / `{0:0.#}`：最多 N 位小数、去掉末尾多余的 0 */
-function formatTrimmed(value: unknown, digits: number): string {
-    if (isBlank(value)) return '';
-    return String(roundTo(toNumberOrZero(value), digits));
-}
 
 export const COLUMNS: AppColumnDef[] = [
     // 0-5：左侧冻结的 6 列（旧客户端 Fixed=Left）
@@ -44,7 +38,7 @@ export const COLUMNS: AppColumnDef[] = [
         title: '织造工时',
         width: 90,
         dataType: 'double',
-        fieldFormat: (record) => formatTrimmed(record.KnitWt, 2),
+        fieldFormat: (record) => formatNumber(record.KnitWt, 2),
         sortable: true,
     },
     {
@@ -52,7 +46,7 @@ export const COLUMNS: AppColumnDef[] = [
         title: '织造总工时(h)',
         width: 110,
         dataType: 'double',
-        fieldFormat: (record) => formatTrimmed(record.colZZZTime, 1),
+        fieldFormat: (record) => formatNumber(record.colZZZTime, 1),
         aggregate: 'sum',
         sortable: true,
     },
@@ -61,7 +55,7 @@ export const COLUMNS: AppColumnDef[] = [
         title: '染色克重',
         width: 90,
         dataType: 'double',
-        fieldFormat: (record) => formatTrimmed(record.DyeWg, 2),
+        fieldFormat: (record) => formatNumber(record.DyeWg, 2),
         sortable: true,
     },
     {
@@ -69,7 +63,7 @@ export const COLUMNS: AppColumnDef[] = [
         title: '染色总重量(KG)',
         width: 130,
         dataType: 'double',
-        fieldFormat: (record) => formatTrimmed(record.colRSZWeight, 1),
+        fieldFormat: (record) => formatNumber(record.colRSZWeight, 1),
         aggregate: 'sum',
         sortable: true,
     },
@@ -78,7 +72,7 @@ export const COLUMNS: AppColumnDef[] = [
         title: '缝制工时',
         width: 90,
         dataType: 'double',
-        fieldFormat: (record) => formatTrimmed(record.SewWt, 2),
+        fieldFormat: (record) => formatNumber(record.SewWt, 2),
         sortable: true,
     },
     {
@@ -86,7 +80,7 @@ export const COLUMNS: AppColumnDef[] = [
         title: '缝制总工时(h)',
         width: 110,
         dataType: 'double',
-        fieldFormat: (record) => formatTrimmed(record.colFZZTime, 1),
+        fieldFormat: (record) => formatNumber(record.colFZZTime, 1),
         aggregate: 'sum',
         sortable: true,
     },

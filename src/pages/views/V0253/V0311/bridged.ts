@@ -34,7 +34,7 @@ export type PlanOrderNodeBridgeContext = {
 };
 
 const GUIDE: UIGuide = {
-    summary: '订单计划节点：查看各订单的织造 / 染色 / 缝制节点日期、周期与工时，编辑节点日期与缝制分组，锁定 / 解锁日期，重新计算节点并查看修改日志',
+    summary: '订单计划节点：查看各订单的织造 / 染色 / 缝制节点计划生产日期、周期与工时，编辑节点日期与缝制分组，锁定 / 解锁日期，重新计算节点并查看修改日志',
     steps: [
         '数据行不在快照里：用 data.page 取，rowId 就是 PlanOrderNodeID；要操作某条先 data.select 选中它',
         '改单元格：先执行 edit 进入编辑态，再双击可编辑的单元格改值；单元格提交即自动调保存接口，改完执行 cancelEdit 退出编辑态',
@@ -69,7 +69,7 @@ async function waitForActiveRow(
     rowId: string,
 ): Promise<boolean> {
     const deadline = Date.now() + 800;
-    for (;;) {
+    for (; ;) {
         if (toStringOrEmpty(read().activeRow?.PlanOrderNodeID) === rowId) return true;
         if (Date.now() >= deadline) return false;
         await new Promise((resolve) => setTimeout(resolve, 16));
