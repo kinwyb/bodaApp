@@ -50,6 +50,7 @@ export type {
   UIRequestOp,
   UIRequestPayload,
   UIResponsePayload,
+  UIScreenshotRef,
   UISelection,
   UISnapshot,
   UISnapshotData,

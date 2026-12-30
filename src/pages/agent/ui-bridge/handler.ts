@@ -4,11 +4,12 @@
  * 契约：每条请求恰好调用一次 respond。**失败也要回** —— 服务端在同步等待回执，
  * 不回答就是超时，模型只会看到「超时」而不知道「为什么不行」。
  *
- * 三个操作：
+ * 四个操作：
  * - observe   合成当前快照：工作台给导航，页面给自己的那一段
  * - act       执行当前页面的命令（必须带 rev）；回什么**由桥比对新旧快照自己定**
  *             （结构变了 full、什么都没变 result、否则 patch），页面的 `returns` 只是覆盖
  * - navigate  打开/切换页面，等目标页就绪再回执；只给 query 则只搜菜单、不导航
+ * - screenshot 把当前业务界面截图上传到文件服务，只回 fileID（图片字节不走 ws）
  */
 
 import type {
@@ -51,6 +52,8 @@ import type { RevContext } from './store';
 import type { UIBridgeHost, UIDialogHost, UIWorkbenchHost } from './types';
 import { encodeSnapshot, encodePatch } from './encoder';
 import { actionBlockedByMode, applyActionMode } from './action-policy';
+import { captureScreenshot } from './screenshot';
+import { uploadAgentFile } from '../files';
 
 /** 没有业务页面时快照里的 view 标识（对应 MainLayout 的工作台页签） */
 const HOME_VIEW = 'home';
@@ -101,6 +104,23 @@ async function answer(request: AgentUIRequest): Promise<void> {
   }
 
   try {
+    if (request.payload.op === 'screenshot') {
+      const view = currentViewOf(workbench);
+      // 截图给人看：上传到文件服务后只回 fileID，图片字节不走 ws
+      const uploaded = await uploadAgentFile(await captureScreenshot());
+      request.respond({
+        ok: true,
+        rev: currentRev(view),
+        screenshot: {
+          fileID: uploaded.id,
+          name: uploaded.name,
+          mime: uploaded.mime,
+          size: uploaded.size,
+        },
+      });
+      return;
+    }
+
     if (request.payload.op === 'observe') {
       const view = currentViewOf(workbench);
       const snapshot = composeSnapshot(workbench, view, mode);

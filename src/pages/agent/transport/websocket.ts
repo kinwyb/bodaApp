@@ -83,6 +83,13 @@ const VISIBLE_FAIL_ATTEMPTS = 2;
 const HANDSHAKE_FAIL_WINDOW = 2_000;
 /** 连续这么多个心跳周期都没收到 pong → 判定连接假死，主动断开触发重连 */
 const MISSED_PONG_LIMIT = 2;
+
+/**
+ * 当前页面桥支持的能力，随 executor.ready 上报给服务端。
+ * 后端默认能力是老页面的三项、不含 ui.screenshot，老页面不上报，服务端据此知道截图不可用。
+ */
+const EXECUTOR_CAPABILITIES = ['ui.observe', 'ui.navigate', 'ui.act', 'ui.screenshot'];
+
 function readSessionValue(key: string): string | undefined {
   if (typeof window === 'undefined') return undefined;
   try {
@@ -848,6 +855,7 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
           mode: 'action',
           uiReady: true,
           bridgeVersion: 1,
+          capabilities: EXECUTOR_CAPABILITIES,
         }),
         { conversationId: '', kind: 'executor-ready' },
       );

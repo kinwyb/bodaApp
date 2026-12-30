@@ -23,8 +23,8 @@
  *    模型可以用 `patch.basedOn` 自查手里的快照是否还有效。
  */
 
-import type { AgentEnvelope } from './envelope';
-import { KIND, UI_TYPE, newEnvelope } from './envelope';
+import type { AgentEnvelope } from './envelope.ts';
+import { KIND, UI_TYPE, newEnvelope } from './envelope.ts';
 
 /**
  * 快照版本，结构不兼容变更时递增。
@@ -585,7 +585,7 @@ export type UISnapshotPatch = {
 };
 
 /** 服务端的操作类型 */
-export type UIRequestOp = 'observe' | 'act' | 'navigate';
+export type UIRequestOp = 'observe' | 'act' | 'navigate' | 'screenshot';
 
 /** 服务端下发的请求载荷 */
 export type UIRequestPayload = {
@@ -651,13 +651,39 @@ export type UIResponsePayload = {
    * 与 `ok=false` 区分：请求本身处理成功，只是动作被审批门挡住。
    */
   pendingApproval?: UIPendingApproval;
+  /** op=screenshot 的回执：图片已上传文件服务，这里只带引用 */
+  screenshot?: UIScreenshotRef;
+};
+
+/**
+ * 界面截图的文件引用。
+ *
+ * 图片字节走 HTTP 上传（POST /ws/files），ws 帧只带 fileID —— 单帧上限 1MB，
+ * base64 还会膨胀 4/3。后端按 fileID 取回文件，再决定发给谁（数字分身发给远端发起人）。
+ */
+export type UIScreenshotRef = {
+  /** 文件服务里的标识（POST /ws/files 返回的 id） */
+  fileID: string;
+  /** 文件名 */
+  name?: string;
+  /** MIME 类型 */
+  mime?: string;
+  /** 字节数 */
+  size?: number;
 };
 
 /** 解析下行 ui.request 载荷，非法时返回 null（按协议忽略未知消息） */
 export function parseUIRequest(data: unknown): UIRequestPayload | null {
   if (!data || typeof data !== 'object') return null;
   const raw = data as Partial<UIRequestPayload>;
-  if (raw.op !== 'observe' && raw.op !== 'act' && raw.op !== 'navigate') return null;
+  if (
+    raw.op !== 'observe' &&
+    raw.op !== 'act' &&
+    raw.op !== 'navigate' &&
+    raw.op !== 'screenshot'
+  ) {
+    return null;
+  }
 
   const payload: UIRequestPayload = { op: raw.op };
   if (typeof raw.targetID === 'string' && raw.targetID) payload.targetID = raw.targetID;
