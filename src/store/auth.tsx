@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
     ApiError,
     type ApiResponse,
@@ -11,6 +11,7 @@ import {
 } from '../api';
 import {AuthContext, type AuthContextType, type AuthStatus} from './auth-context';
 import {getSsoLogoutUrl, isSsoEnabled, markSsoManualLogout} from '../utils/sso';
+import {resetBrowserAgentSession} from './agent-session';
 
 /**
  * 超级管理员的 UserID。
@@ -69,8 +70,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({children}
         getToken() ? 'checking' : 'unauthenticated',
     );
     const [userInfo, setUserInfo] = useState<UserInfo | null>(readCachedUserInfo);
+    /** 上一次确认过的用户 ID；登录、登出或 SSO 换号后据此判断是否需要清理 Agent 连接标识 */
+    const knownUserIdRef = useRef<string | null>(userInfo?.UserID ?? null);
 
     const applyUserInfo = useCallback((info: UserInfo | null) => {
+        const nextUserId = info?.UserID ?? null;
+        if (knownUserIdRef.current !== nextUserId) {
+            // sessionID / viewerID 只跟标签页走，不跟账号走；不清理会让新账号带着
+            // 上一账号的 ws sessionID 去连接，服务端按 token 用户比对时拒绝升级。
+            resetBrowserAgentSession();
+        }
+        knownUserIdRef.current = nextUserId;
         setUserInfo(info);
         writeCachedUserInfo(info);
     }, []);

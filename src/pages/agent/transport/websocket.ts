@@ -47,6 +47,7 @@ import {
 import type { AgentSessionPage, AgentSkillList, ExecutorRevokedData, UIResponsePayload } from '../protocol';
 import type { AgentExecutorEvent, AgentHello, AgentTransport, AgentUIRequest } from './types';
 import { installFrameTrace, traceIncoming, traceUplink } from './frame-trace';
+import {AGENT_SESSION_ID_STORAGE_KEY, AGENT_VIEWER_ID_STORAGE_KEY} from '@/store/agent-session';
 
 /** 上行请求的类别：决定响应回来时用哪种方式解析 */
 type PendingKind =
@@ -82,9 +83,6 @@ const VISIBLE_FAIL_ATTEMPTS = 2;
 const HANDSHAKE_FAIL_WINDOW = 2_000;
 /** 连续这么多个心跳周期都没收到 pong → 判定连接假死，主动断开触发重连 */
 const MISSED_PONG_LIMIT = 2;
-const VIEWER_ID_STORAGE_KEY = 'buibui.agent.viewer-id';
-const SESSION_ID_STORAGE_KEY = 'buibui.agent.session-id';
-
 function readSessionValue(key: string): string | undefined {
   if (typeof window === 'undefined') return undefined;
   try {
@@ -110,13 +108,13 @@ export type TokenSource = string | (() => string | undefined);
 export function createWebSocketTransport(url: string, token?: TokenSource): AgentTransport {
   if (import.meta.env.DEV) installFrameTrace();
 
-  let viewerID = readSessionValue(VIEWER_ID_STORAGE_KEY) || uid();
-  writeSessionValue(VIEWER_ID_STORAGE_KEY, viewerID);
-  let resumeSessionID = readSessionValue(SESSION_ID_STORAGE_KEY);
+  let viewerID = readSessionValue(AGENT_VIEWER_ID_STORAGE_KEY) || uid();
+  writeSessionValue(AGENT_VIEWER_ID_STORAGE_KEY, viewerID);
+  let resumeSessionID = readSessionValue(AGENT_SESSION_ID_STORAGE_KEY);
 
   const rememberSession = (sessionID: string | undefined) => {
     resumeSessionID = sessionID?.trim() || undefined;
-    writeSessionValue(SESSION_ID_STORAGE_KEY, resumeSessionID);
+    writeSessionValue(AGENT_SESSION_ID_STORAGE_KEY, resumeSessionID);
   };
 
   const eventListeners = new Set<(event: import('../protocol').AgentStreamEvent) => void>();
@@ -282,7 +280,7 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
         identity = { userId: hello.userId };
         if (hello.viewerId) {
           viewerID = hello.viewerId;
-          writeSessionValue(VIEWER_ID_STORAGE_KEY, viewerID);
+          writeSessionValue(AGENT_VIEWER_ID_STORAGE_KEY, viewerID);
         }
         rememberSession(hello.sessionId);
         setStatus('connected');
