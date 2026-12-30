@@ -75,7 +75,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({children}
 
     const applyUserInfo = useCallback((info: UserInfo | null) => {
         const nextUserId = info?.UserID ?? null;
-        if (knownUserIdRef.current !== nextUserId) {
+        // 只有「换过账号」（之前确认过另一个用户）才清理。首次加载时 knownUserIdRef
+        // 还是 null，此时 sessionStorage 里的 viewerID 可能是数字分身 runner 事先注入的
+        // twin-<userID>，清掉后页面会退回随机 viewerID，注册的执行器就不是 twin 标识了。
+        if (knownUserIdRef.current !== null && knownUserIdRef.current !== nextUserId) {
             // sessionID / viewerID 只跟标签页走，不跟账号走；不清理会让新账号带着
             // 上一账号的 ws sessionID 去连接，服务端按 token 用户比对时拒绝升级。
             resetBrowserAgentSession();
