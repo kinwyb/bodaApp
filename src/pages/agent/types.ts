@@ -458,6 +458,8 @@ export type AgentHistoryTurn = {
    * 对话累计看 AgentHistoryThread.usage；老数据没记录时为 undefined。
    */
   usage?: AgentTokenUsage;
+  /** 本轮过程文本被服务端按体积上限截断，前端据此显示「完整过程」入口 */
+  truncated?: boolean;
 };
 
 /** 一个线程及其轮次（threads 按创建时间升序，turns 按 seq 升序） */

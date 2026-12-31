@@ -322,7 +322,7 @@ export function historyMessagesOf(
       status,
       turnId: turn.turnID,
       reqID: turn.reqID,
-      truncated: content ? isTruncatedContent(content) : undefined,
+      truncated: turn.truncated || (content ? isTruncatedContent(content) : false) || undefined,
     });
   }
 
