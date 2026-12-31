@@ -100,13 +100,25 @@ export const dyOrderFlowApi = {
     tdReport: (tdid: string) =>
         http.getSchema('/produce/dy/order/td/query', DyOrderTDSchema.array(), {tdid}),
 
-    /** 权限分配：已授权工号 */
-    powerQuery: (dyOrderID: string) =>
-        http.post<string>('/produce/dy/order/power/query', undefined, {params: {dyOrderID}}),
+    /**
+     * 打样单权限：查询某员工可访问的部门。
+     *
+     * 返回**部门 ID 列表**（不是工号，也不是部门对象），调用方要和部门树按 ID 对齐。
+     * employeeNo 为空时后端查当前登录人。
+     */
+    powerQuery: (employeeNo: string) =>
+        http.post<string[]>('/produce/dy/order/power/query', undefined, {params: {employeeNo}}),
 
-    /** 权限分配：保存（整表覆盖） */
-    powerSave: (payload: { dyOrderID: string; employeeNos: string[] }) =>
-        http.post<string>('/produce/dy/order/power/save', payload),
+    /**
+     * 打样单权限：给某员工授权 / 取消一个部门。
+     *
+     * 三个参数都在 query 上：`departmentID` + `isUse`（1=授权，0=取消）+ `employeeNo`。
+     * 一次只处理一个部门；同一目标状态重复提交后端会直接放过。
+     */
+    powerSave: (departmentID: string, isUse: 1 | 0, employeeNo: string) =>
+        http.post<string>('/produce/dy/order/power/save', undefined, {
+            params: {departmentID, isUse, employeeNo},
+        }),
 };
 
 /** 打样单用到的字典接口 */

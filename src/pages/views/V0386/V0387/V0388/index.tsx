@@ -179,7 +179,7 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
             dialogs.openBatchDialog(kind, picked);
             return;
         }
-        // 「权限设置」是全局的员工-部门授权，不挂在任何一张单上，不需要先选中行
+        // 「权限设置」是打样单的部门权限（给员工配置可访问的部门），不挂在某一张单上，不需要先选中行
         if (kind === 'auth') {
             dialogs.openDialog(kind, null);
             return;
