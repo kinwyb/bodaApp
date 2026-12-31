@@ -303,6 +303,11 @@ export type AgentConversation = {
   threadId?: string;
   sessionId?: string;
   agent?: string;
+  /**
+   * 手动按历史 ID 加载的会话：不是当前用户 session.list 里的条目，
+   * 刷新会话列表时要保留，避免排障中的对话被列表覆盖掉。
+   */
+  manualHistory?: boolean;
   /** 列表副标题：末轮回答摘要 */
   preview?: string;
   /** 轮次数量（服务端给，不必拉详情就能显示「共 N 轮」） */

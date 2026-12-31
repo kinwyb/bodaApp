@@ -120,8 +120,17 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
   let resumeSessionID = readSessionValue(AGENT_SESSION_ID_STORAGE_KEY);
 
   const rememberSession = (sessionID: string | undefined) => {
-    resumeSessionID = sessionID?.trim() || undefined;
-    writeSessionValue(AGENT_SESSION_ID_STORAGE_KEY, resumeSessionID);
+    const id = sessionID?.trim();
+    if (!id) {
+      resumeSessionID = undefined;
+      writeSessionValue(AGENT_SESSION_ID_STORAGE_KEY, undefined);
+      return;
+    }
+    // 排查别人的历史时会拿到对方会话的 sessionID；写进续连上下文会让重连被服务端按归属拒绝
+    const ownMarker = `_${identity.userId}`;
+    if (identity.userId && !id.includes(`${ownMarker}_`) && !id.endsWith(ownMarker)) return;
+    resumeSessionID = id;
+    writeSessionValue(AGENT_SESSION_ID_STORAGE_KEY, id);
   };
 
   const eventListeners = new Set<(event: import('../protocol').AgentStreamEvent) => void>();
@@ -474,6 +483,22 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
           });
           break;
         }
+        if (request?.kind === 'history') {
+          emit({
+            type: 'history-error',
+            conversationId: request.conversationId,
+            message: data.message,
+          });
+          break;
+        }
+        if (request?.kind === 'replay') {
+          emit({
+            type: 'replay-error',
+            conversationId: request.conversationId,
+            message: data.message,
+          });
+          break;
+        }
         if (request?.kind === 'executor-ready' || request?.kind === 'executor-unready') {
           executorListeners.forEach((listener) =>
             listener({ type: 'error', code: data.code, message: data.message }),
@@ -770,7 +795,8 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
       if (sessionID) rememberSession(sessionID);
       postEnvelope(
         buildSessionHistory({
-          chatID: sessionID ? undefined : query.conversationId,
+          // 指定了 threadID 就只按线程取：本地会话 key / 未知 chatID 不能当成 chatID 发给服务端
+          chatID: sessionID || query.threadID ? undefined : query.conversationId,
           sessionID,
           threadID: query.threadID,
           beforeSeq: query.beforeSeq,

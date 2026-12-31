@@ -341,7 +341,8 @@ export function createMockTransport(): AgentTransport {
         emit({
           type: 'history',
           conversationId: query.conversationId,
-          threads: buildMockHistory(query.conversationId),
+          // 手动按历史 ID 加载时只有 threadID；演示数据同时认 threadID 与本地会话 key
+          threads: buildMockHistory(query.threadID ?? query.conversationId),
           // 演示数据没有落库帧，直接走 turns 的摘要渲染
           frames: [],
           framesTruncated: false,

@@ -22,8 +22,8 @@ function detail(input: number, output: number, reasoning = 0): AgentTokenDetail 
 /** 空明细：轮次级没有累计、线程级没有本轮，对应层留空 */
 const EMPTY = detail(0, 0);
 
-export function buildMockHistory(conversationId: string): AgentHistoryThread[] {
-  if (conversationId !== 'conv-history') return [];
+export function buildMockHistory(historyId: string): AgentHistoryThread[] {
+  if (historyId !== 'conv-history' && historyId !== 'thread-mock-material') return [];
 
   const now = Date.now();
   const turns: AgentHistoryTurn[] = [

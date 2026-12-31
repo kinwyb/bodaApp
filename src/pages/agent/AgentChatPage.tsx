@@ -587,6 +587,7 @@ const AgentChatPage: React.FC<AgentChatPageProps> = ({ embedded = false, onOpenF
         agent={chat.agent}
         agents={chat.agents}
         onAgentChange={chat.setAgent}
+        onLoadHistory={chat.loadHistoryById}
       />
 
       <AgentApprovalModal

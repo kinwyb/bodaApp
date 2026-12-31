@@ -6,11 +6,13 @@
  */
 
 import React, { useState } from 'react';
-import { Drawer, Flex, Select, Switch, Tag, Typography } from 'antd';
+import { Button, Drawer, Flex, Input, Modal, Select, Switch, Tag, Typography } from 'antd';
+import { HistoryOutlined } from '@ant-design/icons';
 import type { AgentInfo } from '../types';
 import { FALLBACK_AGENT_OPTIONS } from '../constants';
 import { AGENT_CAPABILITIES } from '../mock/fixtures';
 import { CapabilityIcon } from './AgentIcons';
+import { useI18n } from '@/i18n/context';
 
 const { Text, Title } = Typography;
 
@@ -20,8 +22,14 @@ export const AgentSettingsDrawer: React.FC<{
   agent: string;
   agents: AgentInfo[];
   onAgentChange: (name: string) => void;
-}> = ({ open, onClose, agent, agents, onAgentChange }) => {
+  /** 按历史记录 ID 加载完整对话（排查其他用户的请求） */
+  onLoadHistory: (id: string) => void;
+}> = ({ open, onClose, agent, agents, onAgentChange, onLoadHistory }) => {
+  const { t } = useI18n();
   const [streamEnabled, setStreamEnabled] = useState(true);
+  const [historyModalOpen, setHistoryModalOpen] = useState(false);
+  const [historyId, setHistoryId] = useState('');
+  const trimmedHistoryId = historyId.trim();
 
   const agentOptions =
     agents.length > 0
@@ -29,6 +37,19 @@ export const AgentSettingsDrawer: React.FC<{
       : FALLBACK_AGENT_OPTIONS;
   const currentDescription =
     agents.find((item) => item.name === agent)?.description ?? '由服务端 hello 下发的 agent 列表';
+
+  const closeHistoryModal = () => {
+    setHistoryModalOpen(false);
+    setHistoryId('');
+  };
+
+  const handleLoadHistory = () => {
+    if (!trimmedHistoryId) return;
+    onLoadHistory(trimmedHistoryId);
+    closeHistoryModal();
+    // 抽屉会挡住对话区，确认后直接收起去看加载出来的历史
+    onClose();
+  };
 
   return (
     <Drawer title="对话参数" size={360} open={open} onClose={onClose} destroyOnHidden>
@@ -75,7 +96,41 @@ export const AgentSettingsDrawer: React.FC<{
             </div>
           ))}
         </Flex>
+
+        <div className="agent-settings-item">
+          <Button block icon={<HistoryOutlined />} onClick={() => setHistoryModalOpen(true)}>
+            {t('加载指定历史记录')}
+          </Button>
+          <div className="agent-settings-hint">
+            {t('按历史记录 ID 加载完整对话，便于排查其他用户的请求')}
+          </div>
+        </div>
       </div>
+
+      <Modal
+        title={t('加载指定历史记录')}
+        open={historyModalOpen}
+        okText={t('加载')}
+        cancelText={t('取消')}
+        okButtonProps={{ disabled: !trimmedHistoryId }}
+        onOk={handleLoadHistory}
+        onCancel={closeHistoryModal}
+        destroyOnHidden
+      >
+        <Flex vertical gap={8}>
+          <Input
+            autoFocus
+            allowClear
+            value={historyId}
+            placeholder={t('输入历史记录 ID')}
+            onChange={(event) => setHistoryId(event.target.value)}
+            onPressEnter={handleLoadHistory}
+          />
+          <div className="agent-settings-hint">
+            {t('直接按 threadID 加载，无需出现在自己的历史记录列表里')}
+          </div>
+        </Flex>
+      </Modal>
     </Drawer>
   );
 };

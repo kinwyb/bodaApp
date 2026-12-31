@@ -126,6 +126,10 @@ export type AgentStreamEvent =
   | { type: 'session-delete-error'; conversationId: string; threadId: string; message: string }
   /** 当前 agent 的技能列表读取失败；不影响聊天连接本身 */
   | { type: 'skills-error'; agent?: string; message: string }
+  /** 历史消息加载失败（手动按 ID 加载时参数无效、越权等） */
+  | { type: 'history-error'; conversationId: string; message: string }
+  /** 单轮完整过程回放失败 */
+  | { type: 'replay-error'; conversationId: string; message: string }
   /** conversationId 为空表示连接级错误 */
   | { type: 'error'; conversationId: string; message: string };
 

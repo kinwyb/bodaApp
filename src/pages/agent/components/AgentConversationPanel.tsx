@@ -116,8 +116,8 @@ export const AgentConversationPanel: React.FC<{
           <Empty className="agent-conv-empty" image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('还没有会话')} />
         ) : (
           items.map(({ conversation, time }) => {
-            // 只有已落库、能定位到 thread 的会话才能软删除；本地新建草稿没有可删记录。
-            const deletable = !readOnly && Boolean(conversation.threadId);
+            // 只有已落库、能定位到 thread 的会话才能软删除；本地草稿与手动按历史 ID 加载的会话不提供删除。
+            const deletable = !readOnly && Boolean(conversation.threadId) && !conversation.manualHistory;
             const deleting = deletable && deletingKeys.includes(conversation.key);
             return (
               <div

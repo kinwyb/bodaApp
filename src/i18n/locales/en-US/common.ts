@@ -254,4 +254,11 @@ export default {
   'Token 用量': 'Token usage',
   预订单交付风险分析: 'Advance order delivery risk analysis',
   本周产能瓶颈: 'This week capacity bottleneck',
+  加载指定历史记录: 'Load history by ID',
+  '按历史记录 ID 加载完整对话，便于排查其他用户的请求':
+    'Load the full conversation by history ID to troubleshoot requests from other users',
+  '输入历史记录 ID': 'Enter history ID',
+  '直接按 threadID 加载，无需出现在自己的历史记录列表里':
+    'Load directly by threadID; the thread does not need to be in your own conversation history list',
+  加载: 'Load',
 } satisfies LocaleMessages;

@@ -123,6 +123,17 @@ export function chatReducer(state: AgentChatState, action: AgentChatAction): Age
       return { conversations: [action.conversation, ...kept], activeKey: action.conversation.key };
     }
 
+    case 'add':
+      return {
+        conversations: [
+          action.conversation,
+          ...state.conversations.filter(
+            (conversation) => conversation.key !== action.conversation.key,
+          ),
+        ],
+        activeKey: action.conversation.key,
+      };
+
     case 'rename':
       return withConversation(state, action.key, (conversation) => ({
         ...conversation,
@@ -224,6 +235,8 @@ export function chatReducer(state: AgentChatState, action: AgentChatAction): Age
           threadId: item.threadId,
           sessionId: item.sessionId || base.sessionId,
           agent: item.agent || base.agent,
+          // 已经出现在会话列表里就是正常会话，不再按「手动加载」保留
+          manualHistory: undefined,
           label: item.title || base.label,
           preview: item.preview || undefined,
           turns: item.turns,
@@ -233,10 +246,18 @@ export function chatReducer(state: AgentChatState, action: AgentChatAction): Age
         };
       });
 
-      // 翻页（append）时保留上一页拿到的服务端条目；replace 以本次结果为准
+      /*
+       * 翻页（append）时保留上一页拿到的服务端条目；replace 以本次结果为准。
+       * 手动按历史 ID 加载的会话不在自己的 session.list 里，刷新列表时单独保留。
+       */
       const fromServerKeys = new Set(fromServer.map((item) => item.key));
+      const manualKept = knownServer.filter(
+        (item) => item.manualHistory && !fromServerKeys.has(item.key),
+      );
       const previous =
-        mode === 'append' ? knownServer.filter((item) => !fromServerKeys.has(item.key)) : [];
+        mode === 'append'
+          ? knownServer.filter((item) => !fromServerKeys.has(item.key) && !item.manualHistory)
+          : [];
       const leftoverDrafts = drafts.filter((draft) => !claimed.has(draft.key));
       // 兜底保证列表里只有一个空白「新对话」占位；已发过消息的草稿仍保留。
       const newDrafts = leftoverDrafts.filter(isNewDraft);
@@ -249,6 +270,7 @@ export function chatReducer(state: AgentChatState, action: AgentChatAction): Age
       const merged = [
         ...(keptNewDraft ? [keptNewDraft] : []),
         ...otherDrafts,
+        ...manualKept,
         ...fromServer,
         ...previous,
       ];
@@ -465,6 +487,11 @@ export function chatReducer(state: AgentChatState, action: AgentChatAction): Age
         ...conversation,
         historyLoading: true,
       }));
+
+    case 'historyFail':
+      return withConversation(state, action.conversationKey, (conversation) =>
+        conversation.historyLoading ? { ...conversation, historyLoading: false } : conversation,
+      );
 
     case 'history': {
       const { conversationKey, threads, frames, framesTruncated, mode } = action;

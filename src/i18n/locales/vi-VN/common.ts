@@ -254,4 +254,11 @@ export default {
   'Token 用量': 'Mức dùng token',
   预订单交付风险分析: 'Phân tích rủi ro giao đơn dự kiến',
   本周产能瓶颈: 'Điểm nghẽn năng lực tuần này',
+  加载指定历史记录: 'Tải lịch sử theo ID',
+  '按历史记录 ID 加载完整对话，便于排查其他用户的请求':
+    'Tải toàn bộ hội thoại theo ID lịch sử để dễ kiểm tra yêu cầu của người dùng khác',
+  '输入历史记录 ID': 'Nhập ID lịch sử',
+  '直接按 threadID 加载，无需出现在自己的历史记录列表里':
+    'Tải trực tiếp theo threadID, không cần có trong danh sách lịch sử hội thoại của bạn',
+  加载: 'Tải',
 } satisfies LocaleMessages;

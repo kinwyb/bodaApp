@@ -49,6 +49,8 @@ export type HistoryMode = 'replace' | 'prepend' | 'append';
 export type AgentChatAction =
   | { type: 'switch'; key: string }
   | { type: 'create'; conversation: AgentConversation }
+  /** 新增一条会话并切过去（不参与「新对话」草稿去重，按历史 ID 加载时用） */
+  | { type: 'add'; conversation: AgentConversation }
   | { type: 'rename'; key: string; label: string }
   | { type: 'remove'; key: string }
   | { type: 'clear'; key: string }
@@ -142,6 +144,7 @@ export type AgentChatAction =
       truncated: boolean;
     }
   | { type: 'historyStart'; conversationKey: string }
+  | { type: 'historyFail'; conversationKey: string }
   | { type: 'finish' | 'stop'; conversationKey: string }
   | { type: 'fail'; conversationKey: string; message: string }
   | { type: 'resetReply'; conversationKey: string; messageKey: string };

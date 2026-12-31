@@ -182,6 +182,8 @@ export type AgentChatApi = {
   /** 手动重连（鉴权失败或断线后） */
   reconnect: () => void;
   switchConversation: (key: string) => void;
+  /** 按历史记录 ID 加载完整对话（与从会话列表打开历史同一条加载流程） */
+  loadHistoryById: (id: string) => void;
   createConversation: () => void;
   renameConversation: (key: string, label: string) => void;
   deleteConversation: (key: string) => void;
@@ -548,6 +550,13 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
             framesTruncated: event.framesTruncated,
             mode: event.mode,
           });
+          break;
+        case 'history-error':
+          targetDispatch({ type: 'historyFail', conversationKey: event.conversationId });
+          if (!isTwinEvent) setLastError(event.message);
+          break;
+        case 'replay-error':
+          if (!isTwinEvent) setLastError(event.message);
           break;
         case 'replay':
           targetDispatch({
@@ -1124,6 +1133,56 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
     }
   }, [mode]);
 
+  /**
+   * 按历史记录 ID 加载完整对话（排查其他用户的请求）。
+   *
+   * 与「从会话列表打开一条历史」共用同一套 session.history 加载流程：
+   * 输入的 ID 原样作为 threadID；已有这个 thread 的会话就切过去，没有就新建一条。
+   * 不要求目标 thread 出现在当前用户的会话列表里，是否可查由服务端按 threadID 决定。
+   */
+  const loadHistoryById = useCallback((rawId: string) => {
+    const historyId = rawId.trim();
+    if (!historyId) return;
+    const transport = transportRef.current;
+    if (!transport) return;
+
+    const existing = stateRef.current.conversations.find(
+      (item) => item.threadId === historyId || item.key === historyId,
+    );
+
+    setUIEventCaptureEnabled(false);
+    uiEventBufferRef.current = [];
+    uiEventBatchInFlightRef.current = false;
+    clearWaitConfirms();
+
+    const conversationKey = existing?.key ?? historyId;
+    if (existing) {
+      dispatch({ type: 'switch', key: existing.key });
+    } else {
+      const conversation: AgentConversation = {
+        ...createConversation(),
+        key: historyId,
+        threadId: historyId,
+        label: `历史记录 ${historyId}`,
+        manualHistory: true,
+      };
+      dispatch({ type: 'add', conversation });
+    }
+
+    if (existing?.agent && existing.agent !== agentRef.current) {
+      agentRef.current = existing.agent;
+      setAgentState(existing.agent);
+    }
+
+    dispatch({ type: 'historyStart', conversationKey });
+    transport.history({
+      conversationId: conversationKey,
+      sessionId: existing?.sessionId,
+      threadID: existing?.threadId ?? historyId,
+      mode: 'replace',
+    });
+  }, []);
+
   /** 往上翻页：用当前最早一条的 seq 作为 beforeSeq */
   const loadMore = useCallback(() => {
     const { activeKey, conversations } = stateRef.current;
@@ -1294,6 +1353,7 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
     loadMoreSessions,
     reconnect,
     switchConversation,
+    loadHistoryById,
     createConversation: handleCreate,
     renameConversation,
     deleteConversation,
