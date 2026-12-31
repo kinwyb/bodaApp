@@ -167,7 +167,7 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
         return selected.filter((row) => rows.some((item) => item.DyOrderID === (row as DyOrderList).DyOrderID)) as DyOrderList[];
     }, [rows]);
 
-    /** 打开单行弹窗：没有选中行时提示，不打开空弹窗 */
+    /** 打开单行弹窗：没有选中行时提示，不打开空弹窗（与单据无关的弹窗除外） */
     const openDialog = useCallback((kind: DyOrderDialogKind) => {
         // 「指派 TD」是唯一按勾选批量的，不受 activeRow 限制
         if (kind === 'assignTD') {
@@ -177,6 +177,11 @@ const DyOrderListPage: React.FC<ViewPageProps> = ({view, trail}) => {
                 return;
             }
             dialogs.openBatchDialog(kind, picked);
+            return;
+        }
+        // 「权限设置」是全局的员工-部门授权，不挂在任何一张单上，不需要先选中行
+        if (kind === 'auth') {
+            dialogs.openDialog(kind, null);
             return;
         }
         const row = activeRowRef.current;

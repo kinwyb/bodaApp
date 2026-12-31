@@ -87,12 +87,12 @@ export const AuthModal: React.FC<Props> = ({view, open, row: _row, onClose, onSa
         })();
     }, [open, message, t]);
 
-    /** 员工号回车：查已分部门，回填到右侧 */
-    const queryAuth = useCallback(async (): Promise<boolean> => {
+    /** 员工号回车：查已分部门，回填到右侧；返回查到的部门 ID（空数组 = 该员工没有部门，null = 查询失败） */
+    const queryAuth = useCallback(async (): Promise<string[] | null> => {
         const no = employeeNo.trim();
         if (!no) {
             message.warning(t("请输入员工号"));
-            return false;
+            return null;
         }
         setQuerying(true);
         try {
@@ -100,13 +100,14 @@ export const AuthModal: React.FC<Props> = ({view, open, row: _row, onClose, onSa
             const rows = (res.data ?? []) as EmployeeDepartment[];
             // 旧站直接把返回的 data 塞进 transfer 的 v-model，形状是部门对象数组；
             // 这里统一取 ID，兼容后端偶尔只回字符串数组的情况。
-            setTargetKeys(rows.map((item) => (
+            const keys = rows.map((item) => (
                 typeof item === 'string' ? item : String(item.ID ?? '')
-            )).filter(Boolean));
-            return true;
+            )).filter(Boolean);
+            setTargetKeys(keys);
+            return keys;
         } catch (error) {
             void message.error(ErrorMessage(error, t('查询权限失败')));
-            return false;
+            return null;
         } finally {
             setQuerying(false);
         }
@@ -160,7 +161,8 @@ export const AuthModal: React.FC<Props> = ({view, open, row: _row, onClose, onSa
                 type: 'text' as const,
                 required: true,
                 hint: '部门 ID，多个用逗号分隔。' + (departments.length > 0
-                    ? departments.slice(0, 20).map((item) => `${item.title}=${item.key}`).join('、')
+                    ? '全量「名称=ID」对照用 auth.departments 取；前 20 个：'
+                    + departments.slice(0, 20).map((item) => `${item.title}=${item.key}`).join('、')
                     : '部门还在加载'),
             },
         ],
@@ -178,27 +180,44 @@ export const AuthModal: React.FC<Props> = ({view, open, row: _row, onClose, onSa
         submit,
         close: onClose,
         ready: () => !loading,
-        extraActions: () => [{
-            id: 'auth.query',
-            label: '按员工号查询已分部门',
-            group: 'form' as const,
-            effect: 'action' as const,
-            disabled: querying,
-            disabledReason: querying ? '查询中' : undefined,
-        }],
+        extraActions: () => [
+            {
+                id: 'auth.query',
+                label: '按员工号查询已分部门',
+                group: 'form' as const,
+                effect: 'action' as const,
+                disabled: querying,
+                disabledReason: querying ? '查询中' : undefined,
+            },
+            {
+                id: 'auth.departments',
+                label: '列出全部部门（名称与 ID 对照）',
+                group: 'form' as const,
+                effect: 'read' as const,
+                returns: 'result' as const,
+            },
+        ],
         extraHandlers: {
             'auth.query': async () => {
-                if (!(await queryAuth())) throw new Error('查询失败：请确认员工号，或稍后重试');
-                return `已查询员工 ${employeeNo.trim()} 的 ${targetKeys.length} 个已分部门`;
+                const keys = await queryAuth();
+                if (keys === null) throw new Error('查询失败：请确认员工号，或稍后重试');
+                return `已查询员工 ${employeeNo.trim()} 的 ${keys.length} 个已分部门`;
+            },
+            'auth.departments': () => {
+                if (loading) throw new Error('部门还在加载，稍后再试');
+                return {
+                    total: departments.length,
+                    rows: departments.map((item) => ({ID: item.key, Name: item.title})),
+                };
             },
         },
         guide: {
             summary: '给员工分配可访问部门（只增不删）',
             steps: [
-                '先 form.setMany 写 employeeNo，然后执行 auth.query 查该员工现有部门',
-                '再 form.setMany 写 targetKeys（部门 ID，逗号分隔），最后 form.submit',
+                '先 form.setMany 写 employeeNo，再执行 auth.query 查该员工现有部门',
+                '部门 ID 与名称的对照用 auth.departments 取；form.setMany 写 targetKeys（部门 ID，逗号分隔），最后 form.submit',
             ],
-            cautions: ['只增不删；只读分身不能修改；部门列表较大时按 hint 里的对照写 ID'],
+            cautions: ['只增不删；只读分身不能修改'],
         },
     }), [departments, employeeNo, loading, onClose, queryAuth, querying, saving, submit, t, targetKeys]);
     const bridge = useMemo(() => createDialogFormBridge(() => bridgeContext), [bridgeContext]);

@@ -34,7 +34,7 @@ export type DyOrderListCommandDeps = {
     reload: () => Promise<void>;
     /** 打开新增 / 编辑 / 复制表单 */
     openForm: (mode: FormMode, row: DyOrderList | null) => void;
-    /** 打开某个单行弹窗（没有选中行时内部会提示并忽略） */
+    /** 打开某个单行弹窗（没有选中行时内部会提示并忽略；权限设置与单据无关，不要求选中行） */
     openDialog: (kind: DyOrderDialogKind) => void;
 };
 

@@ -19,8 +19,8 @@ export type DyOrderDialogState = {
     formOpen: boolean;
     formMode: FormMode;
     formRow: DyOrderList | null;
-    /** 打开单行弹窗，对象是传进来的那一行 */
-    openDialog: (kind: DyOrderDialogKind, row: DyOrderList) => void;
+    /** 打开单行弹窗，对象是传进来的那一行；与单据无关的弹窗（权限设置）传 null */
+    openDialog: (kind: DyOrderDialogKind, row: DyOrderList | null) => void;
     /** 打开按批量的弹窗（目前只有「指派 TD」） */
     openBatchDialog: (kind: DyOrderDialogKind, rows: DyOrderList[]) => void;
     closeDialog: () => void;
@@ -38,7 +38,7 @@ export function useDyOrderDialogState(): DyOrderDialogState {
     const [formRow, setFormRow] = useState<DyOrderList | null>(null);
 
     // 全部用函数式更新、无依赖：页面把它们放进 useMemo/useCallback 依赖里时引用稳定
-    const openDialog = useCallback((kind: DyOrderDialogKind, row: DyOrderList) => {
+    const openDialog = useCallback((kind: DyOrderDialogKind, row: DyOrderList | null) => {
         setDialogKind(kind);
         setDialogRow(row);
         setDialogRows([]);
