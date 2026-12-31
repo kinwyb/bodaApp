@@ -163,7 +163,10 @@ export function chatReducer(state: AgentChatState, action: AgentChatAction): Age
     case 'bind': {
       const { conversationKey, sessionId, threadId, reqID } = action;
       return withConversation(state, conversationKey, (conversation) => {
-        const nextSessionId = sessionId || conversation.sessionId;
+        // 手动按历史 ID 加载的会话只读查看，永远不绑定 sessionID，避免改掉当前会话身份
+        const nextSessionId = conversation.manualHistory
+          ? undefined
+          : sessionId || conversation.sessionId;
         const nextThreadId = threadId || conversation.threadId;
         let messages = conversation.messages;
         if (reqID) {

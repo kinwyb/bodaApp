@@ -866,6 +866,7 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
           sessionId: conversation.sessionId,
           threadID: conversation.threadId,
           mode: 'replace',
+          readOnly: Boolean(conversation.manualHistory),
         });
         return;
       }
@@ -878,6 +879,7 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
         threadID: conversation.threadId,
         since,
         mode: 'append',
+        readOnly: Boolean(conversation.manualHistory),
       });
     };
 
@@ -1129,6 +1131,7 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
         sessionId: conversation.sessionId,
         threadID: conversation.threadId,
         mode: 'replace',
+        readOnly: Boolean(conversation.manualHistory),
       });
     }
   }, [mode]);
@@ -1180,6 +1183,7 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
       sessionId: existing?.sessionId,
       threadID: existing?.threadId ?? historyId,
       mode: 'replace',
+      readOnly: true,
     });
   }, []);
 
@@ -1197,6 +1201,7 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
       threadID: conversation.threadId,
       beforeSeq: conversation.oldestSeq,
       mode: 'prepend',
+      readOnly: Boolean(conversation.manualHistory),
     });
   }, []);
 
@@ -1216,6 +1221,7 @@ export function useAgentChat(options: AgentChatOptions = {}): AgentChatApi {
       sessionId: conversation?.sessionId,
       turnId,
       limit: -1,
+      readOnly: conversation?.manualHistory === true,
     });
   }, []);
 

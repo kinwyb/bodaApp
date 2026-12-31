@@ -61,6 +61,11 @@ export type AgentHistoryQuery = {
    * replace = 首次打开整体替换，prepend = 往上翻页，append = 断线增量补发
    */
   mode?: 'replace' | 'prepend' | 'append';
+  /**
+   * 只读排查（前端内部用，不发给后端）：
+   * 不把响应里的 sessionID 绑定到会话或续连上下文，避免查看别人的历史时改掉当前会话身份。
+   */
+  readOnly?: boolean;
 };
 
 /** 单轮回放：拿某一轮未截断的完整过程 */
@@ -73,6 +78,8 @@ export type AgentReplayQuery = {
   /** 续拉：只取 seq 大于该值的事件 */
   afterSeq?: number;
   limit?: number;
+  /** 只读排查：不把回放响应里的 sessionID 写进会话映射 */
+  readOnly?: boolean;
 };
 
 /** 会话列表查询：limit 0 用服务端默认（50），负数取全量（上限 200） */

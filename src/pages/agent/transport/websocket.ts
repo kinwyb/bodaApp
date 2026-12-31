@@ -153,6 +153,7 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
       agent?: string;
       approvalId?: string;
       requestId?: string;
+      readOnly?: boolean;
     }
   >();
   /** sessionID → 会话 key */
@@ -231,6 +232,7 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
       agent?: string;
       approvalId?: string;
       requestId?: string;
+      readOnly?: boolean;
     },
   ) => {
     if (related) {
@@ -242,6 +244,7 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
         agent: related.agent,
         approvalId: related.approvalId,
         requestId: related.requestId,
+        readOnly: related.readOnly,
       });
     }
     rawPost(JSON.stringify(envelope));
@@ -387,10 +390,12 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
 
         const conversationId =
           request?.conversationId ?? conversationIdOf(envelope.sessionID, sessions, identity);
-        if (result.sessionID) {
+        const readOnly = request?.readOnly === true;
+        // 只读排查：不把对方 sessionID 写进续连上下文，也不做会话绑定
+        if (result.sessionID && !readOnly) {
           rememberSession(result.sessionID);
         }
-        if (result.sessionID && conversationId) {
+        if (result.sessionID && conversationId && !readOnly) {
           sessions.set(result.sessionID, conversationId);
           emit({ type: 'session-bound', conversationId, sessionId: result.sessionID });
         }
@@ -428,7 +433,7 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
 
         const conversationId =
           request?.conversationId ?? conversationIdOf(envelope.sessionID, sessions, identity);
-        if (result.sessionID && conversationId) {
+        if (result.sessionID && conversationId && request?.readOnly !== true) {
           sessions.set(result.sessionID, conversationId);
         }
         if (!conversationId) break;
@@ -792,7 +797,7 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
 
     history(query) {
       const sessionID = query.sessionId || sessionIdOf(query.conversationId);
-      if (sessionID) rememberSession(sessionID);
+      if (sessionID && !query.readOnly) rememberSession(sessionID);
       postEnvelope(
         buildSessionHistory({
           // 指定了 threadID 就只按线程取：本地会话 key / 未知 chatID 不能当成 chatID 发给服务端
@@ -805,7 +810,12 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
           // 默认要过程帧：历史里才能显示思考与工具链
           includeFrames: query.includeFrames ?? true,
         }),
-        { conversationId: query.conversationId, kind: 'history', mode: query.mode ?? 'replace' },
+        {
+          conversationId: query.conversationId,
+          kind: 'history',
+          mode: query.mode ?? 'replace',
+          readOnly: query.readOnly,
+        },
       );
     },
 
@@ -813,13 +823,14 @@ export function createWebSocketTransport(url: string, token?: TokenSource): Agen
       const sessionID = query.sessionId || sessionIdOf(query.conversationId);
       postEnvelope(
         buildTurnReplay({
-          chatID: sessionID ? undefined : query.conversationId,
+          // 只读排查没有绑定会话时，不拿本地 key 冒充 chatID，让后端按 turnID 反查所属会话
+          chatID: sessionID || query.readOnly ? undefined : query.conversationId,
           sessionID,
           turnID: query.turnId,
           afterSeq: query.afterSeq,
           limit: query.limit,
         }),
-        { conversationId: query.conversationId, kind: 'replay' },
+        { conversationId: query.conversationId, kind: 'replay', readOnly: query.readOnly },
       );
     },
 
