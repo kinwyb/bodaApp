@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import {http} from '../request';
 import {DepartmentSchema} from '../schemas/config/department';
+import {OrgSchema} from '../schemas/config/org';
 
 /**
  * 部门保存入参（旧客户端 `Models/Config.cs` 的 `DepartmentSaveRequest`）。
@@ -36,4 +37,7 @@ export const configApi = {
     /** 部门删除（旧客户端 `ConfigAPI.departmentDelete`） */
     deleteDepartment: (departmentID: string) =>
         http.deleteSchema('/department', z.string().nullish(), {departmentID}),
+
+    /** 组织列表（旧客户端 `ConfigAPI.Orgs`）—— 用户管理里「分配组织」弹窗的全量组织 */
+    orgs: () => http.getSchema('/orgs', OrgSchema.array()),
 };

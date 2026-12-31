@@ -1,0 +1,75 @@
+[
+  {
+    "ID": "727B94FC-BEA5-4DDA-88B5-8E5F0155CF7D",
+    "No": "01",
+    "Name": "总经办",
+    "ParentID": "",
+    "ParentName": "",
+    "Attribute": "部门",
+    "ContactUser": "",
+    "Code": "ZJB",
+    "Visible": true,
+    "Children": []
+  },
+  {
+    "ID": "B8E2E20D-52D8-4693-9381-3D5F10D71751",
+    "No": "02",
+    "Name": "人力资源部",
+    "ParentID": "",
+    "ParentName": "",
+    "Attribute": "部门",
+    "ContactUser": "",
+    "Code": "RLZY",
+    "Visible": true,
+    "Children": []
+  },
+  {
+    "ID": "6D950AF3-B6DF-492A-A446-CE5A19250D11",
+    "No": "03",
+    "Name": "资财中心",
+    "ParentID": "",
+    "ParentName": "",
+    "Attribute": "部门",
+    "ContactUser": "",
+    "Code": "ZCZX",
+    "Visible": true,
+    "Children": []
+  },
+  {
+    "ID": "7500D056-43CC-46E1-B5EC-EE22B33A0A90",
+    "No": "04",
+    "Name": "品质管理部",
+    "ParentID": "",
+    "ParentName": "",
+    "Attribute": "部门",
+    "ContactUser": "",
+    "Code": "PZGL",
+    "Visible": true,
+    "Children": []
+  },
+  {
+    "ID": "152024B9-C502-4031-A598-2A29DD942616",
+    "No": "05",
+    "Name": "棒杰缝制车间",
+    "ParentID": "",
+    "ParentName": "",
+    "Attribute": "车间",
+    "ContactUser": "",
+    "Code": "BJFZ",
+    "Visible": true,
+    "Children": [
+      {
+        "ID": "0FECC9BE-FED3-45FE-975D-4840CA25DE02",
+        "No": "0501",
+        "Name": "棒杰缝制六组",
+        "ParentID": "152024B9-C502-4031-A598-2A29DD942616",
+        "ParentName": "棒杰缝制车间",
+        "Attribute": "班组",
+        "ContactUser": "",
+        "Code": "FZLZ",
+        "Visible": true,
+        "Children": []
+      }
+    ]
+  }
+]

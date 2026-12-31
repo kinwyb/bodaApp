@@ -1,0 +1,4 @@
+[
+  {"RoleID": 1, "RoleName": "系统管理员", "RoleDesc": "系统设置维护", "Enable": true},
+  {"RoleID": 2, "RoleName": "业务主管", "RoleDesc": "业务单据审核", "Enable": true}
+]

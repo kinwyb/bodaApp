@@ -1,0 +1,8 @@
+[
+  {"RoleID": 1, "RoleName": "系统管理员", "RoleDesc": "系统设置维护", "Enable": true},
+  {"RoleID": 2, "RoleName": "业务主管", "RoleDesc": "业务单据审核", "Enable": true},
+  {"RoleID": 3, "RoleName": "计划员", "RoleDesc": "生产计划排程", "Enable": true},
+  {"RoleID": 4, "RoleName": "车间主任", "RoleDesc": "车间生产管理", "Enable": true},
+  {"RoleID": 5, "RoleName": "质检员", "RoleDesc": "品质检验", "Enable": true},
+  {"RoleID": 6, "RoleName": "只读查询", "RoleDesc": "只能查看单据", "Enable": false}
+]

@@ -1,4 +1,8 @@
+import { z } from 'zod';
 import { http } from '../request';
+import { RoleSchema } from '../schemas/power/role';
+import { UserAccountSchema } from '../schemas/power/userAccount';
+import type { UserAccount } from '../schemas/power/userAccount';
 
 /** 系统整体菜单节点，对应 /menus 返回结构 */
 export interface DesktopMenu {
@@ -75,4 +79,40 @@ export const powerApi = {
   saveDesktopMenu: (request: DesktopMenuSaveRequest) => http.post<string>('/power/desktopMenu', request),
   /** 桌面菜单删除，旧客户端 `PowerAPI.desktopMenuDel` */
   deleteDesktopMenu: (menuCode: string) => http.delete<string>('/power/desktopMenu', {menuCode}),
+
+  // ---- 用户账户（V0017_V0037 用户管理，旧客户端 PowerAPI「用户」region） ----
+  /** 用户账户列表，旧客户端 `PowerAPI.userAccountList` */
+  userAccounts: () => http.getSchema('/power/userAccount', UserAccountSchema.array()),
+  /** 用户账户新增 / 修改（同一个接口，按 UserID 是否为空区分），旧客户端 `PowerAPI.userAccountSave` */
+  saveUserAccount: (user: UserAccount) =>
+    http.postSchema('/power/userAccount/save', z.string().nullish(), user),
+  /** 用户账户删除，旧客户端 `PowerAPI.userAccountDel` */
+  deleteUserAccount: (userID: string) =>
+    http.deleteSchema('/power/userAccount/del', z.string().nullish(), {userID}),
+  /** 用户账户改密码，旧客户端 `PowerAPI.userAccountChangePassword` —— 两个参数走 query，不走 body */
+  changeUserAccountPassword: (userID: string, newPassword: string) =>
+    http.postSchema('/power/userAccount/changePassword', z.string().nullish(), undefined, {
+      params: {userID, newPassword},
+    }),
+  /** 某个用户已分配的角色，旧客户端 `PowerAPI.userAccountRoles` */
+  userAccountRoles: (userID: string) =>
+    http.getSchema('/power/user/roles', RoleSchema.array(), {userID}),
+  /** 全部角色，旧客户端 `PowerAPI.roleList` */
+  userRoleList: () => http.getSchema('/power/role/list', RoleSchema.array()),
+  /** 给用户添加角色，旧客户端 `PowerAPI.userRoleAdd` */
+  addUserRole: (userID: string, roleID: number) =>
+    http.postSchema('/power/user/role', z.string().nullish(), undefined, {
+      params: {userID, roleID},
+    }),
+  /** 给用户移除角色，旧客户端 `PowerAPI.userRoleDel` */
+  deleteUserRole: (userID: string, roleID: number) =>
+    http.deleteSchema('/power/user/role', z.string().nullish(), {userID, roleID}),
+  /** 给用户添加组织，旧客户端 `PowerAPI.userOrgAdd` */
+  addUserOrg: (userID: string, orgID: string) =>
+    http.postSchema('/power/user/org', z.string().nullish(), undefined, {
+      params: {userID, orgID},
+    }),
+  /** 给用户移除组织，旧客户端 `PowerAPI.userOrgDel` */
+  deleteUserOrg: (userID: string, orgID: string) =>
+    http.deleteSchema('/power/user/org', z.string().nullish(), {userID, orgID}),
 };

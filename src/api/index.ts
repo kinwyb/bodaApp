@@ -34,6 +34,9 @@ export type {HttpTraceEntry, HttpTraceSnapshot, SqlTraceItem} from './http-trace
 export {resourceUrl, UPLOAD_URL} from './modules/upload';
 export {powerApi} from './modules/power.ts';
 export type {DesktopMenu, UserMenu} from './modules/power.ts';
+export type {UserAccount} from './schemas/power/userAccount';
+export type {Role} from './schemas/power/role';
+export type {Org} from './schemas/config/org';
 export {viewApi} from './modules/view';
 export type {ViewRow, ViewRowQuery, ViewRowStatus} from './modules/view';
 export {yupaiApi, YupaiMachineSizeHeader} from './modules/yupai.ts';
